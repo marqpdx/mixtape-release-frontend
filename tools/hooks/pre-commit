@@ -1,0 +1,15 @@
+#!/bin/bash
+# S7-B: check staged content; output is file:line rule, never the value.
+# Install once per clone: tools/install-hooks.sh. Python 3.11+ required.
+# A deliberate git commit --no-verify bypass does not bypass CI.
+set -eu
+ROOT="$(git rev-parse --show-toplevel)"
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "secret-literals: Python 3.11+ required; commit blocked." >&2
+  exit 1
+fi
+if ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
+  echo "secret-literals: Python 3.11+ required; commit blocked." >&2
+  exit 1
+fi
+exec python3 "$ROOT/tools/check_secret_literals.py" --staged
