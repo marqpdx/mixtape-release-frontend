@@ -47,7 +47,7 @@ export function GristCommandBar({ onCommand }: GristCommandBarProps) {
       <Input
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        placeholder="Try /track, /find, /add, /log…"
+        placeholder="Try /radar…"
         variant="flushed"
         fontSize="sm"
         flex="1"
