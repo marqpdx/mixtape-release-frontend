@@ -48,6 +48,17 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // Baseline browser protections for all routes.
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          {
+            key: "Referrer-Policy",
+            value: "strict-origin-when-cross-origin",
+          },
+        ],
+      },
+      {
         // CSP for the Crossroads Page public group route only.
         // Primary control: sanitized template slots (typed values via React JSX).
         // This header is the defense-in-depth backstop (DB-0002 Decision 2).
