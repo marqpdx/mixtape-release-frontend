@@ -13,6 +13,12 @@ export const topologyArtifacts = [
     htmlUrl: 'https://www.crossroads.place/artifacts/platform/platform-topology.html',
   },
   {
+    id: 'progress',
+    title: 'Mixtape — Progress Map',
+    imageUrl: 'https://www.crossroads.place/artifacts/platform/platform-progress-topology.png',
+    htmlUrl: 'https://www.crossroads.place/artifacts/platform/platform-progress-topology.html',
+  },
+  {
     id: 'loom',
     title: 'Loom — Internal Architecture',
     imageUrl: 'https://www.crossroads.place/artifacts/loom/loom-topology-enhanced.png',
