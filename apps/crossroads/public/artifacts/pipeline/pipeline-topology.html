@@ -1,0 +1,267 @@
+<!--
+  topology-kit map — DRAFT, not linked from the other maps' nav, not in the editor's Interactive Page menu, not yet through an Argus public-release-readiness pass.
+  kit: ../kit/topology.css, ../kit/topology.js
+  carried_from: puddlejump/zz/tmp-brainstorming-flow.md (CTO and Claude web, 2026-12-01; a brainstorm, recommendations not decisions)
+  build_state_from: puddlejump/decisions/heddle-adr/heddle-status.md, decisions/selene-adr/selene-status.md, system-topology v2.0.48; Notebook mode is NOT yet checked against the mobile code (shown untracked)
+  library: puddlejump/reference/topology/topology-library.md
+  generated: 2026-12-01 (first draft). Horizontal: Raw on the left, stations in the middle, Accept on the right; a deck of Raw cards lights one route at a time.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<meta name="carried-from" content="puddlejump/zz/tmp-brainstorming-flow.md">
+<title>Mixtape Pipeline Map (draft)</title>
+<link rel="stylesheet" href="../kit/topology.css">
+<style>
+  /* Pipeline map only: the deck of Raw cards, and the lit route. */
+  .pl-deck{max-width:1180px;margin:0 auto 1rem;padding:0 1rem}
+  .pl-deck h2{font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-muted);margin-bottom:.5rem}
+  .pl-cards{display:flex;flex-wrap:wrap;gap:.5rem}
+  .pl-cards button{font:inherit;font-size:.85rem;font-weight:600;padding:.45rem .8rem;border:1.5px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--fg);cursor:pointer}
+  .pl-cards button[aria-selected=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+  .pl-cards button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  .pl-raw{margin-top:.7rem;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:1rem;align-items:start}
+  .pl-raw blockquote{margin:0;padding:.7rem .9rem;background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:var(--radius);font-size:.95rem;line-height:1.5}
+  .pl-raw p{font-size:.88rem;line-height:1.5;color:var(--fg-muted)}
+  .pl-tally{display:inline-block;margin-top:.3rem;padding:.15rem .6rem;border:1.5px solid var(--fg);border-radius:99px;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--fg)}
+  @media(max-width:760px){.pl-raw{grid-template-columns:1fr}}
+  svg.route .node:not(.on){opacity:.2}
+  svg.route .edge:not(.on){opacity:.1}
+  svg.route .edge.on{stroke:var(--edge-hot);stroke-width:2.4}
+  svg.route rect.band.off{opacity:.3}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Mixtape — Pipeline</h1>
+    <p class="subtitle">From Raw to Fruition, as a system: a fixed row of stations, and each kind of Raw lights up its own route across them. Draft.</p>
+    <span class="pill">Topology library · Pipeline · draft</span>
+    <nav class="tk-maps" aria-label="Related maps">Maps: <a href="../system/system-topology.html">System</a> · <span class="soon" tabindex="0" data-tip="Coming soon">Loom</span> · <a href="../platform/platform-topology.html">Platform</a> · <a href="../platform/platform-progress-topology.html">Progress</a> · <span class="here" aria-current="page">Pipeline</span> · <span class="soon" tabindex="0" data-tip="Coming soon">Practice</span></nav>
+  </div>
+  <button class="theme-toggle" data-theme-toggle aria-label="Toggle light or dark theme">◐</button>
+</header>
+
+<section class="pl-deck" aria-label="Choose a kind of Raw">
+  <h2>Raw · one at a time</h2>
+  <div class="pl-cards" role="tablist" aria-label="Kinds of Raw" id="deck"></div>
+  <div class="pl-raw" id="raw"></div>
+</section>
+
+<div id="map"></div>
+
+<section class="notes">
+  <h3>About this map</h3>
+  <ul>
+    <li><strong>Draft.</strong> Built from <code>zz/tmp-brainstorming-flow.md</code>, a brainstorm of recommendations, not decisions. Not yet linked from the other maps, and not for public release until it has had a public-release-readiness pass.</li>
+    <li><strong>How to read it:</strong> choose a Raw card. Its route stays lit and the rest dims; the small tally says how many passes it takes and how many cloud calls. Select any station for what it does, who owns it and where it stands.</li>
+    <li><strong>Heddle</strong> is initial intake: it serves as intake and begins crafting provisional data forms for human review. It is built to be modular, so how first parsing is done can change as models and practice change. <strong>Selene</strong> is drawn as a layer under the stations, with taps up into each, not as a station. <strong>Contour</strong> is the bed beneath everything.</li>
+    <li><strong>Arcs over the top</strong> are loops: what is accepted becomes richer input for the next pass, and what a higher tier returns arrives as a Suggestion for the person to review, never as an answer.</li>
+    <li><strong>Status</strong> is from <code>heddle-status.md</code>, <code>selene-status.md</code> and <code>system-topology.md</code> v2.0.48. Notebook mode and the Seed are shown untracked: they come from the CTO's brainstorm and have not been checked against the mobile code. "Planned" here means being articulated, not scheduled.</li>
+    <li><strong>The Progress map</strong> tells one such flow as a story; this map shows the system it runs on. <a href="../platform/platform-progress-topology.html">Progress →</a></li>
+  </ul>
+</section>
+
+<script src="../kit/topology.js"></script>
+<script>
+(() => {
+  const LAYERS = {
+    capture: { name: 'Capture',   full: 'Capture — the mobile app',               hue: 'teal',      desc: 'Fast, reliable capture beats everything on mobile. Mobile allows some inchoate curation (pre-tidying, coherent thinking), never at the cost of capture.' },
+    core:    { name: 'Core',      full: 'Platform core',                          hue: 'violet',    desc: 'The system of record. A Seed is saved here, raw and never changed.' },
+    heddle:  { name: 'Heddle',    full: 'Heddle — intake and framing',            hue: 'khaki',     desc: 'Heddle (ADR-0061): the shared interpretation service. Its remit: serve as initial intake and begin crafting provisional data forms for human review. It runs twice in a longer route, first as intake and later, with what the person has kept, to gather evidence and frame the draft.' },
+    people:  { name: 'People',    full: 'People — human review',                  hue: 'coral',     desc: 'Where a person keeps, revises or dismisses. Nothing becomes part of what a group knows until a person accepts it.' },
+    selene:  { name: 'Selene',    full: 'Selene — small, vetted local models',    hue: 'slateteal', desc: 'Selene (ADR-0063): the local-only server for small models: speech-to-text, entity recognition, embeddings, rerankers and the Deciders. A layer, not a station: Heddle and the Deciders tap it. Its place in the wider constellation is still being found.' },
+    out:     { name: 'Exits',     full: 'Exits — act, ask, or keep',              hue: 'slate',     desc: 'A draft Suggestion has three exits, and any of them can loop back: Act (finish and send; sending outward is its own gate), Ask (a higher tier, local or cloud), Keep (accept into what the group knows).' },
+    accept:  { name: 'Accept',    full: 'Accept — what the group knows',          hue: 'chartreuse', desc: 'The person\'s verb in Catalyst. What is accepted becomes the sponsor\'s record, and Stackroom can find it again. The river settles here; it is not drawn as a gate.' },
+    memory:  { name: 'Stackroom', full: 'Memory — Stackroom',                     hue: 'gold',      desc: 'What the platform can find again, every result traced to its source. Evidence is retrieved here.' },
+    door:    { name: 'Switchboard', full: 'Routing — Switchboard',                hue: 'orange',    desc: 'The one door out. Anything that leaves home goes through Switchboard, and only with the person\'s yes, given then and there.' },
+    contour: { name: 'Contour',   full: 'Contour — the Shapes',                   hue: 'plum',      desc: 'The bed beneath everything: what a kind of thing usually looks like and what is worth asking about it. The questions Heddle parses with and the choices Selene\'s Deciders weigh are drawn from Shapes.' },
+  };
+
+  const BANDS = [
+    { layer: 'capture', x: 20,   y: 20,  w: 250, h: 240, label: 'Capture · mobile' },
+    { layer: 'core',    x: 20,   y: 280, w: 250, h: 120, label: 'Platform core' },
+    { layer: 'heddle',  x: 290,  y: 20,  w: 210, h: 380, label: 'Heddle · intake' },
+    { layer: 'people',  x: 520,  y: 20,  w: 210, h: 380, label: 'People · review' },
+    { layer: 'selene',  x: 750,  y: 20,  w: 210, h: 380, label: 'Selene · deciding' },
+    { layer: 'heddle',  x: 980,  y: 20,  w: 270, h: 380, label: 'Heddle · evidence and framing' },
+    { layer: 'out',     x: 1270, y: 20,  w: 240, h: 380, label: 'Exits' },
+    { layer: 'accept',  x: 1530, y: 20,  w: 210, h: 380, label: 'Accept' },
+    { layer: 'selene',  x: 290,  y: 430, w: 960, h: 110, label: 'Selene · small models, a layer beneath the stations' },
+    { layer: 'memory',  x: 1270, y: 430, w: 240, h: 110, label: 'Stackroom' },
+    { layer: 'door',    x: 1530, y: 430, w: 210, h: 110, label: 'Switchboard' },
+    { layer: 'contour', x: 20,   y: 570, w: 1720, h: 90, label: 'Contour · the bed beneath everything' },
+  ];
+
+  // status: built | partial | planned | null (not tracked)
+  const NODES = [
+    { id: 'notebook', layer: 'capture', x: 40, y: 60, w: 210, label: 'Notebook mode', sub: 'speak or type · saved, full stop',
+      desc: 'The mobile app\'s simple, bottom-nav mode: you speak or type, and it is saved as a Seed. Doing nothing more is a choice the system respects; a Seed can be promoted later.', status: null,
+      evidence: 'From the CTO\'s brainstorm; not yet checked against the mobile code and ADRs.' },
+    { id: 'folio', layer: 'capture', x: 40, y: 150, w: 210, label: 'Folio mode', sub: 'capture, then parse',
+      desc: 'Capture that goes on to be parsed against the Folio aisle of Contour.', status: 'partial',
+      evidence: 'Folio\'s first slice is partly built (folio-interpretation-status). The mobile-side split is not yet checked.' },
+    { id: 'seed', layer: 'core', x: 40, y: 316, w: 210, label: 'Seed', sub: 'Postgres · raw, never changed',
+      desc: 'The raw capture, as it came. Rounds append and never edit; one Seed can fork into two intentions (the order and the check), each with its own lineage.', status: null,
+      evidence: 'The term and its record are from the CTO\'s brainstorm; the model name in core has not been checked.' },
+
+    { id: 'h1', layer: 'heddle', x: 306, y: 150, w: 178, label: 'First parsing', sub: 'rules · Python · NER · Shapes',
+      desc: 'Initial intake. Python passes, entity recognition and matching against Contour Shapes shape raw data into a less vague, provisional form: Sightings, the first Suggestions. Modular on purpose: how this is done will change as models and practice emerge.', status: 'partial',
+      evidence: 'Heddle (ADR-0061) is live on Shuttle\'s path; Folio\'s first slice is partly built; Catalyst is a later caller (heddle-status).' },
+    { id: 'rev1', layer: 'people', x: 536, y: 150, w: 178, label: 'Keep · revise · dismiss', sub: 'review the Sightings',
+      desc: 'A person looks at what Heddle recognised and keeps, revises or dismisses it. The first human gate in the route.', status: 'partial',
+      evidence: 'Keep and dismiss exist on the Shuttle path today; elsewhere being built.' },
+    { id: 'dec', layer: 'selene', x: 766, y: 150, w: 178, label: 'Deciders', sub: 'typed questions · may abstain',
+      desc: 'Small bounded choices with fixed alternatives, and "I can\'t tell" as a good answer: order or question? Which supplier? Routine or anomaly? Cheap Deciders can also pre-sort before review, to spare attention. A Decider\'s score is never permission to act, and a Decider never decides to go to the cloud.', status: 'planned',
+      evidence: 'A kind of step, not a finished part: which models serve it, if any, is still being worked out (Selene status; The Deciding Layer).' },
+
+    { id: 're', layer: 'heddle', x: 996, y: 46, w: 238, label: 'Re-parse', sub: 'with what the person kept',
+      desc: 'A second Heddle pass, with the person\'s keeps in hand, calling Selene where a small model helps.', status: 'planned', evidence: 'Being articulated: the step\'s jobs are named in the brainstorm, not yet built.' },
+    { id: 'shape', layer: 'heddle', x: 996, y: 116, w: 238, label: 'Complete the Shape', sub: 'filled · uncertain · missing',
+      desc: 'Map what is known onto the target Contour Shape: which fields are filled, which are uncertain, and a list of what is missing. A Selene decider may pick which Shape.', status: 'planned', evidence: 'Being articulated.' },
+    { id: 'ev', layer: 'heddle', x: 996, y: 186, w: 238, label: 'Gather evidence', sub: 'Stackroom · Qdrant · Codex',
+      desc: 'Hybrid search in Stackroom and Qdrant, plus lookups in a Catalyst Codex (recipes, past orders), with sources kept.', status: 'planned', evidence: 'Retrieval is built (Stackroom); its use as a step here is being articulated.' },
+    { id: 'calc', layer: 'heddle', x: 996, y: 256, w: 238, label: 'Compute and check', sub: 'Python, not a model',
+      desc: '"Are we using 20% more?" is a query plus arithmetic, answered by Python. This can answer the question entirely at home. Which part owns this step is an open question: a Heddle step, or the surface\'s own service.', status: 'planned', evidence: 'Being articulated; owner unsettled.' },
+    { id: 'dr', layer: 'heddle', x: 996, y: 326, w: 238, label: 'Frame the draft', sub: 'a Suggestion: email · prompt · finding',
+      desc: 'Fill a template from the completed Shape: a draft email to a supplier, a draft prompt for a higher tier, or a finding. It travels as a Suggestion for a person to review.', status: 'planned', evidence: 'Being articulated.' },
+
+    { id: 'act', layer: 'out', x: 1286, y: 46, w: 208, label: 'Act', sub: 'finish it and send',
+      desc: 'Finish the email and send it. Sending outward is its own gate, and the person\'s.', status: 'planned', evidence: 'Being articulated.' },
+    { id: 'asklocal', layer: 'out', x: 1286, y: 126, w: 208, label: 'Ask a larger local model', sub: 'at home · policy-allowed',
+      desc: 'Escalation within home, to a larger local model, can be allowed by Switchboard policy. What comes back is a Suggestion, not an answer.', status: 'planned', evidence: 'Being articulated.' },
+    { id: 'askcloud', layer: 'out', x: 1286, y: 206, w: 208, label: 'Ask the cloud', sub: 'only with your yes',
+      desc: 'A request to a cloud model needs the person\'s real-time yes, through Switchboard. What comes back (a finding, a markdown file for publication) is a Suggestion, and the person does with it what they will.', status: 'partial',
+      evidence: 'Cloud models are used today, by the person\'s choice; gathering every cloud call behind Switchboard is being built.' },
+    { id: 'keep', layer: 'out', x: 1286, y: 286, w: 208, label: 'Keep', sub: 'accept into what the group knows',
+      desc: 'Accept the Suggestion. Any exit can loop back for another pass; a kept Sighting can also go straight to Accept, as on the Shuttle path today.', status: 'partial', evidence: 'Accept is live in Catalyst.' },
+
+    { id: 'acc', layer: 'accept', x: 1546, y: 150, w: 178, label: 'Accept', sub: 'Catalyst · Atrium',
+      desc: 'Accepting is the person\'s verb in Catalyst. What is accepted becomes the sponsor\'s record and Stackroom can find it again. It also becomes richer input for the next pass, and for some routes it grows Contour itself.', status: 'built', evidence: 'Live in Catalyst.' },
+
+    { id: 'stt', layer: 'selene', x: 306, y: 466, w: 160, label: 'Speech to text', sub: 'local',
+      desc: 'Speech turned into text on Mixtape\'s own hardware, so private material stays home.', status: null, evidence: 'Not tracked as a Selene row here.' },
+    { id: 'ner', layer: 'selene', x: 486, y: 466, w: 160, label: 'Entity recognition', sub: 'names · amounts · things',
+      desc: 'Picks out names and amounts and checks them against what Mixtape already knows.', status: 'partial', evidence: 'First recognition work built; not yet live in production (selene-status).' },
+    { id: 'emb', layer: 'selene', x: 676, y: 466, w: 160, label: 'Embeddings', sub: 'what resembles what',
+      desc: 'Finding what resembles what, for retrieval and for noticing that this drop looks like last year\'s.', status: null, evidence: 'Not tracked as a Selene row here.' },
+    { id: 'rank', layer: 'selene', x: 856, y: 466, w: 160, label: 'Rank and trim', sub: 'reranker',
+      desc: 'A small reranker picks the evidence that matters; Deciders abstain where unsure.', status: 'planned', evidence: 'Being articulated.' },
+    { id: 'sm', layer: 'selene', x: 1040, y: 466, w: 190, label: 'Small models', sub: 'local Suggestions', small: true,
+      desc: 'Small local models that can offer a Suggestion of their own, up to their capacity. At the ceiling they abstain with a reason and may offer escalation as a Suggestion; the person decides, never automatically.', status: 'planned', evidence: 'Being articulated.' },
+
+    { id: 'sr', layer: 'memory', x: 1284, y: 466, w: 110, label: 'Stackroom', sub: 'retrieval',
+      desc: 'Evidence is retrieved here, with its source kept.', status: 'built', evidence: 'System Map: built.' },
+    { id: 'qd', layer: 'memory', x: 1404, y: 466, w: 94, label: 'Qdrant', sub: 'vectors',
+      desc: 'Vector geometry only: similarity and nearest-neighbour retrieval.', status: 'built', evidence: 'System Map: built.' },
+    { id: 'sw', layer: 'door', x: 1546, y: 466, w: 178, label: 'Switchboard', sub: 'the one door out',
+      desc: 'Everything that leaves home goes through here, and only with the person\'s yes.', status: 'partial',
+      evidence: 'Its MCP endpoint is built and not yet deployed; not every cloud call is routed through it yet.' },
+
+    { id: 'ct', layer: 'contour', x: 40, y: 592, w: 330, label: 'Contour Shapes', sub: 'the bed beneath everything',
+      desc: 'What to decide upon comes from Shapes. Contour has food_service.recipe and the Shuttle Shapes; provisioning, order and usage-check Shapes do not yet exist, and are being articulated.', status: 'partial',
+      evidence: 'Contour is built in part; the Field Guide and Strategies (SL-5 to SL-11) are pending.' },
+  ];
+
+  // [from, to, mode]  mode: 'h' side to side, 'arc' over the top, 'under' beneath; default vertical
+  const EDGES = [
+    ['notebook','seed'], ['folio','seed'],
+    ['seed','h1','h'], ['h1','rev1','h'], ['rev1','dec','h'], ['dec','re','h'],
+    ['re','shape'], ['shape','ev'], ['ev','calc'], ['calc','dr'],
+    ['dr','act','h'], ['dr','asklocal','h'], ['dr','askcloud','h'], ['dr','keep','h'],
+    ['keep','acc','h'],
+    ['stt','h1'], ['ner','h1'], ['emb','ev','h'], ['rank','ev','h'], ['sm','dr','h'],
+    ['ev','sr','h'], ['sr','qd','h'], ['askcloud','sw','h'],
+  ];
+
+  // The deck: each kind of Raw lights its own route. Routes are illustrative, from the brainstorm.
+  const DECK = [
+    { key: 'flour', title: 'A voice note',
+      raw: '"We need to order more blue corn flour, and we need to double check the last four months of orders, because I think we\'re using 20% more than we should be."',
+      about: 'A small restaurant, with a jam shop on the side. Two intentions in one breath: an order, and a request to check. Captured in Folio mode, parsed, reviewed, and the check is answered at home with a query and arithmetic. The draft is an email to the supplier. It could take one more round trip, to a cloud model, for a markdown file for publication.',
+      tally: '2 passes · 0 cloud calls',
+      nodes: ['folio','seed','h1','rev1','dec','re','ev','calc','dr','act','keep','acc','stt','ner','emb','sr','qd','ct'] },
+    { key: 'notebook', title: 'A note in the notebook',
+      raw: '"Ask Sam about the jam labels next week."',
+      about: 'Notebook mode: you speak or type, and it is saved as a Seed, full stop. A legitimate route. Doing nothing more is a choice the system respects, and the Seed can be promoted later.',
+      tally: '1 stop · 0 cloud calls',
+      nodes: ['notebook','seed'] },
+    { key: 'camp', title: 'A summer camp kitchen',
+      raw: 'Many Seeds over time: the cook\'s voice notes, last year\'s orders and invoices, headcounts, menus, what ran short and when. 45 people in set-up week, 350 for nine weeks, 21 in wind-down.',
+      about: 'A long route with several loops. Python computes 350 × 63 + 45 × 7 + 21 × 7 = 22,512 person-days, so no model is needed. The task is to build a profile of the situation in Shapes, verbs and nouns, so the work runs better each summer, and the route ends by growing Contour. Contour has no provisioning, order or usage-check Shapes yet.',
+      tally: 'many passes · 0 cloud calls · grows Contour',
+      nodes: ['folio','seed','h1','rev1','dec','re','shape','ev','calc','dr','act','keep','acc','stt','ner','emb','rank','sr','qd','ct'] },
+    { key: 'garden', title: 'A garden: 11 sensors and an elder\'s notes',
+      raw: 'Eleven sensors (soil, air, supply pressure and flow) and two log notes from one of the elders on the team.',
+      about: 'Two kinds of input in different lanes: literal readings and narrative notes already half-discerned. Routine readings leave at Deciding, logged by rules. The anomaly goes on, read together with the elder\'s notes, and one question goes to a cloud model, with the person\'s yes.',
+      tally: '3 passes · 1 cloud call, with your yes',
+      nodes: ['seed','h1','dec','rev1','re','ev','dr','askcloud','sw','keep','acc','ner','emb','rank','sr','qd','ct'] },
+    { key: 'weave', title: 'A spoken weave (live today)',
+      raw: 'A spoken weave: a place, a thing, an idea.',
+      about: 'The one route that runs today. Shuttle reads a spoken weave on the person\'s own AI account, through Heddle, into Contour Sightings (a place, a thing, an Idea, a story), which the person confirms before anything is published.',
+      tally: '1 pass · the person\'s own AI account',
+      nodes: ['h1','rev1','keep','acc','ct','ner'] },
+  ];
+
+  TopologyKit.render({
+    mount: '#map',
+    viewBox: [1760, 690], minWidth: 1100,
+    layers: LAYERS,
+    layerGroups: [
+      { name: 'Stations', member: 'Station', layers: ['capture', 'core', 'heddle', 'people', 'out', 'accept'] },
+      { name: 'Under the stations', member: 'Layer', note: 'run beneath the route', layers: ['selene', 'memory', 'door', 'contour'] },
+    ],
+    bands: BANDS, nodes: NODES, edges: EDGES, nodeHeight: 48,
+    ariaLabel: 'Mixtape pipeline map: a row of stations from Raw to Accept, with Selene, Stackroom, Switchboard and Contour beneath',
+    emptyText: '<span class="tk-hint-lead">Choose a Raw card above to light its route. Select a station to open its details.</span><strong>Tab</strong> moves between stations; <strong>Esc</strong> closes the details.',
+    status: {
+      source: '<code>heddle-status.md</code>, <code>selene-status.md</code>, <code>system-topology.md</code>',
+      labels: { built: 'Built', partial: 'Partial', planned: 'Being articulated' },
+      untracked: 'Not tracked here',
+    },
+  });
+
+  // ---- the deck: light one route at a time ----
+  const svg = document.querySelector('#map svg');
+  const deck = document.getElementById('deck'), rawBox = document.getElementById('raw');
+  const layerOf = Object.fromEntries(NODES.map(n => [n.id, n.layer]));
+  function show(key) {
+    const r = DECK.find(d => d.key === key) || DECK[0], on = new Set(r.nodes), layersOn = new Set(r.nodes.map(id => layerOf[id]));
+    svg.classList.add('route');
+    svg.querySelectorAll('g.node').forEach(g => g.classList.toggle('on', on.has(g.dataset.id)));
+    svg.querySelectorAll('path.edge').forEach(p => p.classList.toggle('on', on.has(p.dataset.from) && on.has(p.dataset.to)));
+    svg.querySelectorAll('rect.band').forEach(b => b.classList.toggle('off', !layersOn.has(b.dataset.layer)));
+    deck.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.key === r.key)));
+    const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    rawBox.innerHTML = '<blockquote>' + esc(r.raw) + '</blockquote><div><p>' + esc(r.about) + '</p><span class="pl-tally">' + esc(r.tally) + '</span></div>';
+  }
+  DECK.forEach(d => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.role = 'tab'; b.dataset.key = d.key; b.textContent = d.title;
+    b.addEventListener('click', () => show(d.key));
+    deck.appendChild(b);
+  });
+  show('flour');
+
+  // The loop: what is accepted comes back as richer input for the next pass. Drawn along the top, clear of the stations.
+  const h1 = NODES.find(n => n.id === 'h1'), acc = NODES.find(n => n.id === 'acc');
+  const loop = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  const ax = acc.x + acc.w / 2, hx = h1.x + h1.w / 2;
+  loop.setAttribute('d', `M${ax},${acc.y} V16 Q${ax},10 ${ax - 6},10 H${hx + 6} Q${hx},10 ${hx},16 V${h1.y - 4}`);
+  loop.setAttribute('class', 'edge'); loop.setAttribute('marker-end', 'url(#tkArrow)');
+  loop.dataset.from = 'acc'; loop.dataset.to = 'h1';
+  const lt = document.createElementNS('http://www.w3.org/2000/svg', 'title'); lt.textContent = 'What is accepted comes back as richer input for the next pass';
+  loop.appendChild(lt);
+  svg.insertBefore(loop, svg.querySelector('g.node').parentNode);
+  show(deck.querySelector('[aria-selected=true]').dataset.key);
+  // The deck sits between the intro strip and the diagram, not above the title.
+  const diagram = svg.parentElement;
+  diagram.parentElement.insertBefore(document.querySelector('.pl-deck'), diagram);
+})();
+</script>
+</body>
+</html>
