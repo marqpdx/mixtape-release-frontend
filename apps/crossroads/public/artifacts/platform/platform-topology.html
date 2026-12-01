@@ -121,6 +121,8 @@
     .serves{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.85}
     .footer .built{display:block;margin-bottom:6px}
     .depth-wrap{display:grid;gap:8px}.depths{display:flex;overflow:hidden;background:var(--cream);border:2px solid var(--ink);border-radius:14px;box-shadow:4px 4px 0 var(--ink)}
+    /* The depth control sits at one fixed height on the Platform and Progress maps, top-aligned and right, below the trio row. */
+    @media(min-width:1060px){.header{align-items:flex-start}.depth-wrap{margin-top:196px;margin-left:auto}.depth-wrap #depth-label{text-align:right}}
     .depth{min-width:110px;padding:10px 16px;border:0;background:transparent;cursor:pointer;display:grid;gap:2px;text-align:left}
     .depth+.depth{border-left:1.5px solid rgba(31,29,23,.18)}.depth[aria-checked=true]{background:var(--ink);color:var(--cream)}
     .depth strong{font:800 18px/1 'Bricolage Grotesque',sans-serif}.depth span{font-size:12px;font-weight:600}
@@ -191,13 +193,13 @@
         <div class="intro-top">
           <div class="pills"><span class="pill primary">Mixtape · Platform map</span><span class="pill pill-m" tabindex="0" aria-label="Maturity 0.9.6" data-tip="Maturity: how ready this map is to publish. 1.0 is its first full release; the number is set by a person, not by edits.">M: 0.9.6</span><p class="trio" aria-label="What Mixtape is for"><span>Working in common</span><span>Self-expression</span><span>Knowledge building</span></p></div>
           <h1>What happens when you bring what matters into Mixtape?</h1>
-          <nav class="tk-maps" aria-label="Related maps">Maps: <a href="../system/system-topology.html">System</a> · <span class="soon" tabindex="0" data-tip="Coming soon">Loom</span> · <span class="here" aria-current="page">Platform v2</span> · <a href="platform-topology-v3.html">Platform v3</a> · <span class="soon" tabindex="0" data-tip="Coming soon">Practice</span></nav>
+          <nav class="tk-maps" aria-label="Related maps">Maps: <a href="../system/system-topology.html">System</a> · <span class="soon" tabindex="0" data-tip="Coming soon">Loom</span> · <span class="here" aria-current="page">Platform</span> · <a href="platform-progress-topology.html">Progress</a> · <span class="soon" tabindex="0" data-tip="Coming soon">Practice</span></nav>
         </div>
         <p class="lede">Mixtape is a suite of tools for working in common, expressing oneself well, and building knowledge, for people, the groups and communities they belong to, and the organizations they run. You can stop by Main Reception and get your bearings on what's recent and upcoming. What you're working on isn't trapped in any one place — the system remembers it. Intelligent tools help throughout, but you decide.</p>
         <p class="walk">Come in. Stop at the desk to get your bearings, then take whichever concourse your work needs. Open anything that catches your eye; nothing here is a test.</p>
       </div>
       <div class="depth-wrap">
-        <span class="eyebrow" id="depth-label">How deep do you want to go?</span>
+        <span class="eyebrow" id="depth-label">Take your time</span>
         <div class="depths" role="radiogroup" aria-labelledby="depth-label">
           <button class="depth" type="button" role="radio" aria-checked="true" data-depth="story"><strong>20 sec</strong><span>The story</span></button>
           <button class="depth" type="button" role="radio" aria-checked="false" data-depth="places"><strong>2 min</strong><span>The places</span></button>

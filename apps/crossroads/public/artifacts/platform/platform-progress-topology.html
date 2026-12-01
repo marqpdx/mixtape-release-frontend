@@ -1,0 +1,408 @@
+<!--
+  topology library map — public register, the planning companion to Platform map (a "binary star"). Progress map: how a thought moves, from raw to knowledge. Developed as Platform map v3 and v3b (v3 retired 2026-12-01, copy in puddlejump/reference/topology/_deprecated/).
+  carried_from: puddlejump/zz/platform-map-v3-review.md (CTO review of v3, 2026-11-30); puddlejump/reference/topology/platform-concept-map.md (section: Platform Map v3 — the knowledge flow)
+  designed: 2026-11-30 (drafted from the CTO review of v3); renamed Progress and moved to platform-progress-topology.html 2026-12-01; same palette, fonts, weights and header frame as v2 so the two read as kin.
+  state: draft planning document; maturity set by the CTO. the Platform map (v2) shows what is now; this map shows how it is building out. No maturity number is given here.
+  library: puddlejump/reference/topology/topology-library.md
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="A planning view of how a thought moves through Mixtape, in small careful steps, from raw to something a group knows.">
+  <title>Mixtape — Progress Map</title>
+  <meta name="carried-from" content="puddlejump/zz/platform-map-v3-review.md">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&amp;family=Hanken+Grotesk:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+  <style>
+    :root{--shadow:rgba(31,29,23,.78);--ink:#1f1d17;--paper:#F6F1E4;--cream:#FFFBF1;--field:#EFE7D2;--muted:#6b6555;--body:#4a463b;--under:#2A241B;--mulberry:#8B3F62;--coral:#D2603F;--thatch:#4F551C}
+    *,*::before,*::after{box-sizing:border-box}*{margin:0}html{scroll-behavior:smooth}
+    body{min-width:320px;background:var(--paper);color:var(--ink);font-family:'Hanken Grotesk',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+    button,a{font:inherit}button{color:inherit}button:focus-visible,a:focus-visible,.pill-m:focus-visible,.soon:focus-visible{outline:3px solid var(--coral);outline-offset:3px}
+    a{color:var(--mulberry);text-decoration:none}a:hover{text-decoration:underline}
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+    .shell{max-width:1180px;margin:auto;padding:32px 16px 80px}
+    .eyebrow{color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+    .header{position:relative;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:24px 8px;margin-bottom:68px}
+    .intro{display:grid;gap:14px;max-width:800px}.pills{display:flex;flex-wrap:wrap;gap:8px}
+    .pill{border:1.5px solid var(--ink);border-radius:99px;padding:5px 10px;font-size:11px;font-weight:700;letter-spacing:.1em;line-height:1;text-transform:uppercase}
+    .pill.primary{background:var(--ink);color:var(--paper)}
+    h1{max-width:800px;font:800 clamp(30px,3.6vw,44px)/.98 'Hanken Grotesk',sans-serif;letter-spacing:-.03em;text-wrap:balance}
+    /* The maps mini-nav sits where it sits on the kit maps (system, Loom): same frame, same height. Keep .intro-top's min-height in step with --tk-maps-block in kit/topology.css. */
+    .intro-top{display:flex;flex-direction:column;align-items:flex-start;gap:14px;min-height:165px}
+    .tk-maps{margin-top:auto;padding-top:.55rem;font:400 .8rem/1.5 system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#5b5a54}
+    .tk-maps a{color:#1c1b18;text-decoration:underline;text-decoration-color:#d9d4c5;text-underline-offset:2px}
+    .tk-maps a:hover{text-decoration-color:currentColor}
+    .tk-maps .here{color:#1c1b18;font-weight:600}
+    .tk-maps .soon{position:relative;color:rgba(91,90,84,.6);cursor:default}
+    .pill.pill-m{position:relative;cursor:help}
+    .pill-m:hover::after,.pill-m:focus-visible::after,.tk-maps .soon:hover::after,.tk-maps .soon:focus-visible::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);z-index:20;background:#45423b;color:#FFFBF1;font:500 12px/1.4 system-ui,-apple-system,sans-serif;letter-spacing:0;text-transform:none;padding:5px 9px;border-radius:5px;pointer-events:none}
+    .pill-m:hover::after,.pill-m:focus-visible::after{left:0;width:15rem;white-space:normal}
+    .tk-maps .soon:hover::after,.tk-maps .soon:focus-visible::after{left:0;white-space:nowrap}
+    @media(max-width:767px){.intro-top{min-height:0}}
+    .lede{max-width:70ch;color:var(--body);font-size:18px;line-height:1.5}
+    .walk{max-width:62ch;color:var(--mulberry);font-size:16px;font-weight:600;line-height:1.45}
+    .trio{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:11px;font-weight:700;letter-spacing:.1em;line-height:1;text-transform:uppercase}
+    .trio span+span::before{content:'';display:inline-block;width:5px;height:5px;margin:0 10px 2px 0;border-radius:50%;background:var(--ink);vertical-align:middle}
+    @media(min-width:900px){.trio{position:absolute;top:0;right:0;height:24px}}
+    @media(max-width:899px){.trio{flex-basis:100%;margin-top:4px}}
+    .depth-wrap{display:grid;gap:8px}.depths{display:flex;overflow:hidden;background:var(--cream);border:2px solid var(--ink);border-radius:14px;box-shadow:4px 4px 0 var(--ink)}
+    /* The depth control sits at one fixed height on the Platform and Progress maps, top-aligned and right, below the trio row. */
+    @media(min-width:1060px){.header{align-items:flex-start}.depth-wrap{margin-top:196px;margin-left:auto}.depth-wrap #depth-label{text-align:right}}
+    .depth{min-width:110px;padding:10px 16px;border:0;background:transparent;cursor:pointer;display:grid;gap:2px;text-align:left}
+    .depth+.depth{border-left:1.5px solid rgba(31,29,23,.18)}.depth[aria-checked=true]{background:var(--ink);color:var(--cream)}
+    .depth strong{font:800 18px/1 'Bricolage Grotesque',sans-serif}.depth span{font-size:12px;font-weight:600}
+    .footer{margin-top:32px;color:var(--muted);font-size:13px;line-height:1.6}
+
+    /* ---- Progress: the thought moving, as a timeline. A central spine that narrows, then widens into a delta; events alternate left and right. ---- */
+    :root{--heddle:#B5833A;--selene:#6E9A93;--contour:#5B4A8F;--catalyst:#A2C03F;--switch:#8FA6B8;--sand:#C9B98C}
+    .eyebrow.step{display:block;margin:0 0 8px;text-align:left}
+    .flow{position:relative;max-width:1040px;margin:0 auto}
+    .seedarrow{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:3;overflow:visible}
+    .seedlink{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:0;overflow:visible}
+    .seedrow{position:relative;z-index:4;display:flex;justify-content:center;margin:0 auto 64px}
+    .seedmain{position:relative;left:22%;top:-33px;width:min(500px,100%)}
+    .callout{position:absolute;left:7%;top:-6px;width:26%;padding:10px 12px;background:var(--field);border:1.5px dashed rgba(31,29,23,.4);border-radius:10px;font-size:14.4px;line-height:1.5;color:var(--body)}
+    .callout b{color:var(--ink)}
+    .callout .eyebrow{display:block;margin-bottom:4px;font-size:10px}
+    .bubble,.seed{position:relative;background:var(--cream);border:2px solid var(--ink);border-radius:24px;padding:16px 20px 18px;display:grid;gap:10px;align-content:start}
+    .tailed::after{content:'';position:absolute;left:46px;bottom:-12px;width:20px;height:20px;background:var(--cream);border:2px solid var(--ink);border-top:0;border-left:0;transform:rotate(45deg)}
+    .bubble blockquote{margin:0;font:600 clamp(17px,1.9vw,21px)/1.4 'Hanken Grotesk',sans-serif;color:var(--ink);text-wrap:pretty}
+    .seed h3{font:800 19px/1.1 'Bricolage Grotesque',sans-serif;letter-spacing:-.02em}
+    .seed .eyebrow b,.bubble .eyebrow b{color:var(--coral)}
+    .seed .note{font-size:13.5px;line-height:1.5;color:var(--body)}
+    .hov{position:relative;display:grid;gap:3px;padding:9px 13px;border:1.5px dashed rgba(31,29,23,.35);border-radius:14px;cursor:help;font-size:14px;line-height:1.45;color:var(--body)}
+    .hov strong{font:800 18px/1.1 'Bricolage Grotesque',sans-serif;letter-spacing:-.02em;color:var(--ink)}
+    .hov .hint{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mulberry)}
+    .hov:hover,.hov:focus-visible,.hov:focus-within{background:var(--field);border-style:solid}
+    .pop{visibility:hidden;opacity:0;position:absolute;left:0;top:calc(100% + 8px);z-index:20;width:min(430px,calc(100vw - 48px));padding:10px 12px;background:var(--cream);border:2px solid var(--ink);border-radius:12px;box-shadow:4px 4px 0 var(--ink);cursor:default;transition:opacity .12s}
+    .hov:hover .pop,.hov:focus .pop,.hov:focus-within .pop{visibility:visible;opacity:1}
+    .pop .note{margin-top:8px;font-size:13px;line-height:1.5;color:var(--body)}
+    .garden-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;align-items:start}
+    .readings{font:400 12px/1.6 'JetBrains Mono',monospace;background:var(--field);border:1.5px solid rgba(31,29,23,.22);border-radius:8px;padding:8px 10px;color:var(--body);overflow:auto}
+    .readings b{color:var(--ink);font-weight:600}
+    .readings .hd{display:block;margin-bottom:2px;color:var(--muted);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase}
+    .logbook{display:grid;gap:8px}
+    .logbook .hd{color:var(--muted);font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+    .logbook blockquote{margin:0;padding:8px 12px;background:#fffdf4;border:1.5px solid rgba(31,29,23,.2);border-left:4px solid var(--thatch);border-radius:4px 10px 10px 4px;font:italic 400 14px/1.45 'Hanken Grotesk',sans-serif;color:var(--ink)}
+    .logbook cite{display:block;margin-top:3px;font:600 11px/1.3 'JetBrains Mono',monospace;font-style:normal;color:var(--muted)}
+    .timeline{position:relative;margin:0 auto;padding-top:34px}
+    /* The walk line lives in the empty space under the bubble, beside card 1 and above card 2; three lines. */
+    .flowwalk{position:absolute;right:21px;top:-13px;width:min(400px,calc(50% - 60px));z-index:1}
+    .spine{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:0;overflow:visible}
+    .events{position:relative;z-index:1;display:flex;flex-direction:column}
+    .event{position:relative;width:calc(50% - 44px);--hue:var(--ink)}
+    .event.l{align-self:flex-start}.event.r{align-self:flex-end}
+    .event .dot{position:absolute;top:18px;width:30px;height:30px;border-radius:50%;background:var(--paper);border:3px solid var(--hue);display:grid;place-items:center;font:800 13px/1 'Bricolage Grotesque',sans-serif;color:var(--ink);z-index:2}
+    .event.l .dot{right:-59px}.event.r .dot{left:-59px}
+    .event .tie{position:absolute;top:32px;height:2px;width:29px;background:var(--hue)}
+    .event.l .tie{right:-29px}.event.r .tie{left:-29px}
+    .card{position:relative;background:var(--cream);color:var(--ink);border:2px solid var(--ink);border-left:9px solid var(--hue);border-radius:6px 20px 20px 6px;padding:12px 16px 14px;display:grid;gap:5px}
+    .event.r .card{border-left:2px solid var(--ink);border-right:9px solid var(--hue);border-radius:20px 6px 6px 20px}
+    .card:hover{background:#fff}
+    .card h3{font:800 22.4px/1.1 'Bricolage Grotesque',sans-serif;letter-spacing:-.02em}
+    .card .blk{display:grid;gap:5px}
+    .card .meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+    .part{font-size:12.3px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+    .gatebadge{display:inline-block;width:max-content;font-size:11.76px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;padding:3px 9px;border-radius:99px;background:var(--coral);color:var(--cream)}
+    .card p{font-size:16.24px;line-height:1.5;color:var(--body);text-wrap:pretty}
+    .trace{margin-top:2px;padding:5px 9px;background:var(--field);border-radius:6px;font:400 13.44px/1.5 'JetBrains Mono',monospace;color:var(--body)}
+    .trace i{font-style:normal;color:var(--ink);font-weight:600}
+    .card .mach{display:grid;gap:5px;margin-top:4px;padding-top:8px;border-top:1.5px solid rgba(31,29,23,.18);font-size:14.56px;line-height:1.5;color:var(--body)}
+    .state{display:inline-flex;align-items:center;gap:6px;width:max-content;font-size:11.76px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;padding:3px 9px 3px 7px;border:1.5px solid var(--ink);border-radius:99px;color:var(--ink)}
+    .state i{width:9px;height:9px;border-radius:50%;border:2px solid var(--ink);display:inline-block}
+    .state.live i{background:var(--ink)}
+    .state.built i{background:linear-gradient(90deg,var(--ink) 50%,transparent 50%)}
+    .state.idea{border-style:dashed}.state.idea i{border-style:dashed}
+    .card.idea{border-top-style:dashed;border-bottom-style:dashed}
+    .state[data-tip]{position:relative;cursor:help}
+    .state[data-tip]:hover::after,.state[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;left:0;top:calc(100% + 6px);z-index:30;width:15rem;white-space:normal;background:#45423b;color:#FFFBF1;font:500 12px/1.4 system-ui,-apple-system,sans-serif;letter-spacing:0;text-transform:none;padding:5px 9px;border-radius:5px;pointer-events:none}
+    .split{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+    .split .col{display:grid;gap:6px;align-content:start}
+    .split .col+.col{border-left:1.5px dashed rgba(31,29,23,.35);padding-left:14px}
+    .colhd{font:800 16px/1.1 'Bricolage Grotesque',sans-serif;letter-spacing:-.01em;color:var(--ink)}
+    .split p{font-size:14.5px}
+    @media(max-width:560px){.split{grid-template-columns:1fr}.split .col+.col{border-left:0;padding-left:0;border-top:1.5px dashed rgba(31,29,23,.35);padding-top:10px}}
+    .aim{font-size:12.88px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink)}
+    /* Gate 1 and the fork sit in the flow between cards; their bars and branches are drawn on the spine by drawSpine(). */
+    .gate{position:relative;align-self:stretch;height:100px}
+    .gate-copy{position:absolute;left:0;top:6px;width:calc(50% - 44px);display:grid;gap:4px;padding:10px 14px;background:var(--cream);border:2px solid var(--ink);border-left:9px solid var(--coral);border-radius:6px 20px 20px 6px;font-size:13.5px;line-height:1.45;color:var(--body)}
+    .gate-copy b{color:var(--ink)}
+    .gate-copy .mach-g{font-size:12.5px}
+    .bypass-note{position:absolute;right:0;top:34px;width:calc(50% - 90px);font-size:12.5px;font-style:italic;line-height:1.4;color:var(--muted)}
+    .fork{position:relative;align-self:stretch;height:74px}
+    .fork-pill{position:absolute;left:0;top:14px;width:calc(50% - 44px);padding:8px 14px;background:var(--field);border:2px solid var(--ink);border-radius:99px;font-size:13px;font-weight:600;line-height:1.35;color:var(--ink);text-align:center}
+    .manygates{position:relative;z-index:3;max-width:740px;margin:0 auto 18px 0;padding:8px 14px;border-left:4px solid var(--coral);background:var(--field);border-radius:4px 10px 10px 4px;font-size:14.56px;line-height:1.5;color:var(--body)}
+    .bed{position:relative;margin:48px auto 0;max-width:640px;padding:12px 18px 14px;background:var(--cream);border:2px solid var(--ink);border-bottom:8px solid var(--contour);border-radius:6px 6px 20px 20px;display:grid;gap:4px;text-align:center}
+    .bed .eyebrow{color:var(--contour)}
+    .bed strong{font:800 20px/1.05 'Bricolage Grotesque',sans-serif;letter-spacing:-.02em;color:var(--contour)}
+    .bed p{font-size:14.5px;line-height:1.45;color:var(--body)}
+    .claim{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:32px;align-items:start;padding:56px 0 8px;max-width:1040px;margin:0 auto}
+    .claim .copy{display:grid;gap:12px}
+    .claim p{color:var(--body);font-size:16px;line-height:1.55;max-width:60ch}
+    .sources{margin:36px auto 0;max-width:1040px;padding:14px 18px;background:var(--field);border:1.5px solid rgba(31,29,23,.22);border-radius:12px;color:var(--body);font-size:13.5px;line-height:1.55}
+    .sources ul{margin:6px 0 0 18px;padding:0}
+    .twin{display:inline-block;margin-top:6px;font-weight:700}
+    .statement{font:700 clamp(24px,2.8vw,32px)/1.12 'Bricolage Grotesque',sans-serif;letter-spacing:-.02em;text-wrap:balance;margin-top:10px;max-width:26ch}
+    .footer .built{display:block;margin-bottom:6px}.footer a{font-weight:600}
+    [hidden]{display:none!important}
+    /* Two reading layers, each with its own copy: .story (40 sec) and .machinery (20 min). */
+    body[data-depth=story] .machinery{display:none!important}
+    body[data-depth=machinery] .story{display:none!important}
+    @media(max-width:899px){
+      .seedrow{display:block}.seedmain,.seedmain.garden{left:0;top:0;width:100%}.callout{position:static;width:auto;margin-bottom:22px;font-size:14px}
+      .flowwalk{position:static;width:auto;margin-bottom:6px}
+      .timeline{padding-left:44px}.event{width:100%!important;margin-top:18px!important}.event.l,.event.r{align-self:stretch}.event .dot{left:-44px!important;right:auto!important;top:14px}.event .tie{left:-14px!important;right:auto!important;width:14px;top:28px}
+      .event .card{border-left:9px solid var(--hue)}.event.r .card{border-right:2px solid var(--ink);border-left:9px solid var(--hue);border-radius:6px 20px 20px 6px}
+      .gate{height:auto!important;margin-top:18px!important;padding-bottom:6px}.gate-copy{position:static;width:auto;margin-bottom:8px}.bypass-note{position:static;width:auto}
+      .fork{height:auto!important;margin-top:18px!important}.fork-pill{position:static;width:auto}
+    }
+    @media(max-width:760px){.shell{padding-top:24px}.header{align-items:stretch}.depth-wrap{width:100%}.depths{width:100%}.depth{min-width:0;flex:1;padding:9px 10px}}
+  </style>
+</head>
+<body data-depth="story">
+  <main class="shell">
+    <header class="header">
+      <div class="intro">
+        <div class="intro-top">
+          <div class="pills"><span class="pill primary">Mixtape · Progress map</span><span class="pill pill-m" tabindex="0" aria-label="Planning document, draft" data-tip="A planning document: how Mixtape is building out. Its twin, the Platform map, shows what is here now.">Planning · draft</span></div>
+          <h1>Nothing happens until something moves</h1>
+          <nav class="tk-maps" aria-label="Related maps">Maps: <a href="../system/system-topology.html">System</a> · <span class="soon" tabindex="0" data-tip="Coming soon">Loom</span> · <a href="platform-topology.html">Platform</a> · <span class="here" aria-current="page">Progress</span> · <span class="soon" tabindex="0" data-tip="Coming soon">Practice</span></nav>
+        </div>
+        <p class="lede">What moves in Mixtape is a thought, or an idea&mdash;something that matters. That raw beginning is now cultivated and tended through many small and careful steps, to become something you and yours <em>know</em>.</p>
+        <p class="lede">Each step does its part with as little as it needs, so the whole can bear more fruit.</p>
+      </div>
+      <div class="depth-wrap">
+        <span class="eyebrow" id="depth-label">Take your time</span>
+        <div class="depths" role="radiogroup" aria-labelledby="depth-label">
+          <button class="depth" type="button" role="radio" aria-checked="true" data-depth="story"><strong>40 sec</strong><span>The story</span></button>
+          <button class="depth" type="button" role="radio" aria-checked="false" data-depth="machinery"><strong>20 min</strong><span>The machinery</span></button>
+        </div>
+      </div>
+    </header>
+    <section aria-label="A thought moving, from raw to something known">
+      <div class="flow" id="flow">
+        <svg class="seedlink" id="seedlink" aria-hidden="true"></svg>
+        <svg class="seedarrow" id="seedarrow" aria-hidden="true"></svg>
+
+        <!-- Seed, 40 sec: the voice note, as a speech bubble -->
+        <div class="seedrow story">
+          <aside class="callout"><span class="eyebrow">Two intentions</span>Two intentions in one breath: an <b>order</b>, and a request to <b>check</b>. &ldquo;Double check&rdquo; is the cue. Each goes its own way, and a request to investigate is never permission to spend.</aside>
+          <div class="seedmain">
+            <span class="eyebrow step">00 · Something moves</span>
+            <div class="bubble tailed" data-anchor>
+              <span class="eyebrow"><b>A voice note</b> · a small restaurant, with a jam shop on the side</span>
+              <blockquote>&ldquo;We need to order more blue corn flour, and we need to double check the last four months of orders, because I think we&rsquo;re using 20% more than we should be.&rdquo;</blockquote>
+            </div>
+          </div>
+        </div>
+
+        <!-- Seed, 20 min: the garden, raw information from two very different kinds of source -->
+        <div class="seedrow machinery">
+          <aside class="callout"><span class="eyebrow">Two kinds of raw</span>This is raw information again, from two very different kinds of source. Parsing here is both <b>literal</b> (the sensor numbers) and <b>narrative</b> (the elder&rsquo;s notes, read as Findings from a senior subject-matter expert). The second kind arrives already half-discerned, and the flow must respect and keep that.</aside>
+          <div class="seedmain garden">
+            <span class="eyebrow step">00 · Something moves</span>
+            <div class="bubble tailed" data-anchor>
+              <span class="eyebrow"><b>A garden</b> · by the fish and duck ponds</span>
+              <div class="hov" tabindex="0" aria-describedby="pop-sensors">
+                <strong>Data from 11 sensors</strong>
+                <span>Soil moisture, air temperature and humidity, supply pressure and flow, across the beds, the pond edge and the supply line.</span>
+                <span class="hint">Hover for the readings</span>
+                <div class="pop" role="tooltip" id="pop-sensors"><div class="readings" aria-label="Illustrative sensor readings, 11 sensors"><span class="hd">11 sensors, last three readings</span><b>soil &middot; north bed</b> 31 &middot; 29 &middot; 24%<br><b>soil &middot; south bed</b> 38 &middot; 38 &middot; 37%<br><b>soil &middot; east bed</b> 35 &middot; 35 &middot; 34%<br><b>soil &middot; pond edge</b> 52 &middot; 52 &middot; 51%<br><b>air &middot; pond edge</b> 18.4&deg;C &middot; 71%<br><b>air &middot; terrace</b> 19.1&deg;C &middot; 66%<br><b>supply &middot; main</b> 3.1 &rarr; 2.4 &rarr; 2.2 bar<br><b>supply &middot; branch</b> 2.9 &rarr; 2.3 &rarr; 2.1 bar<br><b>supply &middot; flow</b> 14 &rarr; 11 &rarr; 10 L/min</div><p class="note">Irrigation is the first worked example. Careful work is also under way on communication meshes and viability sensors (water, air).</p></div>
+              </div>
+              <div class="hov" tabindex="0" aria-describedby="pop-notes">
+                <strong>Two log notes from one of the elders</strong>
+                <span>A senior subject-matter expert on the team. Written with a lot of discernment already applied.</span>
+                <span class="hint">Hover to read them</span>
+                <div class="pop" role="tooltip" id="pop-notes"><div class="logbook"><span class="hd">Field notebook · one of the elders on the team</span>
+                  <blockquote>North bed always dries first after the pond is topped up. The water runs to the low side before it soaks in. Two short waterings, not one long.<cite>field notebook · spring</cite></blockquote>
+                  <blockquote>Last year&rsquo;s pressure drop was not the pump. It was the filter on the supply line, choked with pond weed. Look at the filter before you blame the pump.<cite>field notebook · late summer</cite></blockquote>
+                </div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="manygates machinery"><b>Many gates, not two.</b> Human agency is built in at many points: the small ticks on the spine mark the others (keeping or dismissing Sightings, Accept and more). Some curation can be delegated, and when it is, that is the person&rsquo;s choice and it is recorded. Gates 1 and 2 are the two that bar the way.</div>
+
+        <div class="timeline" id="timeline">
+          <p class="walk story flowwalk">Follow one voice note downstream. The river narrows as the work grows more discerning, then widens as it settles into knowledge, <em>your</em> knowledge.</p>
+          <svg class="spine" id="spine" aria-hidden="true"></svg>
+          <div class="events" id="events">
+
+      <div class="event l" style="--hue:#B5833A"><span class="tie"></span><span class="dot">1</span>
+        <article class="card"><h3>First parsing</h3>
+          <div class="blk story"><p>The note is split into its parts, and names and amounts are picked out and checked against what Mixtape already knows.</p><p class="trace"><i>order</i> &middot; <i>check</i> &middot; blue corn flour &middot; four months &middot; 20%</p></div>
+          <div class="blk machinery"><div class="meta"><span class="part">Heddle</span><span class="state live" tabindex="0" data-tip="Working in production, but on one path only for now (Shuttle). Other paths come later."><i></i>Live on one path</span></div><p>Heddle breaks the incoming material into parts and recognises each against what Mixtape already knows. Everything stays traceable to its source.</p><div class="mach"><span>Heddle (ADR-0061) supervises the passage from raw material to the hand-off. It reads in steps, the cheapest sufficient step first: rules, then small encoders, then local models, with the cloud last. What it recognises it holds as Sightings against Contour&rsquo;s Shapes, and the person keeps or dismisses them.</span><span><b>Two kinds of input, two readings.</b> The 11 sensors are parsed literally: each value gets its unit, its bed and its time. The elder&rsquo;s two notes are read for named things (the north bed, the pond, the supply filter) and for claims, and held as Findings from a senior subject-matter expert.</span><span>Built: live on Shuttle&rsquo;s path since November 2026; Folio&rsquo;s first slice is partly built; Catalyst comes later.</span></div></div></article>
+      </div>
+      <div class="event r" style="--hue:#6E9A93"><span class="tie"></span><span class="dot">2</span>
+        <article class="card"><h3>Small models, close to home</h3>
+          <div class="blk story"><p>Small specialist models do narrow jobs: speech to text, picking out names, finding what resembles what. They run on our own hardware, so private material stays home.</p><p class="trace">four months of orders found and lined up</p></div>
+          <div class="blk machinery"><div class="meta"><span class="part">Selene</span><span class="state built" tabindex="0" data-tip="In construction. Some of it exists, and it is not yet live in production."><i></i>Being built</span></div><p>Small specialist models do the narrow jobs: spotting names, finding what resembles what. They run on Mixtape&rsquo;s own hardware, so private material stays home.</p><div class="mach"><span>Selene (ADR-0063) is the server for small, vetted models: speech-to-text, entity recognition and embeddings. Local only, by decision. It is becoming the hub of this mid-range knowledge building: the layer between a rule and a large model.</span><span>Here it finds what resembles what: this week&rsquo;s pressure drop sits close to the elder&rsquo;s note on last year&rsquo;s drop, and the north bed&rsquo;s drying sits close to their note on that bed.</span><span>Built: a local skeleton and the first recognition work; not yet live in production.</span></div></div></article>
+      </div>
+      <div class="event l" style="--hue:#D8C8A0"><span class="tie"></span><span class="dot">3</span>
+        <article class="card idea"><h3>Deciding</h3>
+          <div class="blk story"><p>Small, bounded choices: is this an order or a question? Which supplier? &ldquo;I can&rsquo;t tell&rdquo; is a good answer.</p><p class="trace">the order is simple, so it goes on its way; the check needs more</p></div>
+          <div class="blk machinery"><div class="meta"><span class="part">Deciders</span><span class="state idea" tabindex="0" data-tip="Still being worked out on paper. The shape of this step is clear; the parts that serve it are not settled."><i></i>Being articulated</span></div><p>Small, bounded choices inside the lane you chose: is each reading in range? Does this drop match a pattern already known? &ldquo;I can&rsquo;t tell&rdquo; is a good answer.</p><div class="mach"><span>A decider answers typed questions with fixed alternatives and says when it abstains. Its scores are never permission to act. This is a kind of step, not a finished part: which models serve it, if any, is still being worked out.</span><span>Most readings are routine and leave here, logged by rules. The pressure drop and the drying north bed do not match a settled pattern, so they go on.</span></div></div></article>
+      </div>
+      <div class="fork" id="fork">
+        <div class="fork-pill"><span class="story">The order: done, no cloud needed.</span><span class="machinery">Routine readings: in range, logged by rules, nothing more needed.</span></div>
+      </div>
+      <div class="event r" style="--hue:#B5833A"><span class="tie"></span><span class="dot">4</span>
+        <article class="card idea"><h3>Honing and shaping</h3>
+          <div class="blk story"><p>Parse again with what is now known. The question is trimmed, put in its right shape, and its evidence is gathered with sources.</p><p class="trace">&ldquo;Did we use 20% more blue corn flour than our recipes call for?&rdquo;</p></div>
+          <div class="blk machinery"><div class="meta"><span class="part">Heddle · Contour</span><span class="state idea" tabindex="0" data-tip="Still being worked out on paper. The shape of this step is clear; the parts that serve it are not settled."><i></i>Being articulated</span></div><p>Parse again with what is now known. The question is trimmed, placed in its right shape, and the evidence it needs is gathered.</p><div class="mach"><span>A second pass, with the first pass&rsquo;s Sightings and the person&rsquo;s keeps in hand, shapes the request against Contour. Evidence is retrieved through Stackroom, with its source kept.</span><span>The elder&rsquo;s Findings arrive already discerned, so they are weighted as evidence in their own right, not as claims to be checked from scratch. The readings are the new part; the notes are the context that makes sense of them.</span></div></div></article>
+      </div>
+      <div class="event l" style="--hue:#8FA6B8"><span class="tie"></span><span class="dot">5</span>
+        <article class="card idea"><h3>A draft request</h3>
+          <div class="blk story"><p>A narrow, well-framed question, with the evidence attached, and nothing else. This is what could travel, not the pile it came from.</p><p class="trace">one question, four months of evidence</p></div>
+          <div class="blk machinery"><div class="meta"><span class="part">Switchboard</span><span class="state idea" tabindex="0" data-tip="Still being worked out on paper. The shape of this step is clear; the parts that serve it are not settled."><i></i>Being articulated</span></div><p>A narrow, well-framed question with the evidence already attached. &ldquo;Does this week&rsquo;s supply-pressure drop look like last year&rsquo;s clogged filter, and is the north bed drying for the same reason or another?&rdquo;</p><div class="mach"><span>Switchboard is the one gate for everything that leaves home. A draft request carries the person&rsquo;s original intent, the Shapes used, the evidence with its source, what has been settled, what is still missing, and the one task proposed for the cloud.</span></div></div></article>
+      </div>
+      <div class="gate" id="gate1">
+        <div class="gate-copy"><span class="eyebrow">Gate 1 · your yes</span><span><b>Mixtape doesn&rsquo;t hand everything to the biggest model it can find.</b> Nothing goes to a cloud AI without your yes, given then and there.</span><span class="mach-g machinery">Switchboard holds the one door out. Without the yes, the draft stays home.</span></div>
+        <div class="bypass-note">The flow can pass without the cloud: the draft may be answered at home, and nothing leaves.</div>
+      </div>
+      <div class="event r" style="--hue:#8a8470"><span class="tie"></span><span class="dot">6</span>
+        <article class="card"><h3>Retrieve Suggestions</h3>
+          <div class="blk story"><div class="split">
+            <div class="col"><span class="colhd">Local models</span><p>Small models on the Mixtape server go as far as they can, and say so when a question is beyond them.</p><p class="trace">the pattern is clear; the reason is not</p></div>
+            <div class="col"><span class="colhd">Cloud AI</span><p>Only with your explicit yes does the draft go to an advanced AI, which answers with suggestions: a gap it sees, a better framing, a question we hadn&rsquo;t asked.</p><p class="trace">&ldquo;Check waste and portioning, not just usage.&rdquo;</p></div>
+          </div></div>
+          <div class="blk machinery"><div class="split">
+            <div class="col"><span class="colhd">Local models</span><span class="state built" tabindex="0" data-tip="In construction. Some of it exists, and it is not yet live in production."><i></i>Being built</span><p>Selene&rsquo;s small, vetted models take the request as far as their capacity allows, and report what they could not do. Here: this drop resembles last year&rsquo;s, and a clogged filter was the cause then.</p></div>
+            <div class="col"><span class="colhd">Cloud AI</span><span class="state live" tabindex="0" data-tip="Working in production today."><i></i>Live today</span><p>What is left is handed on, only with your explicit consent: &ldquo;A blockage drops flow along with pressure; a leak drops pressure alone. Log the north bed after the next top-up to tell the two apart.&rdquo;</p></div>
+          </div><div class="mach"><span>Tasks stay local up to what the local models can do. A request goes to a cloud model only through Switchboard, and only with the person&rsquo;s explicit consent, given then and there.</span><span>Cloud models are already used by Mixtape today, always by the person&rsquo;s choice. What changes is the asking: a small, framed request instead of a long, open Dialogue. Gathering every cloud call behind Switchboard is being built.</span></div></div></article>
+      </div>
+      <div class="event l" style="--hue:#E39BBD" data-gate="2"><span class="tie"></span><span class="dot">7</span>
+        <article class="card idea"><h3>Dovetail &amp; Craft</h3><span class="gatebadge">Gate 2 · your choice</span>
+          <div class="blk story"><p>You choose which suggestions to keep, revise or set aside, and craft what comes together. The final stitching is done by people deciding.</p><p class="trace">you keep the portioning check and set the rest aside</p></div>
+          <div class="blk machinery"><div class="meta"><span class="part">You and the suggestions</span><span class="state idea" tabindex="0" data-tip="Still being worked out on paper. The shape of this step is clear; the parts that serve it are not settled."><i></i>Being articulated</span></div><p>You choose which suggestions to keep, revise or set aside, and craft what comes together. Fewer tokens, fewer long trips with data, and the thinking done at home.</p><div class="mach"><span>Dovetailing is the person&rsquo;s agreement: take the suggestion, revise it, or decline it. The result is the working prompt, kept with the draft and the suggestions that led to it.</span><span class="aim">The aim: about half the Dialogue sessions a request takes today. Not yet measured.</span></div></div></article>
+      </div>
+      <div class="event r" style="--hue:#A2C03F"><span class="tie"></span><span class="dot">8</span>
+        <article class="card"><h3>Accept</h3>
+          <div class="blk story"><p>Nothing becomes part of what you know until a person accepts it. The next thought meets a richer river.</p><p class="trace">the finding joins what the restaurant knows</p></div>
+          <div class="blk machinery"><div class="meta"><span class="part">Catalyst · Atrium</span><span class="state live" tabindex="0" data-tip="Working in production now."><i></i>Live now</span></div><p>Nothing becomes part of what Mixtape knows until a person accepts it. What is learned flows back, so the next reading meets a smarter river.</p><div class="mach"><span>Accepting is the person&rsquo;s verb in Catalyst. What is accepted becomes the sponsor&rsquo;s record, and Stackroom can find it again. The new finding sits beside the elder&rsquo;s, and the next anomaly starts from both. Humans decide.</span></div></div></article>
+      </div>
+          </div>
+        </div>
+      </div>
+      <div class="bed"><span class="eyebrow">Beneath the whole river</span>
+        <strong class="story">What you already know</strong><strong class="machinery">Contour</strong>
+        <p class="story">What to ask, and what to decide, comes from what a kind of thing usually looks like and what is worth asking about it.</p>
+        <p class="machinery">What to decide upon comes from Contour&rsquo;s Shapes.</p>
+        <p class="machinery">The questions Heddle parses with, and the choices Selene&rsquo;s deciders weigh, are drawn from Shapes: what a kind of thing usually looks like, and what is worth asking about it. An emerging understanding, shared modestly here.</p></div>
+    </section>
+    <section class="claim" aria-labelledby="claim-title">
+      <div><span class="eyebrow" id="claim-title">The aim</span>
+        <p class="statement story">Frugal, so it can be fruitful.</p>
+        <p class="statement machinery">The knowledge around a decision can grow, so the intelligence needed to make it doesn&rsquo;t have to.</p></div>
+      <div class="copy">
+        <div class="story copy"><p>Every step is chosen to do its part with the least it needs, and that pattern is refined continually.</p><a class="twin" href="platform-topology.html">Platform map: what is here now →</a></div>
+        <div class="machinery copy">
+          <p><b>Frugal, so it can be fruitful.</b> Today a request can take four long Dialogue sessions to reach its real form. By doing the parsing, deciding and honing first, in small batches with narrow focus, we expect to need about half of that, and to send far less across the wire. A model gets more useful as its surroundings get more knowledgeable, even when the model itself doesn&rsquo;t change. We are still measuring; this is the direction, not a result.</p>
+          <p>What we are working toward is Discernment made patterned and visible: the aspects of Knowledge Cultivation we have come to in our work, delineated, and the work done under the aegis of Coherence.</p>
+          <p>Knowledge grows in two ways. By <b>practice</b>: discussing matters in a group, adding to a recipe Folio, publishing papers and collections; like composting, the soil just gets richer. And by <b>shaping</b>: the path this map follows, from raw to fruition. This map covers only the second, and only for thoughts and ideas; writing driven by emotion, and creative work, are not on it.</p>
+          <a class="twin" href="platform-topology.html">Platform map: what is here now →</a>
+        </div>
+      </div>
+    </section>
+    <aside class="sources machinery"><strong>Where this planning document comes from</strong><ul><li>Three accepted decisions: Heddle (ADR-0061), its cloud-generation amendment (CR-01), and Selene (ADR-0063).</li><li>Six position papers: <em>Decompose now, localize later</em>; <em>The Deciding Layer</em>; <em>Curatorial Computation</em>; <em>Hybrid Selene and Switchboard</em>; <em>Intelligence by Appointment</em>; <em>Cultivating Decision Intelligence</em>.</li><li>One finding: <em>Specialized local models</em>.</li></ul></aside>
+    <footer class="footer"><span class="built">Mixtape is built, and still being built, through natural language software development, part of a wider practice of natural language knowledge building.</span>A planning view, not a service diagram, and not a promise of dates; for routing and service boundaries see the system map. <a href="platform-topology.html">Platform map →</a> · <a href="../system/system-topology.html">System map →</a></footer>
+  </main>
+  <script>
+    const valid=['story','machinery'];
+    const OVERLAP=.33;
+    const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+    const isWide=()=>matchMedia('(min-width:900px)').matches;
+    const rel=(el,ref)=>{const a=el.getBoundingClientRect(),b=ref.getBoundingClientRect();return{l:a.left-b.left,r:a.right-b.left,t:a.top-b.top,b:a.bottom-b.top,w:a.width,h:a.height}};
+    const visible=el=>el.offsetParent!==null;
+
+    function layout(){
+      const items=[...$('#events').children],wide=isWide();
+      items.forEach(e=>{e.style.marginTop=''});
+      if(wide)items.forEach((e,i)=>{
+        if(!i)return;const prev=items[i-1];
+        if(e.classList.contains('event')&&prev.classList.contains('event'))e.style.marginTop=(-Math.round(prev.offsetHeight*OVERLAP))+'px';
+        else e.style.marginTop='6px';
+      });
+      drawSpine();drawArrow();
+    }
+
+    function gateBar(x,y,half){
+      return '<rect x="'+(x-half)+'" y="'+(y-4)+'" width="'+(2*half)+'" height="8" rx="3" fill="#D2603F" stroke="#1f1d17" stroke-width="2"/>'
+        +'<rect x="'+(x-half-3)+'" y="'+(y-13)+'" width="6" height="26" rx="2" fill="#12301f"/>'
+        +'<rect x="'+(x+half-3)+'" y="'+(y-13)+'" width="6" height="26" rx="2" fill="#12301f"/>';
+    }
+
+    function drawSpine(){
+      const tl=$('#timeline'),svg=$('#spine'),evs=$$('.event'),wide=isWide();
+      const H=tl.offsetHeight,W=tl.offsetWidth,cx=wide?W/2:14,top=34;
+      const last=rel(evs[evs.length-1],tl),bot=last.b-10;
+      // half-width: wide at the top, narrow at the waist, widening a little more at the foot, like a delta
+      const hw=t=>(wide?9:6)-(wide?6.5:4.5)*Math.sin(Math.PI*t)+(wide?5:2.5)*t*t*t;
+      const N=60,L=[],R=[];
+      for(let k=0;k<=N;k++){const t=k/N,y=top+(bot-top)*t,w=hw(t);L.push((cx-w).toFixed(1)+','+y.toFixed(1));R.push((cx+w).toFixed(1)+','+y.toFixed(1))}
+      let g='<polygon points="'+L.join(' ')+' '+R.reverse().join(' ')+'" fill="#12301f"/>';
+      const dots=evs.map(e=>{const d=rel(e.querySelector('.dot'),tl);return{y:d.t+d.h/2}});
+      // faint labels along the spine (wide layouts only: narrow ones have the dots on the spine itself)
+      if(wide){
+        const lab=(txt,y)=>'<text transform="translate('+(cx+21)+','+y.toFixed(1)+') rotate(90)" text-anchor="middle" font-family="Hanken Grotesk,sans-serif" font-size="10" font-style="italic" fill="#6b6555" fill-opacity=".75">'+txt+'</text>';
+        g+=lab('scattered',(dots[0].y+dots[1].y)/2);
+        g+=lab('discerning',(dots[3].y+dots[4].y)/2);
+        g+=lab('settling into knowledge',Math.min(dots[7].y+22+66,bot-70));
+      }
+      const half=wide?30:14,tickHalf=wide?16:10,dy=wide?26:28;
+      // Gate 1: a sluice across the spine, with a dashed bypass for the draft answered at home
+      const g1=$('#gate1');
+      if(g1&&visible(g1)){
+        const r=rel(g1,tl),y=r.t+r.h*(wide?.5:.22);
+        g+=gateBar(cx,y,half);
+        if(wide)g+='<path d="M'+cx+','+(y-36)+' C'+(cx+84)+','+(y-36)+' '+(cx+84)+','+(y+36)+' '+cx+','+(y+36)+'" fill="none" stroke="#6b6555" stroke-width="2" stroke-dasharray="5 5"/>';
+      }
+      // Gate 2: the same sluice, just below card 7's dot
+      const e7=$('.event[data-gate="2"]');
+      if(e7)g+=gateBar(cx,dots[evs.indexOf(e7)].y+dy,half);
+      // the fork: the simple intention leaves the river early
+      const fk=$('#fork'),pill=fk&&fk.querySelector('.fork-pill');
+      if(pill&&visible(pill)){
+        const p=rel(pill,tl),yf=p.t+p.h/2,ex=wide?p.r:p.l,sg=ex<cx?-1:1,mid=cx+sg*Math.max(8,Math.min(26,Math.abs(ex-cx)-4));
+        g+='<path d="M'+cx+','+(yf-34)+' Q'+cx+','+yf+' '+mid+','+yf+' L'+ex+','+yf+'" fill="none" stroke="#D2603F" stroke-width="3" stroke-linecap="round"/><circle cx="'+ex+'" cy="'+yf+'" r="4.5" fill="#D2603F"/>';
+      }
+      // 20 min only: ticks at the other human moments (Sightings kept or dismissed, honing, Accept)
+      if(document.body.dataset.depth==='machinery'){
+        [0,3,7].forEach(i=>{const y=dots[i].y+dy;g+='<rect x="'+(cx-tickHalf)+'" y="'+(y-1.5)+'" width="'+(2*tickHalf)+'" height="3" rx="1.5" fill="#D2603F"/>'});
+      }
+      svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.setAttribute('height',H);svg.innerHTML=g;
+    }
+
+    // The curving arrow from the seed down and left to card 1 (wide layouts only; narrow ones drop it).
+    function drawArrow(){
+      const fl=$('#flow'),svg=$('#seedarrow'),lk=$('#seedlink');
+      if(!isWide()){svg.innerHTML='';lk.innerHTML='';return}
+      const a=$$('[data-anchor]').find(visible),c=$('.event .card');
+      if(!a||!c){svg.innerHTML='';lk.innerHTML='';return}
+      const A=rel(a,fl),C=rel(c,fl),sx=A.l+112,sy=A.b+6,ex=C.l+C.w*.5,ey=C.t-5;
+      svg.setAttribute('viewBox','0 0 '+fl.offsetWidth+' '+fl.offsetHeight);svg.setAttribute('height',fl.offsetHeight);
+      // old-school dotted link: from the centre of the bubble (drawn beneath it) to the note beside it
+      const co=a.closest('.seedrow').querySelector('.callout'),K=rel(co,fl);
+      lk.setAttribute('viewBox','0 0 '+fl.offsetWidth+' '+fl.offsetHeight);lk.setAttribute('height',fl.offsetHeight);
+      lk.innerHTML='<line x1="'+(A.l+A.w/2)+'" y1="'+(A.t+A.h/2)+'" x2="'+K.r+'" y2="'+(K.t+K.h/2)+'" stroke="#6b6555" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="0.1 7"/>';
+      svg.innerHTML='<path d="M'+sx+','+sy+' C'+sx+','+(sy+70)+' '+ex+','+(ey-70)+' '+ex+','+ey+'" fill="none" stroke="#1f1d17" stroke-width="2.5" stroke-linecap="round"/><path d="M'+(ex-7)+','+(ey-9)+' L'+ex+','+ey+' L'+(ex+7)+','+(ey-9)+'" fill="none" stroke="#1f1d17" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
+    }
+
+    function depth(d){
+      if(!valid.includes(d))d='story';
+      document.body.dataset.depth=d;
+      $$('.depth').forEach(b=>b.setAttribute('aria-checked',b.dataset.depth===d));
+      const u=new URL(location.href);if(d==='story')u.searchParams.delete('depth');else u.searchParams.set('depth',d);
+      history.replaceState(null,'',u);
+      layout();
+    }
+    document.addEventListener('click',e=>{const b=e.target.closest('.depth');if(b)depth(b.dataset.depth)});
+    addEventListener('resize',layout);document.fonts&&document.fonts.ready.then(layout);
+    depth(new URLSearchParams(location.search).get('depth'));
+  </script>
+</body>
+</html>
