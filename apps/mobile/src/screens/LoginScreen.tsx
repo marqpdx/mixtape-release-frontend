@@ -12,7 +12,8 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { login } from '@mixtape/api/clients/auth/api';
+import { login, completeLoginChallenge, beginTwoFactorEnrollment, TwoFactorRequiredError } from '@mixtape/api/clients/auth/api';
+import type { TwoFactorChallenge, UserIdentity } from '@mixtape/core/types/auth';
 import { useAuthStore } from '../stores/authStore';
 
 interface LoginScreenProps {
@@ -29,6 +30,20 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [challenge, setChallenge] = useState<TwoFactorChallenge | null>(null);
+  const [code, setCode] = useState('');
+  const [method, setMethod] = useState<'totp' | 'recovery'>('totp');
+  const [manualKey, setManualKey] = useState('');
+  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
+  const [completedUser, setCompletedUser] = useState<UserIdentity | null>(null);
+
+  const setupFactor = async (input: { identifier: string; password: string } | { challenge: string }) => {
+    const setup = await beginTwoFactorEnrollment(input);
+    setChallenge({ success: false, otp_required: true, enrollment_required: true,
+      challenge: setup.challenge, expires_at: setup.expires_at, methods: ['totp'] });
+    setManualKey(setup.manual_key);
+    setPassword('');
+  };
 
   useEffect(() => {
     let active = true;
@@ -46,32 +61,57 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!challenge || recoveryCodes.length) return;
+    const timer = setTimeout(() => {
+      setChallenge(null); setCode(''); setManualKey(''); setMethod('totp');
+      setError('Sign-in expired. Enter your password to restart.');
+    }, Math.max(0, challenge.expires_at * 1000 - Date.now()));
+    return () => clearTimeout(timer);
+  }, [challenge, recoveryCodes.length]);
+
   const handleLogin = async () => {
     setError('');
     setIsLoading(true);
 
     try {
       // Validate inputs
-      if (!email || !password) {
+      if (!challenge && (!email || !password)) {
         setError('Please enter email/username and password');
         return;
       }
 
-      // Real authentication using shared API
-      console.log('[Login] Attempting login for:', email);
-      const user = await login({
-        identifier: email,
-        password: password,
-      });
+      let user: UserIdentity;
+      if (challenge) {
+        const completed = await completeLoginChallenge(challenge.challenge, code, method);
+        user = completed.user;
+        setCode('');
+        if (completed.recoveryCodes?.length) {
+          setManualKey('');
+          setRecoveryCodes(completed.recoveryCodes);
+          setCompletedUser(user);
+          return;
+        }
+      } else {
+        user = await login({ identifier: email, password });
+      }
 
       void AsyncStorage.setItem(LAST_IDENTIFIER_KEY, email.trim());
       Keyboard.dismiss();
-      console.log('[Login] Success! User:', user.username);
+
       setUser(user);
       onLoginSuccess();
-    } catch (err: any) {
-      console.error('[Login] Failed:', err);
-      setError(err.message || 'Login failed. Please try again.');
+    } catch (err: unknown) {
+      if (err instanceof TwoFactorRequiredError) {
+        setChallenge(err.challenge);
+        setPassword('');
+        if (err.challenge.enrollment_required) {
+          try { await setupFactor({ challenge: err.challenge.challenge }); }
+          catch { setError('Setup failed. Restart sign-in to retry.'); }
+        }
+      } else {
+        setError(err instanceof Error ? err.message : 'Login failed. Please try again.');
+      }
     } finally {
       setIsLoading(false);
     }
@@ -90,6 +130,30 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
+        {recoveryCodes.length ? <View>
+          <Text style={styles.subtitle}>Save these single-use recovery codes before continuing.</Text>
+          <Text selectable testID="recovery-codes" style={styles.input}>{recoveryCodes.join('\n')}</Text>
+          <TouchableOpacity style={styles.button} onPress={() => {
+            if (completedUser) { setUser(completedUser); onLoginSuccess(); }
+          }} accessibilityRole="button"><Text style={styles.buttonText}>I saved these codes</Text></TouchableOpacity>
+        </View> : <>
+        {challenge ? <View>
+          {manualKey ? <>
+            <Text style={styles.subtitle}>Add this time-based key to your authenticator.</Text>
+            <Text selectable testID="manual-key" style={styles.input}>{manualKey}</Text>
+          </> : null}
+          <TextInput style={styles.input} value={code} onChangeText={setCode} autoFocus
+            placeholder={method === 'totp' ? 'Authenticator code' : 'Recovery code'}
+            autoCapitalize="none" autoComplete="one-time-code" textContentType="oneTimeCode"
+            accessibilityLabel={method === 'totp' ? 'Authenticator code' : 'Recovery code'}
+            editable={!isLoading} returnKeyType="go" onSubmitEditing={() => void handleLogin()} />
+          {!challenge.enrollment_required && <TouchableOpacity onPress={() => {
+            setMethod(method === 'totp' ? 'recovery' : 'totp'); setCode('');
+          }} accessibilityRole="button"><Text style={styles.passwordToggleText}>{method === 'totp' ? 'Use a recovery code' : 'Use authenticator'}</Text></TouchableOpacity>}
+          <TouchableOpacity disabled={isLoading} onPress={() => {
+            setChallenge(null); setCode(''); setManualKey(''); setMethod('totp'); setError('');
+          }} accessibilityRole="button"><Text style={styles.passwordToggleText}>Restart sign-in</Text></TouchableOpacity>
+        </View> : <>
         <TextInput
           style={styles.input}
           placeholder="Email or username"
@@ -144,6 +208,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
             </Text>
           </TouchableOpacity>
         </View>
+        </>}
 
         <TouchableOpacity
           style={[styles.button, isLoading && styles.buttonDisabled]}
@@ -155,9 +220,16 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
           {isLoading ? (
             <ActivityIndicator color="#fff" />
           ) : (
-            <Text style={styles.buttonText}>Sign In</Text>
+            <Text style={styles.buttonText}>{challenge ? "Verify and sign in" : "Sign In"}</Text>
           )}
         </TouchableOpacity>
+        {!challenge && <TouchableOpacity disabled={isLoading} accessibilityRole="button" onPress={async () => {
+          setError(''); setIsLoading(true);
+          try { await setupFactor({ identifier: email, password }); }
+          catch (err) { setError(err instanceof Error ? err.message : 'Setup failed.'); }
+          finally { setIsLoading(false); }
+        }}><Text style={styles.passwordToggleText}>Set up an authenticator</Text></TouchableOpacity>}
+        </>}
 
         <Text style={styles.footer}>
           Using shared packages from @mixtape/* 🚀

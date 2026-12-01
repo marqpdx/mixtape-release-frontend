@@ -143,3 +143,27 @@ export interface AuthError extends Error {
   status?: number;
   detail?: string;
 }
+
+
+/** A password-verified challenge is not an authenticated identity. */
+export interface TwoFactorChallenge {
+  success: false;
+  otp_required: true;
+  enrollment_required: boolean;
+  challenge: string;
+  expires_at: number;
+  methods: Array<'totp' | 'recovery'>;
+}
+export type LoginStartResult =
+  | { status: 'authenticated'; user: UserIdentity }
+  | { status: 'challenge'; challenge: TwoFactorChallenge };
+export interface AuthCompletion {
+  user: UserIdentity;
+  recoveryCodes?: string[];
+}
+export interface EnrollmentSetup {
+  challenge: string;
+  expires_at: number;
+  manual_key: string;
+  provisioning_uri: string;
+}

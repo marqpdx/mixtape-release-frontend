@@ -4,6 +4,8 @@ import { axiosInstance } from "@mixtape/api/lib/axiosInstance";
 
 type WSTokenResponse = { token: string; exp?: number };
 
+let generation = 0;
+
 let cache: { token: string; exp: number } | null = null;
 let inFlight: Promise<{ token: string; exp: number } | null> | null = null;
 
@@ -41,10 +43,12 @@ export async function getLivewireAccessToken(): Promise<string | null> {
     return wsTok?.token ?? null;
   }
 
-  inFlight = (async () => {
+  const startedGeneration = generation;
+  const pending = (async () => {
     try {
       const { data } = await axiosInstance.post<WSTokenResponse>("/api/livewire/token");
 
+      if (startedGeneration !== generation) return null;
       const token = data?.token;
       if (!token) {
         console.error("[wsToken] ❌ /api/livewire/token returned no token");
@@ -74,15 +78,17 @@ export async function getLivewireAccessToken(): Promise<string | null> {
     }
   })();
 
+  inFlight = pending;
   try {
-    const wsTok = await inFlight;
-    return wsTok?.token ?? null;
+    const wsTok = await pending;
+    return startedGeneration === generation ? wsTok?.token ?? null : null;
   } finally {
-    inFlight = null;
+    if (inFlight === pending) inFlight = null;
   }
 }
 
 export function clearWsTokenCache() {
+  generation += 1;
   cache = null;
   inFlight = null;
 }

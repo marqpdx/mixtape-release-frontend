@@ -4,6 +4,8 @@ import { getLivewireAccessToken } from "@mixtape/auth/wsToken";
 import { io, Socket } from "socket.io-client";
 
 let socket: Socket | null = null;
+let identityChanging = false;
+let socketGeneration = 0;
 let connectPromise: Promise<Socket | null> | null = null;
 let refreshInterval: ReturnType<typeof setInterval> | null = null;
 
@@ -52,6 +54,7 @@ async function getFreshWsToken(): Promise<string | null> {
 }
 
 export const initializeSocket = async (): Promise<Socket | null> => {
+  if (identityChanging) return null;
   // Return existing connected socket
   if (socket?.connected) return socket;
 
@@ -84,8 +87,13 @@ export const initializeSocket = async (): Promise<Socket | null> => {
     });
   }
 
-  connectPromise = new Promise<Socket | null>(async (resolve) => {
+  const startedGeneration = socketGeneration;
+  const pending = new Promise<Socket | null>(async (resolve) => {
     const token = await getFreshWsToken();
+    if (identityChanging || startedGeneration !== socketGeneration) {
+      resolve(null);
+      return;
+    }
     if (!token) {
       console.error("[socket.ts] No WS token available");
       connectPromise = null;
@@ -121,8 +129,10 @@ export const initializeSocket = async (): Promise<Socket | null> => {
     // ---- Auth refresh strategy ----
     // Socket.IO handshake uses `socket.auth`. Update it before reconnect attempts.
     socket.io.on("reconnect_attempt", async () => {
+      const current = socket;
+      const generation = socketGeneration;
       const fresh = await getFreshWsToken();
-      if (fresh && socket) {
+      if (fresh && socket && socket === current && generation === socketGeneration && !identityChanging) {
         socket.auth = { token: fresh };
       }
     });
@@ -168,8 +178,10 @@ export const initializeSocket = async (): Promise<Socket | null> => {
       // One-shot retry for auth failures
       if (!didAuthRetry && isAuthish) {
         didAuthRetry = true;
+        const current = socket;
+        const generation = socketGeneration;
         const fresh = await getFreshWsToken();
-        if (fresh && socket) {
+        if (fresh && socket && socket === current && generation === socketGeneration && !identityChanging) {
           socket.auth = { token: fresh };
           socket.connect();
           return;
@@ -198,13 +210,18 @@ export const initializeSocket = async (): Promise<Socket | null> => {
     });
   });
 
-  return connectPromise;
+  connectPromise = pending;
+  try { return await pending; }
+  finally { if (connectPromise === pending) connectPromise = null; }
 };
 
 export const refreshSocketAuth = async (): Promise<void> => {
+  if (identityChanging) return;
+  const generation = socketGeneration;
+  const current = socket;
   // IMPORTANT: Use WS token (aud=livewire), not API access token.
   const token = await getFreshWsToken();
-  if (!token) return;
+  if (!token || identityChanging || generation !== socketGeneration || current !== socket) return;
 
   if (socket) {
     socket.auth = { token };
@@ -216,6 +233,7 @@ export const refreshSocketAuth = async (): Promise<void> => {
 };
 
 export const closeSocket = () => {
+  socketGeneration += 1;
   if (socket) {
     console.log("[socket.ts] 🔌 closing (logout)");
     socket.disconnect(); // user-initiated close
@@ -225,6 +243,7 @@ export const closeSocket = () => {
 };
 
 export const disconnectSocket = () => {
+  socketGeneration += 1;
   if (socket) {
     console.log("[socket.ts] 🔌 disconnecting:", socket.id);
     socket.disconnect();
@@ -242,4 +261,27 @@ export const getSocket = (): Socket | null => {
     });
   }
   return socket;
+};
+
+
+/** Preserve hook listeners but drop all server rooms before changing identity. */
+export const pauseSocketForIdentityChange = () => {
+  identityChanging = true;
+  socketGeneration += 1;
+  connectPromise = null;
+  if (refreshInterval) clearInterval(refreshInterval);
+  refreshInterval = null;
+  socket?.disconnect();
+};
+export const resumeSocketAfterIdentityChange = async () => {
+  const generation = socketGeneration;
+  const current = socket;
+  try {
+    if (current) {
+      const token = await getFreshWsToken();
+      if (token && current === socket && generation === socketGeneration) {
+        current.auth = { token }; current.connect();
+      }
+    }
+  } finally { if (generation === socketGeneration) identityChanging = false; }
 };

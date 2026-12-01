@@ -26,14 +26,26 @@ import * as authApi from "@mixtape/api/clients/auth/api";
 import { getAccessToken, getTokenExpiry } from "@mixtape/auth/tokenStorage";
 import { fetchUserGroups } from "@mixtape/api/clients/group/groupApi";
 
+import type { TwoFactorChallenge, UserIdentity } from "@mixtape/core/types/auth";
+
 import { LoginFormProps } from "./interfaces";
 
 const LoginPage: React.FC = () => {
-  const { login } = useAuth();
+  const { login, verifyLogin } = useAuth();
   const router = useRouter();
+  const containerBg = useColorModeValue("white", "gray.700");
+  const headingColor = useColorModeValue("gray.800", "white");
+  const subtitleColor = useColorModeValue("gray.600", "gray.400");
+  const inputBg = useColorModeValue("yellow.100", "gray.800");
   const searchParams = useSearchParams();
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [challenge, setChallenge] = useState<TwoFactorChallenge | null>(null);
+  const [code, setCode] = useState('');
+  const [method, setMethod] = useState<'totp' | 'recovery'>('totp');
+  const [manualKey, setManualKey] = useState('');
+  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
+  const [completedUser, setCompletedUser] = useState<UserIdentity | null>(null);
 
   const [formData, setFormData] = useState<LoginFormProps>({
     identifier: searchParams.get("username") || "",
@@ -41,10 +53,13 @@ const LoginPage: React.FC = () => {
   });
 
   useEffect(() => {
-    // Entering login should start from a clean auth cookie state.
-    // If refresh_token is stale (e.g., after server restart), clear it first.
-    authApi.logout().catch(() => undefined);
-  }, []);
+    if (!challenge || recoveryCodes.length) return;
+    const timer = setTimeout(() => {
+      setChallenge(null); setManualKey(''); setCode(''); setMethod('totp');
+      toaster.error({ title: 'Sign-in expired', description: 'Enter your password to restart.' });
+    }, Math.max(0, challenge.expires_at * 1000 - Date.now()));
+    return () => clearTimeout(timer);
+  }, [challenge, recoveryCodes.length]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -54,16 +69,7 @@ const LoginPage: React.FC = () => {
     });
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsLoading(true);
-
-    try {
-      const userData = await login({
-        identifier: formData.identifier,
-        password: formData.password,
-      });
-
+  const finishLogin = async (userData: UserIdentity) => {
       toaster.success({
         title: "Login successful",
         description: "Welcome back!",
@@ -126,8 +132,48 @@ const LoginPage: React.FC = () => {
       router.push("/dashboard");
 
       console.log("LoginPage login successful");
+  };
+
+  const setupFactor = async (input: { challenge: string } | LoginFormProps) => {
+    const setup = await authApi.beginTwoFactorEnrollment(input);
+    setChallenge({ success: false, otp_required: true, enrollment_required: true,
+      challenge: setup.challenge, expires_at: setup.expires_at, methods: ['totp'] });
+    setManualKey(setup.manual_key);
+    setFormData((previous) => ({ ...previous, password: '' }));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+
+    try {
+      let userData: UserIdentity;
+      if (challenge) {
+        const completed = await verifyLogin(challenge.challenge, code, method);
+        setCode('');
+        userData = completed.user;
+        if (completed.recoveryCodes?.length) {
+          setRecoveryCodes(completed.recoveryCodes);
+          setCompletedUser(userData);
+          setManualKey('');
+          return;
+        }
+      } else {
+        userData = await login({ identifier: formData.identifier, password: formData.password });
+      }
+
+      await finishLogin(userData);
 
     } catch (error) {
+      if (error instanceof authApi.TwoFactorRequiredError) {
+        setChallenge(error.challenge);
+        setFormData((previous) => ({ ...previous, password: '' }));
+        if (error.challenge.enrollment_required) {
+          try { await setupFactor({ challenge: error.challenge.challenge }); }
+          catch { toaster.error({ title: 'Setup failed', description: 'Restart sign-in to try again.' }); }
+        }
+        return;
+      }
       const message = error instanceof Error ? error.message : "Invalid credentials";
       toaster.error({
         title: "Login failed",
@@ -140,26 +186,49 @@ const LoginPage: React.FC = () => {
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
-    <Center minH="100vh">
+    <Center className="lgp-root" minH="100vh">
       <Container
+        className="lgp-container"
         maxW="md"
         p={8}
         borderRadius="md"
         boxShadow="lg"
-        bg={useColorModeValue("white", "gray.700")}
+        bg={containerBg}
       >
-        <Stack gap={6}>
+        <Stack className="lgp-content" gap={6}>
           <Box textAlign="center">
-            <Heading size="lg" color={useColorModeValue("gray.800", "white")}>
+            <Heading size="lg" color={headingColor}>
               Sign in to Crossroads
             </Heading>
-            <Text color={useColorModeValue("gray.600", "gray.400")}>
+            <Text color={subtitleColor}>
               Welcome back
             </Text>
           </Box>
 
-          <form onSubmit={handleSubmit}>
-            <Stack gap={4}>
+          {recoveryCodes.length ? (
+            <Stack className="lgp-recovery" gap={4}>
+              <Heading size="md">Save your recovery codes</Heading>
+              <Text>Each code works once. Save them before continuing; they will not be shown again.</Text>
+              <Text as="pre" whiteSpace="pre-wrap" userSelect="text" data-testid="recovery-codes">{recoveryCodes.join('\n')}</Text>
+              <Button onClick={() => { if (completedUser) void finishLogin(completedUser); }}>I saved these codes</Button>
+            </Stack>
+          ) : <form onSubmit={handleSubmit}>
+            <Stack className="lgp-form" gap={4}>
+              {challenge ? <>
+                {manualKey && <>
+                  <Text>Add this key to your authenticator as a time-based account, then enter its six-digit code.</Text>
+                  <Text as="code" userSelect="all" data-testid="manual-key">{manualKey}</Text>
+                </>}
+                <Input aria-label={method === 'recovery' ? 'Recovery code' : 'Authenticator code'}
+                  autoComplete="one-time-code" value={code} onChange={(event) => setCode(event.target.value)}
+                  autoFocus required data-testid="otp-input" />
+                {!challenge.enrollment_required && <Button type="button" variant="ghost" onClick={() => {
+                  setCode(''); setMethod(method === 'totp' ? 'recovery' : 'totp');
+                }}>{method === 'totp' ? 'Use a recovery code' : 'Use authenticator'}</Button>}
+                <Button type="button" variant="ghost" disabled={isLoading} onClick={() => {
+                  setChallenge(null); setCode(''); setManualKey(''); setMethod('totp');
+                }}>Restart sign-in</Button>
+              </> : <>
               <Input
                 aria-label="Username or Email"
                 type="text"
@@ -167,7 +236,7 @@ const LoginPage: React.FC = () => {
                 value={formData.identifier}
                 onChange={handleChange}
                 placeholder="Username or Email"
-                bg={useColorModeValue("yellow.100", "gray.800")}
+                bg={inputBg}
                 data-testid="identifier-input"
                 required
               />
@@ -191,12 +260,13 @@ const LoginPage: React.FC = () => {
                   value={formData.password}
                   onChange={handleChange}
                   placeholder="Password"
-                  bg={useColorModeValue("yellow.100", "gray.800")}
+                  bg={inputBg}
                   data-testid="password-input"
                   required
                   pr="3rem"
                 />
               </InputGroup>
+              </>}
 
               <Button
                 type="submit"
@@ -205,10 +275,16 @@ const LoginPage: React.FC = () => {
                 size="lg"
                 colorScheme="blue"
               >
-                Sign In
+                {challenge ? 'Verify and sign in' : 'Sign In'}
               </Button>
+              {!challenge && <Button type="button" variant="ghost" loading={isLoading} onClick={async () => {
+                setIsLoading(true);
+                try { await setupFactor(formData); }
+                catch { toaster.error({ title: 'Setup failed', description: 'Check your credentials. Existing factors must be managed after sign-in.' }); }
+                finally { setIsLoading(false); }
+              }}>Set up an authenticator</Button>}
 
-              <Stack direction="row" justify="space-between" fontSize="sm">
+              <Stack className="lgp-links" direction="row" justify="space-between" fontSize="sm">
                 <Link
                   color="blue.500"
                   onClick={() => router.push("/forgot-password")}
@@ -225,7 +301,7 @@ const LoginPage: React.FC = () => {
                 </Link>
               </Stack>
             </Stack>
-          </form>
+          </form>}
         </Stack>
       </Container>
     </Center>

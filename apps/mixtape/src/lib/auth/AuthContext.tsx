@@ -3,15 +3,17 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
-import { UserIdentity, LoginCredentials, RegisterData } from '@mixtape/core/types/auth';
+import { UserIdentity, LoginCredentials, RegisterData, AuthCompletion } from '@mixtape/core/types/auth';
 import * as authApi from '@mixtape/api/clients/auth/api';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 
 interface AuthContextType {
   user: UserIdentity | null;
   isLoading: boolean;
   isAuthenticated: boolean;
   login: (credentials: LoginCredentials) => Promise<UserIdentity>;
+  verifyLogin: (challenge: string, code: string, method?: 'totp' | 'recovery') => Promise<AuthCompletion>;
   register: (data: RegisterData) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -46,6 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserIdentity | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   // Initialize CSRF and check authentication status on mount
   useEffect(() => {
@@ -90,9 +93,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Note: Redirect is handled by the calling component
       return userData;
     } catch (error) {
-      console.error('[AuthContext] Login failed:', error);
+      if (!(error instanceof authApi.TwoFactorRequiredError)) console.error('[AuthContext] Login failed');
       throw error;
     }
+  }, []);
+
+  const verifyLogin = useCallback(async (challenge: string, code: string, method: 'totp' | 'recovery' = 'totp') => {
+    const result = await authApi.completeLoginChallenge(challenge, code, method);
+    setUser(result.user);
+    return result;
   }, []);
 
   const register = useCallback(async (data: RegisterData) => {
@@ -145,14 +154,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const assumeUser = useCallback(async (username: string) => {
+    await queryClient.cancelQueries();
+    queryClient.clear();
     const identity = await authApi.assumeUser(username);
+    await queryClient.cancelQueries();
+    queryClient.clear();
     setUser(identity);
-  }, []);
+  }, [queryClient]);
 
   const exitAssumeUser = useCallback(async () => {
+    await queryClient.cancelQueries();
+    queryClient.clear();
     const identity = await authApi.exitAssumeUser();
+    await queryClient.cancelQueries();
+    queryClient.clear();
     setUser(identity);
-  }, []);
+  }, [queryClient]);
 
   /**
    * Check if user has a permission globally (across all groups)
@@ -177,6 +194,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isLoading,
     isAuthenticated: !!user,
     login,
+    verifyLogin,
     register,
     logout,
     refreshUser,

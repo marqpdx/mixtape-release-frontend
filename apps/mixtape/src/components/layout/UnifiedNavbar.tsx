@@ -444,6 +444,13 @@ export default function UnifiedNavbar({
                       </MenuItem>
                     )}
                     <MenuSeparator />
+                    {(identity?.is_staff || identity?.is_superuser) && (
+                      <MenuItem value="security" asChild>
+                        <Link as={NextLink} href="/security" display="flex" gap={2}>
+                          Account security
+                        </Link>
+                      </MenuItem>
+                    )}
                     <MenuItem
                       value="logout"
                       onClick={handleLogout}

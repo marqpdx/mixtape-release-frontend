@@ -9,7 +9,7 @@
  * includes rate limiting and must run before axiosInstance's auth interceptors are ready.
  */
 
-import { AuthResponse, LoginCredentials, RegisterData, UserIdentity, PermissionsData } from '@mixtape/core/types/auth';
+import { AuthResponse, LoginCredentials, RegisterData, UserIdentity, PermissionsData, TwoFactorChallenge, LoginStartResult, AuthCompletion, EnrollmentSetup } from '@mixtape/core/types/auth';
 import { getAccessToken, setAccessToken, clearAccessToken } from '@mixtape/auth/tokenStorage';
 import { checkRateLimit, recordSuccess } from '@mixtape/auth/rateLimiter';
 import { axiosInstance } from "@mixtape/api/lib/axiosInstance";
@@ -28,6 +28,43 @@ const CSRF_URL = `${API_BASE}/api/csrf/`;
 const PERMISSIONS_REFRESH_URL = `${API_BASE}/api/auth/permissions/refresh`;
 const PASSWORD_RESET_URL = `${API_BASE}/api/auth/password-reset`;
 const PASSWORD_RESET_CONFIRM_URL = `${API_BASE}/api/auth/password-reset/confirm`;
+
+let identityGeneration = 0;
+let identityTransition: Promise<void> | null = null;
+let identitySwitchTail: Promise<void> = Promise.resolve();
+
+async function beginIdentitySwitch(): Promise<() => Promise<void>> {
+  // Reserve the next turn before awaiting: multiple callers must not awaken
+  // together and race cookie writes or reconnect the previous identity's socket.
+  const previous = identitySwitchTail;
+  let releaseQueue!: () => void;
+  identitySwitchTail = new Promise<void>((resolve) => { releaseQueue = resolve; });
+  await previous;
+  const pendingRefresh = refreshPromise;
+  let releaseRefresh!: () => void;
+  identityTransition = new Promise<void>((resolve) => { releaseRefresh = resolve; });
+  try {
+    if (pendingRefresh) await pendingRefresh.catch(() => null);
+    identityGeneration += 1;
+    const realtime = await import('../../lib/socket');
+    realtime.pauseSocketForIdentityChange();
+    const { clearWsTokenCache } = await import('@mixtape/auth/wsToken');
+    clearWsTokenCache();
+    return async () => {
+      // A reconnect may need an access refresh. Release that gate first, while
+      // retaining the queue turn until this identity has finished reconnecting.
+      identityTransition = null;
+      releaseRefresh();
+      try { await realtime.resumeSocketAfterIdentityChange(); }
+      finally { releaseQueue(); }
+    };
+  } catch (error) {
+    identityTransition = null;
+    releaseRefresh();
+    releaseQueue();
+    throw error;
+  }
+}
 
 function logAuthDebug(message: string, extra?: Record<string, unknown>): void {
   console.log('[AuthApi]', message, extra || {});
@@ -166,7 +203,16 @@ function getHeaders(additionalHeaders: Record<string, string> = {}): Record<stri
  * Login with username/email and password
  * Stores access token in memory, refresh token managed by httpOnly cookie
  */
-export async function login(credentials: LoginCredentials): Promise<UserIdentity> {
+export async function beginLogin(credentials: LoginCredentials): Promise<LoginStartResult> {
+  const finishSwitch = await beginIdentitySwitch();
+  try {
+    clearAccessToken();
+    delete axiosInstance.defaults.headers.common["Authorization"];
+    return await submitPassword(credentials);
+  } finally { await finishSwitch(); }
+}
+
+async function submitPassword(credentials: LoginCredentials): Promise<LoginStartResult> {
   logAuthDebug('Login start', {
     apiBase: API_BASE,
     loginUrl: LOGIN_URL,
@@ -216,7 +262,11 @@ export async function login(credentials: LoginCredentials): Promise<UserIdentity
     status: response.status,
     url: LOGIN_URL,
   });
-  const data: AuthResponse = await response.json();
+  const data = await response.json() as AuthResponse | TwoFactorChallenge;
+  if ('otp_required' in data) {
+    if (response.ok && data.otp_required === true) return { status: 'challenge', challenge: data };
+    throw new Error('Invalid authentication challenge');
+  }
 
   if (!response.ok || !data.success) {
     logAuthDebug('Login response rejected', {
@@ -246,7 +296,61 @@ export async function login(credentials: LoginCredentials): Promise<UserIdentity
   logAuthDebug('Fetching user identity after login', {
     url: ME_URL,
   });
-  return await fetchUserIdentity(data.access);
+  return { status: 'authenticated', user: await fetchUserIdentity(data.access) };
+}
+
+/** Compatibility wrapper: legacy callers receive an explicit challenge error. */
+export class TwoFactorRequiredError extends Error {
+  readonly challenge: TwoFactorChallenge;
+  constructor(challenge: TwoFactorChallenge) {
+    super('Complete two-factor authentication.');
+    this.name = 'TwoFactorRequiredError';
+    this.challenge = challenge;
+  }
+}
+
+export async function login(credentials: LoginCredentials): Promise<UserIdentity> {
+  const result = await beginLogin(credentials);
+  if (result.status === 'challenge') throw new TwoFactorRequiredError(result.challenge);
+  return result.user;
+}
+
+async function securityRequest<T>(path: string, body: unknown): Promise<T> {
+  await initializeCsrf();
+  const access = getAccessToken();
+  const response = await fetch(`${API_BASE}/api/auth/${path}`, {
+    method: 'POST', credentials: 'include',
+    headers: { ...getHeaders(), ...(access ? { Authorization: `Bearer ${access}` } : {}) },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Verification failed. Restart sign-in if the challenge expired.');
+  return data as T;
+}
+
+export async function beginTwoFactorEnrollment(input: LoginCredentials | { challenge: string }): Promise<EnrollmentSetup> {
+  return securityRequest<EnrollmentSetup>('two-factor/enroll/begin', input);
+}
+
+export async function completeLoginChallenge(challenge: string, code: string, method: 'totp' | 'recovery' = 'totp'): Promise<AuthCompletion> {
+  const finishSwitch = await beginIdentitySwitch();
+  try {
+    const data = await securityRequest<AuthResponse & { recovery_codes?: string[] }>('token/verify', { challenge, code, method });
+    if (!data.success || !data.access || !Number.isFinite(data.access_expires)) throw new Error('Invalid token response');
+    setAccessToken(data.access, data.access_expires * 1000);
+    recordSuccess('login');
+    return { user: await fetchUserIdentity(data.access), recoveryCodes: data.recovery_codes };
+  } finally { await finishSwitch(); }
+}
+
+export async function beginTwoFactorReplacement(password: string): Promise<EnrollmentSetup> {
+  return securityRequest<EnrollmentSetup>('two-factor/replace/begin', { password });
+}
+
+export async function regenerateRecoveryCodes(password: string): Promise<string[]> {
+  const data = await securityRequest<{ recovery_codes: string[] }>('two-factor/recovery/regenerate', { password });
+  clearAccessToken();
+  return data.recovery_codes;
 }
 
 /**
@@ -293,8 +397,13 @@ let refreshPromise: Promise<string | null> | null = null;
  * Uses singleton pattern to prevent concurrent refresh requests
  */
 export async function refreshAccessToken(): Promise<string | null> {
+  if (identityTransition) {
+    await identityTransition;
+    return getAccessToken();
+  }
   if (refreshPromise) return refreshPromise;
 
+  const generation = identityGeneration;
   refreshPromise = (async () => {
     try {
 
@@ -326,16 +435,8 @@ export async function refreshAccessToken(): Promise<string | null> {
           console.warn("Token refresh failed:", code);
         }
 
-        // Treat all non-success refresh results as terminal
-        if (
-          [
-            "user_not_found",
-            "no_refresh_cookie",
-            "invalid_refresh_token",
-            "user_inactive",
-            "token_error",
-          ].includes(code)
-        ) {
+        // An explicit authentication rejection includes revoked/expired durable sessions.
+        if (response.status === 401 || response.status === 403) {
           clearAccessToken();
           await clearRefreshCookieBestEffort();
         }
@@ -350,6 +451,7 @@ export async function refreshAccessToken(): Promise<string | null> {
       }
 
       const expiresAt = safeData.access_expires * 1000;
+      if (generation !== identityGeneration) return null;
       setAccessToken(safeData.access, expiresAt);
 
       return safeData.access;
@@ -409,6 +511,7 @@ export async function fetchUserIdentity(token?: string): Promise<UserIdentity> {
  * Logout user - clears httpOnly cookie and local tokens
  */
 export async function logout(): Promise<void> {
+  const finishSwitch = await beginIdentitySwitch();
   // Capture token before clearing so the backend can denylist the JTI.
   const accessToken = getAccessToken();
 
@@ -428,6 +531,7 @@ export async function logout(): Promise<void> {
     clearAccessToken();
     delete axiosInstance.defaults.headers.common["Authorization"];
     csrfToken = null;
+    await finishSwitch();
   }
 }
 
@@ -531,6 +635,8 @@ export async function acceptInvite(payload: {
 }
 
 export async function assumeUser(username: string): Promise<UserIdentity> {
+  const finishSwitch = await beginIdentitySwitch();
+  try {
   const accessToken = getAccessToken();
   if (!accessToken) throw new Error("No access token available");
 
@@ -551,9 +657,12 @@ export async function assumeUser(username: string): Promise<UserIdentity> {
 
   applyAuthResponseToSession(data);
   return fetchUserIdentity(data.access);
+  } finally { await finishSwitch(); }
 }
 
 export async function exitAssumeUser(): Promise<UserIdentity> {
+  const finishSwitch = await beginIdentitySwitch();
+  try {
   const accessToken = getAccessToken();
   if (!accessToken) throw new Error("No access token available");
 
@@ -573,6 +682,7 @@ export async function exitAssumeUser(): Promise<UserIdentity> {
 
   applyAuthResponseToSession(data);
   return fetchUserIdentity(data.access);
+  } finally { await finishSwitch(); }
 }
 
 export async function requestPasswordReset(email: string): Promise<void> {
