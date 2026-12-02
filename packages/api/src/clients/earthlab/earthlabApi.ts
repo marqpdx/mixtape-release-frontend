@@ -78,8 +78,36 @@ export interface LessonFormData {
 // Course CRUD
 // ============================================================================
 
-export async function fetchGroupCourses(groupSlug: string): Promise<CourseListItem[]> {
-  const response = await axiosInstance.get(`/api/earthlab/${groupSlug}/courses`);
+export async function fetchGroupCourses(groupSlug: string, q?: string): Promise<CourseListItem[]> {
+  const response = await axiosInstance.get(`/api/earthlab/${groupSlug}/courses`, {
+    params: q ? { q } : undefined,
+  });
+  return response.data;
+}
+
+export interface CoursePreviewFinding {
+  level: "red" | "yellow" | "green";
+  where: string;
+  message: string;
+}
+
+export interface CoursePreview {
+  state: "red" | "yellow" | "green";
+  creates: string[];
+  exists: string[];
+  unset: string[];
+  not_happening: string[];
+  findings: CoursePreviewFinding[];
+  markdown: string;
+}
+
+/** Dry-run readiness of a course record as scaffold markdown. Writes nothing. */
+export async function previewCourse(
+  groupSlug: string,
+  courseSlug: string,
+  ignored: string[] = []
+): Promise<CoursePreview> {
+  const response = await axiosInstance.post(`/api/earthlab/${groupSlug}/courses/${courseSlug}/preview`, { ignored });
   return response.data;
 }
 

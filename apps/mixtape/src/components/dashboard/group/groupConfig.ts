@@ -72,6 +72,7 @@ export const GROUP_ADMIN_MENU_ITEMS: MenuItem[] = [
     icon: "🌎",
     subItems: [
       { key: "earthlab-landing", label: "Courses & Lessons" },
+      { key: "course-blank-page", label: "✦ Course Blank Page (pilot)" },
     ]
   },
   {

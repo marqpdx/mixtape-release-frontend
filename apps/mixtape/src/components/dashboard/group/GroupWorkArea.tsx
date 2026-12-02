@@ -38,6 +38,7 @@ import AudioWorkArea from "@/components/concord/AudioWorkArea";
 import ProductsWorkArea from "@/components/bazaar/products/ProductsWorkArea";
 import OfferingsWorkArea from "@/components/bazaar/offerings/OfferingsWorkArea";
 import { EarthLabWorkArea } from "@/components/earthlab/EarthLabWorkArea";
+import { CourseBlankPageWorkArea } from "@/components/earthlab/course-blank-page/CourseBlankPageWorkArea";
 import DocumentImportWorkArea from "@/components/writing/import/DocumentImportWorkArea";
 import BroadcastWorkArea from "@/components/broadcast/BroadcastWorkArea";
 import InitiativesWorkArea from "@/components/initiatives/InitiativesWorkArea";
@@ -315,6 +316,14 @@ export default function GroupWorkArea({
     return (
       <WorkAreaWrapper>
         <EarthLabWorkArea groupSlug={group.slug} />
+      </WorkAreaWrapper>
+    );
+  }
+
+  if (section === "course-blank-page") {
+    return (
+      <WorkAreaWrapper>
+        <CourseBlankPageWorkArea groupSlug={group.slug} />
       </WorkAreaWrapper>
     );
   }
