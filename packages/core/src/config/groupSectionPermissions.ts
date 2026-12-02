@@ -131,6 +131,10 @@ export const SECTION_PERMISSIONS: Record<string, SectionPermissionRequirement> =
     requiredRole: 'admin',
     description: 'EarthLab course and lesson management',
   },
+  'course-blank-page': {
+    requiredRole: 'admin',
+    description: 'EarthLab Course Blank Page pilot surface (zz/plan-course-blank-page-surface-2026-12-01.md)',
+  },
 
   // Mill - admin only
   'mill': {
