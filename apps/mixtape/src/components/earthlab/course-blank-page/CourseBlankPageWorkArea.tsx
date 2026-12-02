@@ -41,6 +41,8 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
   // The description is edited in a big field until submitted, then shown read-only.
   const [editingBody, setEditingBody] = useState(true);
   const [modulePromptDismissed, setModulePromptDismissed] = useState(false);
+  // True after "yes" to the module prompt: the next line typed is a module title.
+  const [moduleMode, setModuleMode] = useState(false);
   const [saved, setSaved] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState<string | null>(null);
   const { dissolving, transitionDuration, dissolveTo } = useDissolve({ regionKey: "course-blank-page" });
@@ -105,6 +107,7 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
       setDraftBody(course.body ?? "");
       setEditingBody(!(course.body ?? "").trim());
       setModulePromptDismissed(false);
+      setModuleMode(false);
       setSaved("idle");
       setError(null);
     });
@@ -129,8 +132,28 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
 
   const close = () => dissolveTo(() => { setSelected(null); setPreview(null); });
 
+  const MODULE_RE = /^\/mod(?:ule)?\b\s*(.*)$/i;
+  const YES_RE = /^(y|yes|yep|sure|ok|okay|add|add one)$/i;
+  const NO_RE = /^(n|no|nope|not now|later|skip)$/i;
+
+  const submitModule = (title: string) => {
+    if (!title) { setError("Give the module a title: /module Foundations"); return; }
+    // Modules are not in the record until Slice 2 (migration pending).
+    setError(`Modules can't be saved yet. “${title}” was not added; this arrives with the next slice.`);
+  };
+
   const submit = async () => {
     setError(null);
+    const text = input.trim();
+    if (selected && command.kind === "none") {
+      const m = MODULE_RE.exec(text);
+      if (m) { setInput(""); submitModule(m[1].trim()); return; }
+      if (moduleMode && text) { setInput(""); setModuleMode(false); submitModule(text); return; }
+      if (bodySaved && !modulePromptDismissed) {
+        if (YES_RE.test(text)) { setInput(""); setModuleMode(true); return; }
+        if (NO_RE.test(text)) { setInput(""); setModulePromptDismissed(true); return; }
+      }
+    }
     if (command.kind !== "new" || busy) return;
     setBusy(true);
     try {
@@ -155,9 +178,10 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
 
   const bodySaved = !!selected && !editingBody && !!(selected.body ?? "").trim();
   const hint =
-    command.kind === "none" && selected && editingBody ? "Describe the course, then press the green check (or Ctrl/Cmd+Enter)."
+    command.kind === "none" && moduleMode ? "What is the first module called? Type its title and press Enter."
+    : command.kind === "none" && selected && editingBody ? "Describe the course, then press the green check (or Ctrl/Cmd+Enter)."
     : command.kind === "none" && bodySaved && !modulePromptDismissed
-      ? "Modules are a common way to organize course material. Would you like to add one now?"
+      ? "Modules are a common way to organize course material. Would you like to add one now? Type yes or no, or /module <title>."
     : command.kind === "new" ? `Enter creates a draft course “${command.title}”`
     : command.kind === "new-missing-title" ? "Give it a title: /cou new Knowledge Building"
     : command.kind === "filter" ? `Courses matching “${command.text}”`
@@ -175,7 +199,11 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void submit(); } }}
-          placeholder="/cou new Knowledge Building"
+          placeholder={
+            selected && moduleMode ? "Module title, e.g. Foundations"
+            : selected && bodySaved ? "/module Foundations"
+            : "/cou new Knowledge Building"
+          }
           aria-label="Course command"
           size="sm"
           mb={1}
