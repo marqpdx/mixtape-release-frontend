@@ -5,18 +5,24 @@
 // field upper left (/cou, /cou <text>, /cou new <title>), the course list or the
 // selected course in the middle, and the scaffold outline with readiness in the
 // right third. The record is the source of truth; the markdown is its preview.
-// Course-level only: modules and persisted ignores arrive in Slice 2.
-// `ignored` is held in this component's state for now.
+// Slice 2: modules live in the record (/module, the prompt line, editable cards)
+// and the ignored set is stored on the course.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Box, Button, Heading, HStack, Input, Text, Textarea, VStack } from "@chakra-ui/react";
 import { useDissolve } from "@mixtape/ui/dissolve";
 import {
   createCourse,
+  createCourseModule,
+  deleteCourseModule,
+  fetchCourseModules,
   fetchGroupCourses,
+  updateCourseModule,
   previewCourse,
   updateCourse,
   type CourseListItem,
+  type CourseModule,
+  type CourseModuleFields,
   type CoursePreview,
 } from "@mixtape/api/clients/earthlab/earthlabApi";
 import { parseCourseCommand } from "./parseCourseCommand";
@@ -29,13 +35,74 @@ function errorText(err: unknown, fallback: string): string {
   return detail || fallback;
 }
 
+function ModuleCard({
+  module: m, open, onToggle, onSave, onDelete,
+}: {
+  module: CourseModule;
+  open: boolean;
+  onToggle: () => void;
+  onSave: (fields: CourseModuleFields) => void;
+  onDelete: () => void;
+}) {
+  const [title, setTitle] = useState(m.title);
+  const [summary, setSummary] = useState(m.summary ?? "");
+  const [audience, setAudience] = useState(m.audience ?? "");
+  const [span, setSpan] = useState(m.span ?? "");
+  const [hours, setHours] = useState(m.effort_hours != null ? String(m.effort_hours) : "");
+  const [expectations, setExpectations] = useState((m.expectations ?? []).join("\n"));
+
+  return (
+    <Box className="cbp-module" border="1px solid" borderColor="border.muted" borderRadius="md" p={3}>
+      <HStack justify="space-between" as="button" w="100%" textAlign="left" onClick={onToggle}>
+        <Text fontWeight="600">{m.title}</Text>
+        <Text fontSize="xs" color="fg.muted">{open ? "close" : m.summary ? m.summary.slice(0, 48) : "add details"}</Text>
+      </HStack>
+      {open && (
+        <VStack align="stretch" gap={2} mt={3}>
+          <Input size="sm" aria-label="Module title" value={title} onChange={(e) => setTitle(e.target.value)}
+            onBlur={() => title.trim() && title !== m.title && onSave({ title })} />
+          <Textarea size="sm" aria-label="Module summary" placeholder="Summary: what this module is about"
+            value={summary} onChange={(e) => setSummary(e.target.value)}
+            onBlur={() => summary !== (m.summary ?? "") && onSave({ summary })} />
+          <Input size="sm" aria-label="Module audience" placeholder="Audience"
+            value={audience} onChange={(e) => setAudience(e.target.value)}
+            onBlur={() => audience !== (m.audience ?? "") && onSave({ audience })} />
+          <Textarea size="sm" aria-label="Module expectations" placeholder="Expectations, one per line (“Likely able to …”)"
+            value={expectations} onChange={(e) => setExpectations(e.target.value)}
+            onBlur={() => {
+              const list = expectations.split("\n").map((l) => l.trim()).filter(Boolean);
+              if (list.join("\n") !== (m.expectations ?? []).join("\n")) onSave({ expectations: list });
+            }} />
+          <HStack gap={2}>
+            <Input size="sm" aria-label="Module span" placeholder="Span, e.g. 1 week"
+              value={span} onChange={(e) => setSpan(e.target.value)}
+              onBlur={() => span !== (m.span ?? "") && onSave({ span })} />
+            <Input size="sm" aria-label="Module effort hours" placeholder="Hours" inputMode="decimal" maxW="100px"
+              value={hours} onChange={(e) => setHours(e.target.value)}
+              onBlur={() => {
+                const n = hours.trim() === "" ? null : Number(hours);
+                if (n !== null && Number.isNaN(n)) return;
+                if (n !== (m.effort_hours ?? null)) onSave({ effort_hours: n });
+              }} />
+          </HStack>
+          <Button size="2xs" variant="ghost" colorPalette="red" alignSelf="flex-start" onClick={onDelete}>
+            Delete module
+          </Button>
+        </VStack>
+      )}
+    </Box>
+  );
+}
+
 export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
   const [input, setInput] = useState("");
   const [courses, setCourses] = useState<CourseListItem[]>([]);
   const [selected, setSelected] = useState<CourseListItem | null>(null);
   const [draftTitle, setDraftTitle] = useState("");
   const [draftBody, setDraftBody] = useState("");
-  const [ignored, setIgnored] = useState<Record<string, string[]>>({});
+  const [modules, setModules] = useState<CourseModule[]>([]);
+  const [openModule, setOpenModule] = useState<string | null>(null);
+  const [modulesVersion, setModulesVersion] = useState(0);
   const [preview, setPreview] = useState<CoursePreview | null>(null);
   const [busy, setBusy] = useState(false);
   // The description is edited in a big field until submitted, then shown read-only.
@@ -64,7 +131,7 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
     return () => { cancelled = true; clearTimeout(t); };
   }, [groupSlug, filterText, listing]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const courseIgnored = selected ? ignored[selected.slug] ?? [] : [];
+  const courseIgnored = selected?.ignored ?? [];
 
   const refreshPreview = useCallback(async (course: CourseListItem, ign: string[]) => {
     try {
@@ -78,7 +145,17 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
   useEffect(() => {
     if (selected) void refreshPreview(selected, courseIgnored);
     else setPreview(null);
-  }, [selected, courseIgnored.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selected, courseIgnored.join("|"), modulesVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Modules follow the selected course.
+  useEffect(() => {
+    if (!selected) { setModules([]); return; }
+    let cancelled = false;
+    fetchCourseModules(groupSlug, selected.slug)
+      .then((rows) => { if (!cancelled) setModules(rows); })
+      .catch(() => { if (!cancelled) setError("Could not load modules."); });
+    return () => { cancelled = true; };
+  }, [groupSlug, selected?.slug]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Debounced autosave of title and description.
   useEffect(() => {
@@ -108,6 +185,7 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
       setEditingBody(!(course.body ?? "").trim());
       setModulePromptDismissed(false);
       setModuleMode(false);
+      setOpenModule(null);
       setSaved("idle");
       setError(null);
     });
@@ -136,10 +214,39 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
   const YES_RE = /^(y|yes|yep|sure|ok|okay|add|add one)$/i;
   const NO_RE = /^(n|no|nope|not now|later|skip)$/i;
 
-  const submitModule = (title: string) => {
+  const submitModule = async (title: string) => {
+    if (!selected) return;
     if (!title) { setError("Give the module a title: /module Foundations"); return; }
-    // Modules are not in the record until Slice 2 (migration pending).
-    setError(`Modules can't be saved yet. “${title}” was not added; this arrives with the next slice.`);
+    try {
+      const created = await createCourseModule(groupSlug, selected.slug, { title });
+      setModules((rows) => [...rows, created]);
+      setOpenModule(created.id);
+      setModulesVersion((v) => v + 1);
+    } catch (err) {
+      setError(errorText(err, "Could not add the module."));
+    }
+  };
+
+  const saveModule = async (id: string, fields: CourseModuleFields) => {
+    if (!selected) return;
+    try {
+      const next = await updateCourseModule(groupSlug, selected.slug, id, fields);
+      setModules((rows) => rows.map((m) => (m.id === id ? next : m)));
+      setModulesVersion((v) => v + 1);
+    } catch (err) {
+      setError(errorText(err, "Could not save the module."));
+    }
+  };
+
+  const removeModule = async (id: string) => {
+    if (!selected) return;
+    try {
+      await deleteCourseModule(groupSlug, selected.slug, id);
+      setModules((rows) => rows.filter((m) => m.id !== id));
+      setModulesVersion((v) => v + 1);
+    } catch {
+      setError("Could not delete the module.");
+    }
   };
 
   const submit = async () => {
@@ -147,8 +254,8 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
     const text = input.trim();
     if (selected && command.kind === "none") {
       const m = MODULE_RE.exec(text);
-      if (m) { setInput(""); submitModule(m[1].trim()); return; }
-      if (moduleMode && text) { setInput(""); setModuleMode(false); submitModule(text); return; }
+      if (m) { setInput(""); void submitModule(m[1].trim()); return; }
+      if (moduleMode && text) { setInput(""); setModuleMode(false); void submitModule(text); return; }
       if (bodySaved && !modulePromptDismissed) {
         if (YES_RE.test(text)) { setInput(""); setModuleMode(true); return; }
         if (NO_RE.test(text)) { setInput(""); setModulePromptDismissed(true); return; }
@@ -168,12 +275,18 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
     }
   };
 
-  const toggleIgnore = (key: string) => {
+  const toggleIgnore = async (key: string) => {
     if (!selected) return;
-    setIgnored((prev) => {
-      const cur = prev[selected.slug] ?? [];
-      return { ...prev, [selected.slug]: cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key] };
-    });
+    const cur = selected.ignored ?? [];
+    const nextIgnored = cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key];
+    try {
+      await updateCourse(groupSlug, selected.slug, { ignored: nextIgnored });
+      const next = { ...selected, ignored: nextIgnored };
+      setSelected(next);
+      setCourses((rows) => rows.map((c) => (c.id === next.id ? next : c)));
+    } catch {
+      setError("Could not save that choice.");
+    }
   };
 
   const bodySaved = !!selected && !editingBody && !!(selected.body ?? "").trim();
@@ -268,6 +381,21 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
                 <Text fontSize="sm">{draftBody}</Text>
               </Box>
             )}
+            {modules.length > 0 && (
+              <VStack align="stretch" gap={2} className="cbp-modules">
+                <Heading size="sm">Modules</Heading>
+                {modules.map((m) => (
+                  <ModuleCard
+                    key={m.id}
+                    module={m}
+                    open={openModule === m.id}
+                    onToggle={() => setOpenModule(openModule === m.id ? null : m.id)}
+                    onSave={(fields) => saveModule(m.id, fields)}
+                    onDelete={() => removeModule(m.id)}
+                  />
+                ))}
+              </VStack>
+            )}
             <Text fontSize="xs" color="fg.muted">
               Draft · {saved === "saving" ? "saving…" : saved === "saved" ? "saved" : "autosaves as you type"}
             </Text>
@@ -318,7 +446,7 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
                     <Badge colorPalette={LEVEL_COLOR[f.level]} flexShrink={0}>{f.level}</Badge>
                     <Text fontSize="xs" flex="1"><strong>{f.where}</strong>: {f.message}</Text>
                     {key && (
-                      <Button size="2xs" variant="outline" onClick={() => toggleIgnore(key)}>Ignore</Button>
+                      <Button size="2xs" variant="outline" onClick={() => void toggleIgnore(key)}>Ignore</Button>
                     )}
                   </HStack>
                 );
@@ -327,12 +455,12 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
                 <HStack key={key} gap={2}>
                   <Badge variant="outline">ignored</Badge>
                   <Text fontSize="xs" flex="1" color="fg.muted">{key}</Text>
-                  <Button size="2xs" variant="ghost" onClick={() => toggleIgnore(key)}>Undo</Button>
+                  <Button size="2xs" variant="ghost" onClick={() => void toggleIgnore(key)}>Undo</Button>
                 </HStack>
               ))}
             </VStack>
             <Text fontSize="xs" color="fg.muted">
-              Ignored is kept in this view only for now. Nothing here publishes or invites anyone.
+              Nothing here publishes or invites anyone.
             </Text>
             <Heading size="sm">Outline</Heading>
             <Box

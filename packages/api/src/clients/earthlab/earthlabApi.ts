@@ -18,6 +18,7 @@ export interface CourseListItem {
   estimated_duration: number | null;
   learning_objectives: string[];
   flow_mode: string;
+  ignored?: string[];
   created_at: string;
   updated_at: string;
 }
@@ -46,6 +47,7 @@ export interface CourseFormData {
   delivery_type?: string;
   estimated_duration?: number | null;
   learning_objectives?: string[];
+  ignored?: string[];
 }
 
 export interface LessonListItem {
@@ -109,6 +111,48 @@ export async function previewCourse(
 ): Promise<CoursePreview> {
   const response = await axiosInstance.post(`/api/earthlab/${groupSlug}/courses/${courseSlug}/preview`, { ignored });
   return response.data;
+}
+
+export interface CourseModule {
+  id: string;
+  title: string;
+  order_index: number;
+  summary: string | null;
+  audience: string | null;
+  expectations: string[];
+  span: string | null;
+  effort_hours: number | null;
+  content_pointer: string | null;
+}
+
+export type CourseModuleFields = Partial<Omit<CourseModule, "id" | "order_index">>;
+
+export async function fetchCourseModules(groupSlug: string, courseSlug: string): Promise<CourseModule[]> {
+  const response = await axiosInstance.get(`/api/earthlab/${groupSlug}/courses/${courseSlug}/modules`);
+  return response.data;
+}
+
+export async function createCourseModule(
+  groupSlug: string,
+  courseSlug: string,
+  data: CourseModuleFields & { title: string }
+): Promise<CourseModule> {
+  const response = await axiosInstance.post(`/api/earthlab/${groupSlug}/courses/${courseSlug}/modules`, data);
+  return response.data;
+}
+
+export async function updateCourseModule(
+  groupSlug: string,
+  courseSlug: string,
+  moduleId: string,
+  data: CourseModuleFields
+): Promise<CourseModule> {
+  const response = await axiosInstance.patch(`/api/earthlab/${groupSlug}/courses/${courseSlug}/modules/${moduleId}`, data);
+  return response.data;
+}
+
+export async function deleteCourseModule(groupSlug: string, courseSlug: string, moduleId: string): Promise<void> {
+  await axiosInstance.delete(`/api/earthlab/${groupSlug}/courses/${courseSlug}/modules/${moduleId}`);
 }
 
 export async function createCourse(groupSlug: string, data: CourseFormData): Promise<CourseListItem> {
