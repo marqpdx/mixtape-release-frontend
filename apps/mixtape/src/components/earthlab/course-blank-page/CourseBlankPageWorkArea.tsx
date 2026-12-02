@@ -38,6 +38,9 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
   const [ignored, setIgnored] = useState<Record<string, string[]>>({});
   const [preview, setPreview] = useState<CoursePreview | null>(null);
   const [busy, setBusy] = useState(false);
+  // The description is edited in a big field until submitted, then shown read-only.
+  const [editingBody, setEditingBody] = useState(true);
+  const [modulePromptDismissed, setModulePromptDismissed] = useState(false);
   const [saved, setSaved] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState<string | null>(null);
   const { dissolving, transitionDuration, dissolveTo } = useDissolve({ regionKey: "course-blank-page" });
@@ -100,9 +103,29 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
       setSelected(course);
       setDraftTitle(course.title);
       setDraftBody(course.body ?? "");
+      setEditingBody(!(course.body ?? "").trim());
+      setModulePromptDismissed(false);
       setSaved("idle");
       setError(null);
     });
+
+  // Save the description now and collapse it to a read-only view.
+  const submitBody = async () => {
+    if (!selected || !draftBody.trim()) return;
+    setSaved("saving");
+    try {
+      await updateCourse(groupSlug, selected.slug, { title: draftTitle, body: draftBody });
+      const next = { ...selected, title: draftTitle, body: draftBody };
+      setSelected(next);
+      setCourses((rows) => rows.map((c) => (c.id === next.id ? next : c)));
+      setSaved("saved");
+      setEditingBody(false);
+      inputRef.current?.focus();
+    } catch {
+      setError("Could not save. Your text is still here; try again.");
+      setSaved("idle");
+    }
+  };
 
   const close = () => dissolveTo(() => { setSelected(null); setPreview(null); });
 
@@ -130,8 +153,12 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
     });
   };
 
+  const bodySaved = !!selected && !editingBody && !!(selected.body ?? "").trim();
   const hint =
-    command.kind === "new" ? `Enter creates a draft course “${command.title}”`
+    command.kind === "none" && selected && editingBody ? "Describe the course, then press the green check (or Ctrl/Cmd+Enter)."
+    : command.kind === "none" && bodySaved && !modulePromptDismissed
+      ? "Modules are a common way to organize course material. Would you like to add one now?"
+    : command.kind === "new" ? `Enter creates a draft course “${command.title}”`
     : command.kind === "new-missing-title" ? "Give it a title: /cou new Knowledge Building"
     : command.kind === "filter" ? `Courses matching “${command.text}”`
     : command.kind === "list" ? "All courses. /cou new <title> creates one; /cou <text> filters."
@@ -140,6 +167,9 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
   return (
     <Box display="flex" gap={4} h="100%" minH="0">
       <Box flex="2" minW="0" opacity={dissolving ? 0 : 1} transition={`opacity ${transitionDuration} ease`}>
+        <Box className="cbp-input" position="sticky" top={0} zIndex={2} bg="bg" pb={3}
+          _after={{ content: '""', position: "absolute", left: 0, right: 0, bottom: -4, h: 4,
+            bgGradient: "to-b", gradientFrom: "bg", gradientTo: "transparent", pointerEvents: "none" }}>
         <Input
           ref={inputRef}
           value={input}
@@ -150,8 +180,14 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
           size="sm"
           mb={1}
         />
-        <Text fontSize="xs" color="fg.muted" mb={3}>{hint}</Text>
-        {error && <Text fontSize="xs" color="red.500" mb={2}>{error}</Text>}
+        <HStack mb={1} gap={2}>
+          <Text fontSize="xs" color="fg.muted" flex="1">{hint}</Text>
+          {command.kind === "none" && bodySaved && !modulePromptDismissed && (
+            <Button size="2xs" variant="ghost" onClick={() => setModulePromptDismissed(true)}>Not now</Button>
+          )}
+        </HStack>
+        {error && <Text fontSize="xs" color="red.500">{error}</Text>}
+        </Box>
 
         {selected ? (
           <VStack align="stretch" gap={3}>
@@ -162,13 +198,48 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
               aria-label="Course title"
               fontWeight="600"
             />
-            <Textarea
-              value={draftBody}
-              onChange={(e) => setDraftBody(e.target.value)}
-              aria-label="Course description"
-              placeholder="Describe the course in a few sentences."
-              minH="220px"
-            />
+            {editingBody ? (
+              <Box position="relative">
+                <Textarea
+                  autoFocus
+                  value={draftBody}
+                  onChange={(e) => setDraftBody(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void submitBody(); }
+                  }}
+                  aria-label="Course description"
+                  placeholder="Describe the course in a few sentences."
+                  minH="220px"
+                  pr={12}
+                />
+                <Button
+                  aria-label="Save description"
+                  title="Save description (Ctrl/Cmd+Enter)"
+                  size="xs"
+                  colorPalette="green"
+                  position="absolute"
+                  top={2}
+                  right={2}
+                  disabled={!draftBody.trim()}
+                  onClick={() => void submitBody()}
+                >✓</Button>
+              </Box>
+            ) : (
+              <Box
+                className="cbp-body"
+                as="button"
+                textAlign="left"
+                p={3}
+                borderRadius="md"
+                border="1px solid transparent"
+                _hover={{ bg: "bg.muted", borderColor: "border.muted" }}
+                whiteSpace="pre-wrap"
+                aria-label="Edit course description"
+                onClick={() => setEditingBody(true)}
+              >
+                <Text fontSize="sm">{draftBody}</Text>
+              </Box>
+            )}
             <Text fontSize="xs" color="fg.muted">
               Draft · {saved === "saving" ? "saving…" : saved === "saved" ? "saved" : "autosaves as you type"}
             </Text>
