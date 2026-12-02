@@ -302,8 +302,8 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
     : "Type /cou to list, /cou <text> to filter, /cou new <title> to start a course.";
 
   return (
-    <Box display="flex" gap={4} h="100%" minH="0">
-      <Box flex="2" minW="0" opacity={dissolving ? 0 : 1} transition={`opacity ${transitionDuration} ease`}>
+    <Box className="cbp-root" display="flex" gap={4} h="calc(100vh - 200px)" minH="480px">
+      <Box className="cbp-main" flex="2" minW="0" minH="0" overflowY="auto" pr={1} opacity={dissolving ? 0 : 1} transition={`opacity ${transitionDuration} ease`}>
         <Box className="cbp-input" position="sticky" top={0} zIndex={2} bg="bg" pb={3}
           _after={{ content: '""', position: "absolute", left: 0, right: 0, bottom: -4, h: 4,
             bgGradient: "to-b", gradientFrom: "bg", gradientTo: "transparent", pointerEvents: "none" }}>
@@ -427,7 +427,7 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
       </Box>
 
       {/* Right third: the scaffold outline and its readiness. */}
-      <Box flex="1" minW="260px" borderLeft="1px solid" borderColor="border.muted" pl={4} overflowY="auto">
+      <Box className="cbp-readiness" flex="1" minW="260px" minH="0" borderLeft="1px solid" borderColor="border.muted" pl={4} overflowY="auto">
         {!selected || !preview ? (
           <Text fontSize="sm" color="fg.muted">
             Open or create a course to see its outline and what is still missing.
