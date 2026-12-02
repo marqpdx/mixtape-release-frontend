@@ -27,6 +27,7 @@ export type HelpKey =
   | "living-books-overview"
   | "member-group-me"
   | "member-overview"
+  | "member-security"
   | "member-settings"
   | "mobile-overview"
   | "notifications-overview"
