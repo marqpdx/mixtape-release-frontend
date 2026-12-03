@@ -6,6 +6,7 @@
 //   /cou new <title>         create a draft course ("new" is a verb)
 //   /cou new "<title>"       same, quotes stripped
 //   /cou "new"               filter by the literal word (quotes escape the verb)
+//   /import                  open the import panel (3 or more characters of "import")
 //
 // The prefix rule: 3 or more characters of "course" ("/cou", "/cour", "/course").
 // "/co" is deliberately not accepted: it is ambiguous with /commons.
@@ -13,6 +14,7 @@
 export type CourseCommand =
   | { kind: "none" }
   | { kind: "list" }
+  | { kind: "import" }
   | { kind: "filter"; text: string }
   | { kind: "new"; title: string }
   | { kind: "new-missing-title" };
@@ -29,6 +31,7 @@ export function parseCourseCommand(input: string): CourseCommand {
   const m = COMMAND_RE.exec(trimmed);
   if (!m) return { kind: "none" };
   const word = m[1].toLowerCase();
+  if (word.length >= 3 && "import".startsWith(word)) return { kind: "import" };
   if (word.length < 3 || !"course".startsWith(word)) return { kind: "none" };
 
   const rest = (m[2] ?? "").trim();

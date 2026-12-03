@@ -7,6 +7,8 @@
 // right third. The record is the source of truth; the markdown is its preview.
 // Slice 2: modules live in the record (/module, the prompt line, editable cards)
 // and the ignored set is stored on the course.
+// Import: /import opens a panel to paste or load a scaffold (.md), check its plan, and apply it
+// (core: POST .../courses/import). Re-import = delete the course, then apply again.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Box, Button, Heading, HStack, Input, Text, Textarea, VStack } from "@chakra-ui/react";
@@ -17,11 +19,13 @@ import {
   deleteCourseModule,
   fetchCourseModules,
   fetchGroupCourses,
+  importCourse,
   updateCourseModule,
   previewCourse,
   updateCourse,
   type CourseListItem,
   type CourseModule,
+  type CourseImportResult,
   type CourseModuleFields,
   type CoursePreview,
 } from "@mixtape/api/clients/earthlab/earthlabApi";
@@ -67,7 +71,7 @@ function ModuleCard({
           <Input size="sm" aria-label="Module audience" placeholder="Audience"
             value={audience} onChange={(e) => setAudience(e.target.value)}
             onBlur={() => audience !== (m.audience ?? "") && onSave({ audience })} />
-          <Textarea size="sm" aria-label="Module expectations" placeholder="Expectations, one per line (“Likely able to …”)"
+          <Textarea size="sm" aria-label="Module learning objectives" placeholder="Learning objectives, one per line (“Likely able to …”)"
             value={expectations} onChange={(e) => setExpectations(e.target.value)}
             onBlur={() => {
               const list = expectations.split("\n").map((l) => l.trim()).filter(Boolean);
@@ -110,6 +114,10 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
   const [modulePromptDismissed, setModulePromptDismissed] = useState(false);
   // True after "yes" to the module prompt: the next line typed is a module title.
   const [moduleMode, setModuleMode] = useState(false);
+  const [importMode, setImportMode] = useState(false);
+  const [importText, setImportText] = useState("");
+  const [importResult, setImportResult] = useState<CourseImportResult | null>(null);
+  const [importBusy, setImportBusy] = useState(false);
   const [saved, setSaved] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState<string | null>(null);
   const { dissolving, transitionDuration, dissolveTo } = useDissolve({ regionKey: "course-blank-page" });
@@ -179,6 +187,7 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
 
   const open = (course: CourseListItem) =>
     dissolveTo(() => {
+      setImportMode(false);
       setSelected(course);
       setDraftTitle(course.title);
       setDraftBody(course.body ?? "");
@@ -209,6 +218,41 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
   };
 
   const close = () => dissolveTo(() => { setSelected(null); setPreview(null); });
+
+  const startImport = () =>
+    dissolveTo(() => { setSelected(null); setPreview(null); setImportMode(true); setImportResult(null); setError(null); });
+
+  const loadImportFile = async (file: File | undefined) => {
+    if (!file) return;
+    setImportText(await file.text());
+    setImportResult(null);
+  };
+
+  // Check shows the plan and writes nothing; apply creates the draft course and its modules.
+  const runImport = async (apply: boolean) => {
+    if (!importText.trim() || importBusy) return;
+    setImportBusy(true);
+    setError(null);
+    try {
+      const result = await importCourse(groupSlug, importText, apply);
+      if (apply && result.course) {
+        setCourses((rows) => [result.course as CourseListItem, ...rows]);
+        setImportText("");
+        setImportResult(null);
+        open(result.course as CourseListItem);
+      } else {
+        setImportResult(result);
+        if (result.error) setError(result.error);
+      }
+    } catch (err) {
+      setError(errorText(err, "Could not read that scaffold."));
+    } finally {
+      setImportBusy(false);
+    }
+  };
+
+  const canApply = !!importResult && !importResult.error && importResult.state !== "red"
+    && !importResult.exists.some((e) => e.includes("already exists"));
 
   const MODULE_RE = /^\/mod(?:ule)?\b\s*(.*)$/i;
   const YES_RE = /^(y|yes|yep|sure|ok|okay|add|add one)$/i;
@@ -261,6 +305,7 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
         if (NO_RE.test(text)) { setInput(""); setModulePromptDismissed(true); return; }
       }
     }
+    if (command.kind === "import") { setInput(""); startImport(); return; }
     if (command.kind !== "new" || busy) return;
     setBusy(true);
     try {
@@ -295,11 +340,12 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
     : command.kind === "none" && selected && editingBody ? "Describe the course, then press the green check (or Ctrl/Cmd+Enter)."
     : command.kind === "none" && bodySaved && !modulePromptDismissed
       ? "Modules are a common way to organize course material. Would you like to add one now? Type yes or no, or /module <title>."
+    : command.kind === "import" ? "Enter opens the import panel: paste or load a scaffold, check it, apply it."
     : command.kind === "new" ? `Enter creates a draft course “${command.title}”`
     : command.kind === "new-missing-title" ? "Give it a title: /cou new Knowledge Building"
     : command.kind === "filter" ? `Courses matching “${command.text}”`
     : command.kind === "list" ? "All courses. /cou new <title> creates one; /cou <text> filters."
-    : "Type /cou to list, /cou <text> to filter, /cou new <title> to start a course.";
+    : "Type /cou to list, /cou <text> to filter, /cou new <title> to start a course, /import to bring in a scaffold.";
 
   return (
     <Box className="cbp-root" display="flex" gap={4} h="calc(100vh - 200px)" minH="480px">
@@ -330,7 +376,41 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
         {error && <Text fontSize="xs" color="red.500">{error}</Text>}
         </Box>
 
-        {selected ? (
+        {importMode && !selected && !listing ? (
+          <VStack align="stretch" gap={3} className="cbp-import">
+            <Heading size="sm">Import a course scaffold</Heading>
+            <Text fontSize="xs" color="fg.muted">
+              Paste a scaffold (markdown) or load a .md file, then check it. Checking writes nothing. Apply creates a
+              draft course and its modules for this group. To import the same course again, delete it first.
+            </Text>
+            <input
+              type="file"
+              accept=".md,text/markdown,text/plain"
+              aria-label="Load a scaffold file"
+              onChange={(e) => void loadImportFile(e.target.files?.[0])}
+            />
+            <Textarea
+              aria-label="Course scaffold"
+              placeholder="Paste the scaffold here"
+              value={importText}
+              onChange={(e) => { setImportText(e.target.value); setImportResult(null); }}
+              minH="320px"
+              fontFamily="mono"
+              fontSize="xs"
+            />
+            <HStack gap={2}>
+              <Button size="sm" variant="outline" disabled={!importText.trim() || importBusy} onClick={() => void runImport(false)}>
+                Check
+              </Button>
+              <Button size="sm" colorPalette="green" disabled={!canApply || importBusy} onClick={() => void runImport(true)}>
+                Apply
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => { setImportMode(false); setImportResult(null); }}>
+                Cancel
+              </Button>
+            </HStack>
+          </VStack>
+        ) : selected ? (
           <VStack align="stretch" gap={3}>
             <Button size="xs" variant="ghost" alignSelf="flex-start" onClick={close}>← Courses</Button>
             <Input
@@ -428,7 +508,39 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
 
       {/* Right third: the scaffold outline and its readiness. */}
       <Box className="cbp-readiness" flex="1" minW="260px" minH="0" borderLeft="1px solid" borderColor="border.muted" pl={4} overflowY="auto">
-        {!selected || !preview ? (
+        {importMode && !selected && !listing ? (
+          !importResult ? (
+            <Text fontSize="sm" color="fg.muted">Check a scaffold to see what applying it would do.</Text>
+          ) : (
+            <VStack align="stretch" gap={3}>
+              <HStack justify="space-between">
+                <Heading size="sm">Import plan</Heading>
+                <Badge colorPalette={LEVEL_COLOR[importResult.state]}>{importResult.state}</Badge>
+              </HStack>
+              {importResult.creates.length > 0 && (
+                <VStack align="stretch" gap={0}>
+                  <Text fontSize="xs" fontWeight="600">Would create</Text>
+                  {importResult.creates.map((c, i) => <Text key={i} fontSize="xs">{c}</Text>)}
+                </VStack>
+              )}
+              {importResult.exists.length > 0 && (
+                <VStack align="stretch" gap={0}>
+                  <Text fontSize="xs" fontWeight="600">Already there</Text>
+                  {importResult.exists.map((c, i) => <Text key={i} fontSize="xs">{c}</Text>)}
+                </VStack>
+              )}
+              <VStack align="stretch" gap={1}>
+                {importResult.findings.filter((f) => f.level !== "green").map((f, i) => (
+                  <HStack key={i} align="flex-start" gap={2}>
+                    <Badge colorPalette={LEVEL_COLOR[f.level]} flexShrink={0}>{f.level}</Badge>
+                    <Text fontSize="xs" flex="1"><strong>{f.where}</strong>: {f.message}</Text>
+                  </HStack>
+                ))}
+              </VStack>
+              <Text fontSize="xs" color="fg.muted">Nothing here publishes or invites anyone.</Text>
+            </VStack>
+          )
+        ) : !selected || !preview ? (
           <Text fontSize="sm" color="fg.muted">
             Open or create a course to see its outline and what is still missing.
           </Text>
@@ -440,7 +552,7 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
             </HStack>
             <VStack align="stretch" gap={1}>
               {preview.findings.filter((f) => f.level !== "green").map((f, i) => {
-                const key = OPTIONAL_RE.exec(f.message)?.[1];
+                const key = f.field ?? OPTIONAL_RE.exec(f.message)?.[1];
                 return (
                   <HStack key={i} align="flex-start" gap={2}>
                     <Badge colorPalette={LEVEL_COLOR[f.level]} flexShrink={0}>{f.level}</Badge>

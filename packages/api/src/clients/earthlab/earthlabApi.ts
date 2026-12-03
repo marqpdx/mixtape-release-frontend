@@ -91,6 +91,8 @@ export interface CoursePreviewFinding {
   level: "red" | "yellow" | "green";
   where: string;
   message: string;
+  /** The Shape field the finding is about, when it is about one (null otherwise). */
+  field?: string | null;
 }
 
 export interface CoursePreview {
@@ -110,6 +112,38 @@ export async function previewCourse(
   ignored: string[] = []
 ): Promise<CoursePreview> {
   const response = await axiosInstance.post(`/api/earthlab/${groupSlug}/courses/${courseSlug}/preview`, { ignored });
+  return response.data;
+}
+
+export interface CourseImportResult {
+  state: "red" | "yellow" | "green";
+  creates: string[];
+  exists: string[];
+  unset: string[];
+  not_happening: string[];
+  findings: CoursePreviewFinding[];
+  /** Set when the import was applied. */
+  course?: CourseListItem;
+  modules_created?: number;
+  not_applied?: string[];
+  /** Set when apply was refused (the plan is red, or the course already exists). */
+  error?: string;
+}
+
+/**
+ * Read a course scaffold (markdown) and return its plan. With apply=true, create the draft
+ * course and its modules. A refused apply (409) returns the plan with `error` set; it does not throw.
+ */
+export async function importCourse(
+  groupSlug: string,
+  markdown: string,
+  apply = false
+): Promise<CourseImportResult> {
+  const response = await axiosInstance.post(
+    `/api/earthlab/${groupSlug}/courses/import`,
+    { markdown, apply },
+    { validateStatus: (status: number) => status === 200 || status === 201 || status === 409 }
+  );
   return response.data;
 }
 
