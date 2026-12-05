@@ -340,6 +340,7 @@ export const DASHBOARD_ROUTES: Record<string, DashboardType> = {
   'new-post': 'member',
   'my-drafts': 'member',
   'my-groups': 'member',
+  'my-courses': 'member',
   'forums': 'member',
 
   // Admin sections

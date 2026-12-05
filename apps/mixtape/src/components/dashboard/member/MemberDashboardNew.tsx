@@ -31,6 +31,7 @@ import {
   IconCheck,
   IconUsersPlus,
   IconLayoutBoard,
+  IconSchool,
 } from "@tabler/icons-react";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { useUserGroups } from "@mixtape/api/hooks/groups/useGroups";
@@ -72,6 +73,7 @@ type SectionKey =
   | "editors-desk"
   | "draft-room-v2"
   | "my-groups"
+  | "my-courses"
   | "messages"
   | "create-group"
   | "preferences"
@@ -122,6 +124,10 @@ function buildNav(isSuperuser: boolean): NavSection[] {
         { key: "my-groups", label: "My Groups", icon: IconUsers },
         { key: "messages", label: "Conversations", icon: IconMessageCircle },
       ],
+    },
+    {
+      label: "LEARN",
+      items: [{ key: "my-courses", label: "My Courses", icon: IconSchool }],
     },
     {
       label: "ACCOUNT",

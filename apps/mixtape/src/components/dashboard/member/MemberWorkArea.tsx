@@ -13,6 +13,7 @@ import GroupsTable from "@components/groups/GroupsTable";
 import { UserIdentity } from "@mixtape/core/types/auth";
 import MessageCenter from "../sections/MessageCenter";
 import GroupCreateWorkArea from "@/components/groups/create/GroupCreateWorkArea";
+import { MyCoursesWorkArea } from "@/components/earthlab/participant/MyCoursesWorkArea";
 import MemberProfileEditWorkArea from "./MemberProfileEditWorkArea";
 import MemberProfileViewWorkArea from "./MemberProfileViewWorkArea";
 import ProductsWorkArea from "@/components/bazaar/products/ProductsWorkArea";
@@ -326,6 +327,15 @@ export default function MemberWorkArea({
           canEditGroup={canEditGroup}
           emptyStateMessage="You haven't joined any groups yet. Create your first group or join existing ones!"
         />
+      </WorkAreaWrapper>
+    );
+  }
+
+  // EarthLab, the learner's side (course participant experience)
+  if (section === "my-courses") {
+    return (
+      <WorkAreaWrapper>
+        <MyCoursesWorkArea />
       </WorkAreaWrapper>
     );
   }

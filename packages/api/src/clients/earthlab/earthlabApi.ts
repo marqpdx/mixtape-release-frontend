@@ -271,3 +271,76 @@ export async function fetchAvailableContent(
   const response = await axiosInstance.get(`/api/earthlab/${groupSlug}/available-content`);
   return response.data;
 }
+
+// ============================================================================
+// Participant (the learner's side): my courses, a run's weeks, progress
+// ============================================================================
+
+export type ProgressStatus = "not_started" | "in_progress" | "completed";
+
+export interface MyEnrollment {
+  enrollment_id: string;
+  enrollment_status: string;
+  group: { slug: string; title: string } | null;
+  course: { id: string; title: string; slug: string; summary: string };
+  run: { id: string; title: string; status: string; start_date: string | null; end_date: string | null };
+  modules_total: number;
+  modules_completed: number;
+}
+
+export interface LearnerModule {
+  id: string;
+  title: string;
+  order_index: number;
+  summary: string | null;
+  audience: string | null;
+  expectations: string[];
+  span: string | null;
+  effort_hours: number | null;
+  status: ProgressStatus;
+  started_at: string | null;
+  completed_at: string | null;
+}
+
+export interface RunLearn {
+  group: { slug: string; title: string };
+  course: {
+    id: string; title: string; slug: string; summary: string; body: string;
+    learning_objectives: string[]; estimated_duration: number | null;
+  };
+  run: { id: string; title: string; status: string; start_date: string | null; end_date: string | null };
+  enrollment: { id: string; status: string };
+  modules: LearnerModule[];
+  modules_total: number;
+  modules_completed: number;
+  next_module_id: string | null;
+}
+
+export interface ModuleProgressResult {
+  module_id: string;
+  status: ProgressStatus;
+  started_at: string | null;
+  completed_at: string | null;
+  modules_total: number;
+  modules_completed: number;
+}
+
+export async function fetchMyEnrollments(): Promise<MyEnrollment[]> {
+  const response = await axiosInstance.get("/api/earthlab/me/enrollments");
+  return response.data;
+}
+
+export async function fetchRunLearn(groupSlug: string, courseSlug: string, runId: string): Promise<RunLearn> {
+  const response = await axiosInstance.get(`/api/earthlab/${groupSlug}/courses/${courseSlug}/runs/${runId}/learn`);
+  return response.data;
+}
+
+export async function setModuleProgress(
+  groupSlug: string, courseSlug: string, runId: string, moduleId: string, status: ProgressStatus,
+): Promise<ModuleProgressResult> {
+  const response = await axiosInstance.post(
+    `/api/earthlab/${groupSlug}/courses/${courseSlug}/runs/${runId}/modules/${moduleId}/progress`,
+    { status },
+  );
+  return response.data;
+}
