@@ -8,7 +8,7 @@
 // Slice 2: modules live in the record (/module, the prompt line, editable cards)
 // and the ignored set is stored on the course.
 // Import: /import opens a panel to paste or load a scaffold (.md), check its plan, and apply it
-// (core: POST .../courses/import). Re-import = delete the course, then apply again.
+// (core: POST .../courses/import). Re-import = "Delete course" (confirm), then apply again.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Box, Button, Heading, HStack, Input, Text, Textarea, VStack } from "@chakra-ui/react";
@@ -16,6 +16,7 @@ import { useDissolve } from "@mixtape/ui/dissolve";
 import {
   createCourse,
   createCourseModule,
+  deleteCourse,
   deleteCourseModule,
   fetchCourseModules,
   fetchGroupCourses,
@@ -115,6 +116,7 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
   // True after "yes" to the module prompt: the next line typed is a module title.
   const [moduleMode, setModuleMode] = useState(false);
   const [importMode, setImportMode] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [importText, setImportText] = useState("");
   const [importResult, setImportResult] = useState<CourseImportResult | null>(null);
   const [importBusy, setImportBusy] = useState(false);
@@ -217,7 +219,20 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
     }
   };
 
-  const close = () => dissolveTo(() => { setSelected(null); setPreview(null); });
+  const close = () => dissolveTo(() => { setSelected(null); setPreview(null); setConfirmDelete(false); });
+
+  const removeCourse = async () => {
+    if (!selected) return;
+    try {
+      await deleteCourse(groupSlug, selected.slug);
+      const gone = selected.id;
+      setCourses((rows) => rows.filter((c) => c.id !== gone));
+      close();
+    } catch {
+      setError("Could not delete the course.");
+      setConfirmDelete(false);
+    }
+  };
 
   const startImport = () =>
     dissolveTo(() => { setSelected(null); setPreview(null); setImportMode(true); setImportResult(null); setError(null); });
@@ -412,7 +427,20 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
           </VStack>
         ) : selected ? (
           <VStack align="stretch" gap={3}>
-            <Button size="xs" variant="ghost" alignSelf="flex-start" onClick={close}>← Courses</Button>
+            <HStack justify="space-between">
+              <Button size="xs" variant="ghost" onClick={close}>← Courses</Button>
+              {confirmDelete ? (
+                <HStack gap={1}>
+                  <Text fontSize="xs">Delete this course and its modules?</Text>
+                  <Button size="xs" colorPalette="red" onClick={removeCourse}>Delete</Button>
+                  <Button size="xs" variant="ghost" onClick={() => setConfirmDelete(false)}>Keep</Button>
+                </HStack>
+              ) : (
+                <Button size="xs" variant="ghost" colorPalette="red" onClick={() => setConfirmDelete(true)}>
+                  Delete course
+                </Button>
+              )}
+            </HStack>
             <Input
               value={draftTitle}
               onChange={(e) => setDraftTitle(e.target.value)}
