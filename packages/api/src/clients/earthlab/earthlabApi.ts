@@ -344,3 +344,65 @@ export async function setModuleProgress(
   );
   return response.data;
 }
+
+// ============================================================================
+// Steward: runs and who is in them
+// ============================================================================
+
+export interface CourseRunSummary {
+  id: string;
+  title: string;
+  status: string;
+  enrollment_policy: string;
+  start_date: string | null;
+  end_date: string | null;
+  max_enrollment: number | null;
+  enrollment_count: number;
+  created_at: string;
+}
+
+export interface RunEnrollment {
+  id: string;
+  username: string;
+  full_name: string;
+  status: string;
+  enrolled_at: string;
+  modules_completed: number;
+  modules_total: number;
+}
+
+export async function fetchCourseRuns(groupSlug: string, courseSlug: string): Promise<CourseRunSummary[]> {
+  const response = await axiosInstance.get(`/api/earthlab/${groupSlug}/courses/${courseSlug}/runs`);
+  return response.data;
+}
+
+export async function createCourseRun(
+  groupSlug: string, courseSlug: string,
+  data: { title: string; status?: string; enrollment_policy?: string; start_date?: string | null; end_date?: string | null },
+): Promise<CourseRunSummary> {
+  const response = await axiosInstance.post(`/api/earthlab/${groupSlug}/courses/${courseSlug}/runs`, data);
+  return response.data;
+}
+
+export async function fetchRunEnrollments(groupSlug: string, courseSlug: string, runId: string): Promise<RunEnrollment[]> {
+  const response = await axiosInstance.get(`/api/earthlab/${groupSlug}/courses/${courseSlug}/runs/${runId}/enrollments`);
+  return response.data;
+}
+
+export async function enrollMemberInRun(
+  groupSlug: string, courseSlug: string, runId: string, username: string,
+): Promise<RunEnrollment> {
+  const response = await axiosInstance.post(
+    `/api/earthlab/${groupSlug}/courses/${courseSlug}/runs/${runId}/enrollments`, { username },
+  );
+  return response.data;
+}
+
+export async function dropRunEnrollment(
+  groupSlug: string, courseSlug: string, runId: string, enrollmentId: string,
+): Promise<RunEnrollment> {
+  const response = await axiosInstance.delete(
+    `/api/earthlab/${groupSlug}/courses/${courseSlug}/runs/${runId}/enrollments/${enrollmentId}`,
+  );
+  return response.data;
+}

@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchCourseDetail } from '@mixtape/api/clients/earthlab/earthlabApi';
 import { CourseEditForm } from './CourseEditForm';
 import { CourseOutlineEditor } from './CourseOutlineEditor';
+import { RunsPanel } from './RunsPanel';
 
 interface CourseDetailWorkAreaProps {
   groupSlug: string;
@@ -16,7 +17,7 @@ interface CourseDetailWorkAreaProps {
 }
 
 export function CourseDetailWorkArea({ groupSlug, courseSlug, onBack }: CourseDetailWorkAreaProps) {
-  const [tab, setTab] = useState<'details' | 'outline'>('details');
+  const [tab, setTab] = useState<'details' | 'outline' | 'runs'>('details');
 
   const { data: course, isLoading } = useQuery({
     queryKey: ['earthlab', 'course', groupSlug, courseSlug],
@@ -56,11 +57,22 @@ export function CourseDetailWorkArea({ groupSlug, courseSlug, onBack }: CourseDe
         >
           Outline ({course.items?.length || 0})
         </Button>
+        <Button
+          variant={tab === 'runs' ? 'solid' : 'ghost'}
+          onClick={() => setTab('runs')}
+          size="sm"
+        >
+          Runs
+        </Button>
       </HStack>
 
       {/* Tab Content */}
       {tab === 'details' && (
         <CourseEditForm groupSlug={groupSlug} course={course} />
+      )}
+
+      {tab === 'runs' && (
+        <RunsPanel groupSlug={groupSlug} courseSlug={courseSlug} courseStatus={course.status} />
       )}
 
       {tab === 'outline' && (
