@@ -2,7 +2,7 @@
 
 'use client';
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import {
   Box, Button, HStack, VStack, Input, Textarea, Text, Spinner,
@@ -10,7 +10,9 @@ import {
   createListCollection,
 } from '@chakra-ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { fetchLessonDetail, updateLesson } from '@mixtape/api/clients/earthlab/earthlabApi';
+import {
+  fetchCourseModules, fetchGroupCourses, fetchLessonDetail, updateLesson,
+} from '@mixtape/api/clients/earthlab/earthlabApi';
 import type { LessonFormData } from '@mixtape/api/clients/earthlab/earthlabApi';
 import { toaster } from '@/components/ui/toaster';
 import TipTapEditor from '@/components/editor/TipTapEditor';
@@ -48,10 +50,29 @@ export function LessonEditForm({ groupSlug, lessonSlug, onBack }: LessonEditForm
     queryFn: () => fetchLessonDetail(groupSlug, lessonSlug),
   });
 
+  // Every lesson belongs to a week (module) of a course in this group.
+  const { data: weekOptions } = useQuery({
+    queryKey: ['earthlab', 'week-options', groupSlug],
+    queryFn: async () => {
+      const courses = await fetchGroupCourses(groupSlug);
+      const perCourse = await Promise.all(
+        courses.map(async (c) => ({ c, modules: await fetchCourseModules(groupSlug, c.slug) })),
+      );
+      return perCourse.flatMap(({ c, modules }) =>
+        modules.map((m, i) => ({ label: `${c.title} — Week ${i + 1}: ${m.title}`, value: m.id })),
+      );
+    },
+  });
+  const weekCollection = useMemo(
+    () => createListCollection({ items: [{ label: '(Not placed in a week)', value: '' }, ...(weekOptions ?? [])] }),
+    [weekOptions],
+  );
+
   const { register, handleSubmit, setValue, watch, reset } = useForm<LessonFormData>({
     defaultValues: {
       title: '',
       summary: '',
+      module_id: '',
       status: 'draft',
       difficulty_level: '',
       estimated_duration: null,
@@ -63,6 +84,7 @@ export function LessonEditForm({ groupSlug, lessonSlug, onBack }: LessonEditForm
       reset({
         title: lesson.title,
         summary: lesson.summary,
+        module_id: lesson.module_id ?? '',
         status: lesson.status,
         difficulty_level: lesson.difficulty_level,
         estimated_duration: lesson.estimated_duration,
@@ -100,7 +122,7 @@ export function LessonEditForm({ groupSlug, lessonSlug, onBack }: LessonEditForm
   }, [saveMutation]);
 
   const onSubmitMetadata = (data: LessonFormData) => {
-    saveMetadata.mutate(data);
+    saveMetadata.mutate({ ...data, module_id: data.module_id || null });
   };
 
   if (isLoading || !lesson) {
@@ -136,6 +158,32 @@ export function LessonEditForm({ groupSlug, lessonSlug, onBack }: LessonEditForm
               <Field.Root>
                 <Field.Label>Summary</Field.Label>
                 <Textarea {...register('summary')} rows={2} />
+              </Field.Root>
+
+              <Field.Root>
+                <Field.Label>Week</Field.Label>
+                <Select.Root
+                  collection={weekCollection}
+                  value={[watch('module_id') || '']}
+                  onValueChange={(e) => setValue('module_id', e.value[0])}
+                >
+                  <Select.Control>
+                    <Select.Trigger>
+                      <Select.ValueText placeholder="Choose the week this lesson belongs to" />
+                    </Select.Trigger>
+                  </Select.Control>
+                  <Portal>
+                    <Select.Positioner>
+                      <Select.Content>
+                        {weekCollection.items.map((item) => (
+                          <Select.Item item={item} key={item.value}>
+                            {item.label}
+                          </Select.Item>
+                        ))}
+                      </Select.Content>
+                    </Select.Positioner>
+                  </Portal>
+                </Select.Root>
               </Field.Root>
 
               <HStack gap={4} align="start">

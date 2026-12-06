@@ -60,6 +60,8 @@ export interface LessonListItem {
   difficulty_level: string;
   estimated_duration: number | null;
   tiptap_json: Record<string, unknown> | null;
+  module_id: string | null;
+  module_order: number;
   created_at: string;
   updated_at: string;
 }
@@ -74,6 +76,9 @@ export interface LessonFormData {
   difficulty_level?: string;
   estimated_duration?: number | null;
   tiptap_json?: Record<string, unknown> | null;
+  /** The week (module) this lesson belongs to; null leaves it unplaced. */
+  module_id?: string | null;
+  module_order?: number;
 }
 
 // ============================================================================
