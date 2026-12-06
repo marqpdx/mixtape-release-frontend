@@ -477,7 +477,10 @@ export function GroupLandingD({
     );
   }, [forumsQuery.data]);
 
+  const [coursesResetKey, setCoursesResetKey] = useState(0);
   const handleSelect = useCallback((id: DestinationId) => {
+    // Clicking Courses again returns to the course list (like "Back to My Courses").
+    if (id === "courses") setCoursesResetKey((k) => k + 1);
     setActive(id);
     localStorage.setItem(`gld:${group.slug}:active`, id);
     if (id !== "files" && id !== "findings") setSelectedCollectionId(null);
@@ -747,7 +750,7 @@ export function GroupLandingD({
               <GroupMemberWritingPanel groupSlug={group.slug} />
             )}
             {active === "courses" && hasCourses && (
-              <MyCoursesWorkArea groupSlug={group.slug} />
+              <MyCoursesWorkArea key={coursesResetKey} groupSlug={group.slug} />
             )}
             {active === "almanac" && (
               <GroupMemberEventsPanel groupSlug={group.slug} />

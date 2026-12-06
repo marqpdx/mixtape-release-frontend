@@ -288,6 +288,29 @@ export interface MyEnrollment {
   modules_completed: number;
 }
 
+export interface LearnerLessonRow {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string;
+  estimated_duration: number | null;
+  status: ProgressStatus;
+}
+
+export interface RunLesson {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string;
+  body: string;
+  tiptap_json: Record<string, unknown> | null;
+  estimated_duration: number | null;
+  module: { id: string; title: string };
+  status: ProgressStatus;
+  previous: { slug: string; title: string } | null;
+  next: { slug: string; title: string } | null;
+}
+
 export interface LearnerModule {
   id: string;
   title: string;
@@ -300,6 +323,7 @@ export interface LearnerModule {
   status: ProgressStatus;
   started_at: string | null;
   completed_at: string | null;
+  lessons: LearnerLessonRow[];
 }
 
 export interface RunLearn {
@@ -403,6 +427,25 @@ export async function dropRunEnrollment(
 ): Promise<RunEnrollment> {
   const response = await axiosInstance.delete(
     `/api/earthlab/${groupSlug}/courses/${courseSlug}/runs/${runId}/enrollments/${enrollmentId}`,
+  );
+  return response.data;
+}
+
+export async function fetchRunLesson(
+  groupSlug: string, courseSlug: string, runId: string, lessonSlug: string,
+): Promise<RunLesson> {
+  const response = await axiosInstance.get(
+    `/api/earthlab/${groupSlug}/courses/${courseSlug}/runs/${runId}/lessons/${lessonSlug}`,
+  );
+  return response.data;
+}
+
+export async function setLessonProgress(
+  groupSlug: string, courseSlug: string, runId: string, lessonSlug: string, status: ProgressStatus,
+): Promise<{ lesson_slug: string; status: ProgressStatus; completed_at: string | null }> {
+  const response = await axiosInstance.post(
+    `/api/earthlab/${groupSlug}/courses/${courseSlug}/runs/${runId}/lessons/${lessonSlug}/progress`,
+    { status },
   );
   return response.data;
 }

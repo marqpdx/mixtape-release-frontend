@@ -941,6 +941,13 @@ export function MemberDashboardNew({ initialSection, initialParams }: MemberDash
   const [activeSection, setActiveSection] = useState<SectionKey>(safeInitial);
   const [sectionParams, setSectionParams] = useState<Record<string, string> | undefined>(initialParams);
 
+  // Re-clicking My Courses in the nav returns to the course list.
+  const [coursesResetKey, setCoursesResetKey] = useState(0);
+  const handleNavSelect = (k: SectionKey) => {
+    if (k === "my-courses") setCoursesResetKey((n) => n + 1);
+    setActiveSection(k);
+  };
+
   const handleSetActiveSection = (s: string, params?: Record<string, string>) => {
     setActiveSection(s as SectionKey);
     setSectionParams(params);
@@ -989,7 +996,7 @@ export function MemberDashboardNew({ initialSection, initialParams }: MemberDash
             <DashboardNav
               nav={nav}
               activeSection={activeSection}
-              onSelect={setActiveSection}
+              onSelect={handleNavSelect}
             />
           </GridItem>
 
@@ -1024,6 +1031,7 @@ export function MemberDashboardNew({ initialSection, initialParams }: MemberDash
                 boxShadow="0 1px 2px rgba(20,30,45,.05), 0 1px 3px rgba(20,30,45,.05)"
               >
                 <MemberWorkArea
+                  key={activeSection === "my-courses" ? `my-courses-${coursesResetKey}` : "work-area"}
                   section={activeSection}
                   sectionParams={sectionParams}
                   setActiveSection={handleSetActiveSection}

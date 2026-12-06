@@ -6,12 +6,14 @@
 
 'use client';
 
+import { useState } from 'react';
 import { Box, Button, Heading, HStack, Spinner, Text, VStack } from '@chakra-ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchRunLearn, setModuleProgress } from '@mixtape/api/clients/earthlab/earthlabApi';
 import type { LearnerModule, ProgressStatus } from '@mixtape/api/clients/earthlab/earthlabApi';
 import { toaster } from '@/components/ui/toaster';
 import { monoLabelProps } from './MyCoursesWorkArea';
+import { LessonReader } from './LessonReader';
 
 interface Props {
   groupSlug: string;
@@ -23,6 +25,7 @@ interface Props {
 export function CourseRunPage({ groupSlug, courseSlug, runId, onBack }: Props) {
   const queryClient = useQueryClient();
   const key = ['earthlab', 'learn', groupSlug, courseSlug, runId];
+  const [lessonSlug, setLessonSlug] = useState<string | null>(null);
 
   const { data, isLoading, isError } = useQuery({
     queryKey: key,
@@ -39,6 +42,15 @@ export function CourseRunPage({ groupSlug, courseSlug, runId, onBack }: Props) {
     onError: () => toaster.create({ title: 'Could not save your progress', type: 'error' }),
   });
 
+  if (lessonSlug) {
+    return (
+      <LessonReader
+        groupSlug={groupSlug} courseSlug={courseSlug} runId={runId} lessonSlug={lessonSlug}
+        onOpenLesson={setLessonSlug} onBackToWeeks={() => setLessonSlug(null)}
+      />
+    );
+  }
+
   if (isLoading) {
     return <Box className="crp-loading" textAlign="center" py={10} role="status" aria-label="Loading course"><Spinner size="lg" /></Box>;
   }
@@ -52,7 +64,8 @@ export function CourseRunPage({ groupSlug, courseSlug, runId, onBack }: Props) {
   }
 
   const pct = data.modules_total ? Math.round((data.modules_completed / data.modules_total) * 100) : 0;
-  const next = data.modules.find((m) => m.id === data.next_module_id);
+  const nextIndex = data.modules.findIndex((m) => m.id === data.next_module_id);
+  const next = nextIndex >= 0 ? data.modules[nextIndex] : undefined;
 
   return (
     <VStack className="crp-root" align="stretch" gap={6}>
@@ -73,7 +86,7 @@ export function CourseRunPage({ groupSlug, courseSlug, runId, onBack }: Props) {
         </HStack>
         {next ? (
           <Text className="crp-next" color="theme.text">
-            Next: <strong>Week {next.order_index + 1} — {next.title}</strong>
+            Next: <strong>Week {nextIndex + 1} — {next.title}</strong>
           </Text>
         ) : data.modules_total > 0 ? (
           <Text className="crp-next" color="theme.text">You have finished every week.</Text>
@@ -84,10 +97,12 @@ export function CourseRunPage({ groupSlug, courseSlug, runId, onBack }: Props) {
         <Text color="theme.textMuted">The weeks for this course have not been set up yet.</Text>
       ) : (
         <VStack className="crp-weeks" as="ol" listStyleType="none" m={0} p={0} align="stretch" gap={4}>
-          {data.modules.map((m) => (
+          {data.modules.map((m, i) => (
             <WeekCard
               key={m.id}
               module={m}
+              number={i + 1}
+              onOpenLesson={setLessonSlug}
               isNext={m.id === data.next_module_id}
               busy={progress.isPending && progress.variables?.moduleId === m.id}
               onSet={(status) => progress.mutate({ moduleId: m.id, status })}
@@ -99,8 +114,9 @@ export function CourseRunPage({ groupSlug, courseSlug, runId, onBack }: Props) {
   );
 }
 
-function WeekCard({ module: m, isNext, busy, onSet }: {
-  module: LearnerModule; isNext: boolean; busy: boolean; onSet: (s: ProgressStatus) => void;
+function WeekCard({ module: m, number, isNext, busy, onSet, onOpenLesson }: {
+  module: LearnerModule; number: number; isNext: boolean; busy: boolean;
+  onSet: (s: ProgressStatus) => void; onOpenLesson: (slug: string) => void;
 }) {
   const done = m.status === 'completed';
   const titleId = `crp-week-${m.id}`;
@@ -120,7 +136,7 @@ function WeekCard({ module: m, isNext, busy, onSet }: {
     >
       <VStack className="crp-week-cover" align="start" justify="space-between" p={5} minH="140px" bg="theme.accentSoft">
         <Text {...monoLabelProps} color="theme.accent">Week</Text>
-        <Text fontFamily="heading" fontSize="5rem" lineHeight="0.9" color="theme.accent">{m.order_index + 1}</Text>
+        <Text fontFamily="heading" fontSize="5rem" lineHeight="0.9" color="theme.accent">{number}</Text>
         <Text fontFamily="mono" fontSize="0.75rem" color="theme.textSecondary">
           {done ? 'done' : m.status === 'in_progress' ? 'in progress' : ' '}
         </Text>
@@ -135,6 +151,29 @@ function WeekCard({ module: m, isNext, busy, onSet }: {
             <Box as="ul" pl={5} m={0}>
               {m.expectations.map((x, i) => <li key={i}><Text as="span" fontSize="sm">{x}</Text></li>)}
             </Box>
+          </Box>
+        )}
+        {m.lessons.length > 0 && (
+          <Box w="100%">
+            <Text {...monoLabelProps} mb={1}>In this week · {m.lessons.length} {m.lessons.length === 1 ? 'lesson' : 'lessons'}</Text>
+            <VStack as="ol" listStyleType="none" m={0} p={0} align="stretch" gap={0}>
+              {m.lessons.map((l, li) => (
+                <Box as="li" key={l.id}>
+                  <Button
+                    variant="ghost" size="sm" w="100%" justifyContent="flex-start" h="auto" py={2}
+                    onClick={() => onOpenLesson(l.slug)}
+                  >
+                    <Text as="span" fontFamily="mono" fontSize="0.75rem" color="theme.accent" mr={2}>
+                      {String(li + 1).padStart(2, '0')}
+                    </Text>
+                    <Text as="span" textAlign="left" flex="1">{l.title}</Text>
+                    <Text as="span" fontFamily="mono" fontSize="0.75rem" color="theme.textMuted" ml={2}>
+                      {l.status === 'completed' ? 'done' : l.estimated_duration ? `${l.estimated_duration} min` : ''}
+                    </Text>
+                  </Button>
+                </Box>
+              ))}
+            </VStack>
           </Box>
         )}
         <HStack gap={2}>
