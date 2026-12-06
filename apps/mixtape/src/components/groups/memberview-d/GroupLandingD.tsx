@@ -12,6 +12,7 @@ import {
   IconUserCircle,
   IconCalendarEvent,
   IconBook2,
+  IconSchool,
   IconPin,
   IconSwitchHorizontal,
 } from "@tabler/icons-react";
@@ -21,6 +22,8 @@ import { useUserGroups } from "@mixtape/api/hooks/groups/useGroups";
 import { getBestEmblemUrl } from "@mixtape/core/types/emblemTypes";
 import { isDiscussionPinned } from "@mixtape/core/types/threadworksTypes";
 import { fetchForums } from "@mixtape/api/clients/threadworks/threadworksApi";
+import { fetchMyEnrollments } from "@mixtape/api/clients/earthlab/earthlabApi";
+import { MyCoursesWorkArea } from "@/components/earthlab/participant/MyCoursesWorkArea";
 import { useGroupMemberViewData } from "../member-views/useGroupMemberViewData";
 import { ThreadworksTab } from "../tabs/ThreadworksTab";
 import { CollectionsTab } from "../tabs/CollectionsTab";
@@ -56,6 +59,7 @@ type DestinationId =
   | "converse"
   | "members"
   | "writing"
+  | "courses"
   | "almanac"
   | "files"
   | "findings"
@@ -76,7 +80,7 @@ interface NavSectionDef {
 
 // ── nav config ─────────────────────────────────────────────────────────────
 
-function buildNavSections(): NavSectionDef[] {
+function buildNavSections(hasCourses: boolean): NavSectionDef[] {
   return [
     {
       label: "Welcome",
@@ -94,6 +98,12 @@ function buildNavSections(): NavSectionDef[] {
         { id: "almanac",  label: "Almanac",  icon: IconCalendarEvent,  rail: false },
       ],
     },
+    ...(hasCourses
+      ? [{
+          label: "Learn",
+          items: [{ id: "courses" as DestinationId, label: "Courses", icon: IconSchool, rail: false }],
+        }]
+      : []),
     {
       label: "Resources",
       items: [
@@ -436,7 +446,15 @@ export function GroupLandingD({
   const [editProfileOpen, setEditProfileOpen] = useState(false);
 
   const hasIntro = !!user?.profile?.quick_intro;
-  const navSections = useMemo(() => buildNavSections(), []);
+
+  // A "Courses" destination appears only for members enrolled in a course of this group.
+  const enrollmentsQuery = useQuery({
+    queryKey: ["earthlab", "my-enrollments"],
+    queryFn: fetchMyEnrollments,
+    staleTime: 60_000,
+  });
+  const hasCourses = !!enrollmentsQuery.data?.some((e) => e.group?.slug === group.slug);
+  const navSections = useMemo(() => buildNavSections(hasCourses), [hasCourses]);
 
   const forumsQuery = useQuery({
     queryKey: ["threadworks", "forums", group.slug],
@@ -727,6 +745,9 @@ export function GroupLandingD({
             )}
             {active === "writing" && (
               <GroupMemberWritingPanel groupSlug={group.slug} />
+            )}
+            {active === "courses" && hasCourses && (
+              <MyCoursesWorkArea groupSlug={group.slug} />
             )}
             {active === "almanac" && (
               <GroupMemberEventsPanel groupSlug={group.slug} />

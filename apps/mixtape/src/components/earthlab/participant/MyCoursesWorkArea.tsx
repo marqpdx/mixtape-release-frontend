@@ -29,13 +29,15 @@ interface Selected {
   runId: string;
 }
 
-export function MyCoursesWorkArea() {
+export function MyCoursesWorkArea({ groupSlug }: { groupSlug?: string } = {}) {
   const [selected, setSelected] = useState<Selected | null>(null);
 
-  const { data: enrollments, isLoading, isError } = useQuery({
+  const { data: all, isLoading, isError } = useQuery({
     queryKey: ['earthlab', 'my-enrollments'],
     queryFn: fetchMyEnrollments,
   });
+  // Inside a group's member view, show only that group's courses.
+  const enrollments = groupSlug ? all?.filter((e) => e.group?.slug === groupSlug) : all;
 
   if (selected) {
     return <CourseRunPage {...selected} onBack={() => setSelected(null)} />;
