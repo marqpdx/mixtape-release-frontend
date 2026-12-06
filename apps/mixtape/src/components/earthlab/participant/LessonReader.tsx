@@ -1,13 +1,13 @@
 // apps/mixtape/src/components/earthlab/participant/LessonReader.tsx
 //
-// One lesson, read inside the learner's run page: the content, mark done /
+// One lesson, read inside the learner's cohort page: the content, mark done /
 // reopen, and previous / next through the course's lessons in order.
 
 'use client';
 
 import { Box, Button, Heading, HStack, Spinner, Text, VStack } from '@chakra-ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { fetchRunLesson, setLessonProgress } from '@mixtape/api/clients/earthlab/earthlabApi';
+import { fetchCohortLesson, setLessonProgress } from '@mixtape/api/clients/earthlab/earthlabApi';
 import type { ProgressStatus } from '@mixtape/api/clients/earthlab/earthlabApi';
 import { TipTapRenderer } from '@components/tiptap/TipTapRenderer';
 import type { TipTapDocument } from '@components/tiptap/TipTapRenderer';
@@ -17,26 +17,26 @@ import { monoLabelProps } from './MyCoursesWorkArea';
 interface Props {
   groupSlug: string;
   courseSlug: string;
-  runId: string;
+  cohortId: string;
   lessonSlug: string;
   onOpenLesson: (slug: string) => void;
   onBackToWeeks: () => void;
 }
 
-export function LessonReader({ groupSlug, courseSlug, runId, lessonSlug, onOpenLesson, onBackToWeeks }: Props) {
+export function LessonReader({ groupSlug, courseSlug, cohortId, lessonSlug, onOpenLesson, onBackToWeeks }: Props) {
   const queryClient = useQueryClient();
-  const key = ['earthlab', 'lesson', groupSlug, courseSlug, runId, lessonSlug];
+  const key = ['earthlab', 'lesson', groupSlug, courseSlug, cohortId, lessonSlug];
 
   const { data: lesson, isLoading, isError } = useQuery({
     queryKey: key,
-    queryFn: () => fetchRunLesson(groupSlug, courseSlug, runId, lessonSlug),
+    queryFn: () => fetchCohortLesson(groupSlug, courseSlug, cohortId, lessonSlug),
   });
 
   const progress = useMutation({
-    mutationFn: (status: ProgressStatus) => setLessonProgress(groupSlug, courseSlug, runId, lessonSlug, status),
+    mutationFn: (status: ProgressStatus) => setLessonProgress(groupSlug, courseSlug, cohortId, lessonSlug, status),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: key });
-      queryClient.invalidateQueries({ queryKey: ['earthlab', 'learn', groupSlug, courseSlug, runId] });
+      queryClient.invalidateQueries({ queryKey: ['earthlab', 'learn', groupSlug, courseSlug, cohortId] });
     },
     onError: () => toaster.create({ title: 'Could not save your progress', type: 'error' }),
   });

@@ -8,7 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchCourseDetail } from '@mixtape/api/clients/earthlab/earthlabApi';
 import { CourseEditForm } from './CourseEditForm';
 import { CourseOutlineEditor } from './CourseOutlineEditor';
-import { RunsPanel } from './RunsPanel';
+import { CohortsPanel } from './CohortsPanel';
 
 interface CourseDetailWorkAreaProps {
   groupSlug: string;
@@ -17,7 +17,7 @@ interface CourseDetailWorkAreaProps {
 }
 
 export function CourseDetailWorkArea({ groupSlug, courseSlug, onBack }: CourseDetailWorkAreaProps) {
-  const [tab, setTab] = useState<'details' | 'outline' | 'runs'>('details');
+  const [tab, setTab] = useState<'details' | 'outline' | 'cohorts'>('details');
 
   const { data: course, isLoading } = useQuery({
     queryKey: ['earthlab', 'course', groupSlug, courseSlug],
@@ -58,11 +58,11 @@ export function CourseDetailWorkArea({ groupSlug, courseSlug, onBack }: CourseDe
           Outline ({course.items?.length || 0})
         </Button>
         <Button
-          variant={tab === 'runs' ? 'solid' : 'ghost'}
-          onClick={() => setTab('runs')}
+          variant={tab === 'cohorts' ? 'solid' : 'ghost'}
+          onClick={() => setTab('cohorts')}
           size="sm"
         >
-          Runs
+          Cohorts
         </Button>
       </HStack>
 
@@ -71,8 +71,8 @@ export function CourseDetailWorkArea({ groupSlug, courseSlug, onBack }: CourseDe
         <CourseEditForm groupSlug={groupSlug} course={course} />
       )}
 
-      {tab === 'runs' && (
-        <RunsPanel groupSlug={groupSlug} courseSlug={courseSlug} courseStatus={course.status} />
+      {tab === 'cohorts' && (
+        <CohortsPanel groupSlug={groupSlug} courseSlug={courseSlug} courseStatus={course.status} />
       )}
 
       {tab === 'outline' && (

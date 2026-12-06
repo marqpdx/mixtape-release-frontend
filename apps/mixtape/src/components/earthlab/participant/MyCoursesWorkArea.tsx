@@ -1,7 +1,7 @@
 // apps/mixtape/src/components/earthlab/participant/MyCoursesWorkArea.tsx
 //
 // The learner's entry to EarthLab (member dashboard → EarthLab → My Courses).
-// List of the caller's enrolments, then the run page. Card language follows the
+// List of the caller's enrolments, then the cohort page. Card language follows the
 // public writing page's issue card: an accent-soft cover with a large serif
 // numeral, mono labels, and the title and actions beside it.
 
@@ -12,7 +12,7 @@ import { Box, Button, Heading, HStack, Spinner, Text, VStack } from '@chakra-ui/
 import { useQuery } from '@tanstack/react-query';
 import { fetchMyEnrollments } from '@mixtape/api/clients/earthlab/earthlabApi';
 import type { MyEnrollment } from '@mixtape/api/clients/earthlab/earthlabApi';
-import { CourseRunPage } from './CourseRunPage';
+import { CohortPage } from './CohortPage';
 
 export const monoLabelProps = {
   fontFamily: 'mono',
@@ -26,7 +26,7 @@ export const monoLabelProps = {
 interface Selected {
   groupSlug: string;
   courseSlug: string;
-  runId: string;
+  cohortId: string;
 }
 
 export function MyCoursesWorkArea({ groupSlug }: { groupSlug?: string } = {}) {
@@ -40,7 +40,7 @@ export function MyCoursesWorkArea({ groupSlug }: { groupSlug?: string } = {}) {
   const enrollments = groupSlug ? all?.filter((e) => e.group?.slug === groupSlug) : all;
 
   if (selected) {
-    return <CourseRunPage {...selected} onBack={() => setSelected(null)} />;
+    return <CohortPage {...selected} onBack={() => setSelected(null)} />;
   }
 
   if (isLoading) {
@@ -66,7 +66,7 @@ export function MyCoursesWorkArea({ groupSlug }: { groupSlug?: string } = {}) {
             key={e.enrollment_id}
             enrollment={e}
             onOpen={() => e.group && setSelected({
-              groupSlug: e.group.slug, courseSlug: e.course.slug, runId: e.run.id,
+              groupSlug: e.group.slug, courseSlug: e.course.slug, cohortId: e.cohort.id,
             })}
           />
         ))
@@ -103,7 +103,7 @@ function EnrollmentCard({ enrollment: e, onOpen }: { enrollment: MyEnrollment; o
           {e.course.title}
         </Heading>
         <Text fontFamily="mono" fontSize="0.75rem" color="theme.textMuted">
-          {e.run.title}{e.group ? ` · ${e.group.title}` : ''}
+          {e.cohort.title}{e.group ? ` · ${e.group.title}` : ''}
           {e.enrollment_status === 'completed' ? ' · alumnus' : ''}
         </Text>
         {e.course.summary && <Text color="theme.textSecondary">{e.course.summary}</Text>}

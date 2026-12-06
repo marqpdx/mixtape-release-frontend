@@ -1,6 +1,6 @@
-// apps/mixtape/src/components/earthlab/RunsPanel.tsx
+// apps/mixtape/src/components/earthlab/CohortsPanel.tsx
 //
-// Steward's view of a course's runs (cohorts): create a run, and add or drop
+// Steward's view of a course's cohorts: create a cohort, and add or drop
 // the members enrolled in it. The learner's side is participant/.
 
 'use client';
@@ -9,9 +9,9 @@ import { useState } from 'react';
 import { Badge, Box, Button, Heading, HStack, Input, Text, VStack } from '@chakra-ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  createCourseRun, dropRunEnrollment, enrollMemberInRun, fetchCourseRuns, fetchRunEnrollments,
+  createCohort, dropCohortEnrollment, enrollMemberInCohort, fetchCohorts, fetchCohortEnrollments,
 } from '@mixtape/api/clients/earthlab/earthlabApi';
-import type { CourseRunSummary } from '@mixtape/api/clients/earthlab/earthlabApi';
+import type { CohortSummary } from '@mixtape/api/clients/earthlab/earthlabApi';
 import { toaster } from '@/components/ui/toaster';
 
 interface Props {
@@ -25,23 +25,23 @@ function errorText(err: unknown, fallback: string): string {
   return e.response?.data?.error || e.response?.data?.detail || fallback;
 }
 
-export function RunsPanel({ groupSlug, courseSlug, courseStatus }: Props) {
+export function CohortsPanel({ groupSlug, courseSlug, courseStatus }: Props) {
   const queryClient = useQueryClient();
-  const runsKey = ['earthlab', 'runs', groupSlug, courseSlug];
+  const cohortsKey = ['earthlab', 'cohorts', groupSlug, courseSlug];
   const [title, setTitle] = useState('');
 
-  const { data: runs, isLoading } = useQuery({
-    queryKey: runsKey,
-    queryFn: () => fetchCourseRuns(groupSlug, courseSlug),
+  const { data: cohorts, isLoading } = useQuery({
+    queryKey: cohortsKey,
+    queryFn: () => fetchCohorts(groupSlug, courseSlug),
   });
 
   const create = useMutation({
-    mutationFn: () => createCourseRun(groupSlug, courseSlug, { title: title.trim(), status: 'active' }),
+    mutationFn: () => createCohort(groupSlug, courseSlug, { title: title.trim(), status: 'active' }),
     onSuccess: () => {
       setTitle('');
-      queryClient.invalidateQueries({ queryKey: runsKey });
+      queryClient.invalidateQueries({ queryKey: cohortsKey });
     },
-    onError: (err) => toaster.create({ title: errorText(err, 'Could not create the run'), type: 'error' }),
+    onError: (err) => toaster.create({ title: errorText(err, 'Could not create the cohort'), type: 'error' }),
   });
 
   return (
@@ -58,53 +58,53 @@ export function RunsPanel({ groupSlug, courseSlug, courseStatus }: Props) {
       <HStack className="rnp-new" gap={2}>
         <Input
           size="sm"
-          placeholder="New run, e.g. Cohort One (January 2027)"
+          placeholder="New cohort, e.g. Cohort One (January 2027)"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          aria-label="New run title"
+          aria-label="New cohort title"
         />
         <Button size="sm" disabled={!title.trim() || create.isPending} onClick={() => create.mutate()}>
-          Create run
+          Create cohort
         </Button>
       </HStack>
 
       {isLoading ? (
-        <Text color="theme.textMuted">Loading runs…</Text>
-      ) : !runs || runs.length === 0 ? (
-        <Text color="theme.textMuted">No runs yet. Create one, then add the members who will take it.</Text>
+        <Text color="theme.textMuted">Loading cohorts…</Text>
+      ) : !cohorts || cohorts.length === 0 ? (
+        <Text color="theme.textMuted">No cohorts yet. Create one, then add the members who will take it.</Text>
       ) : (
-        runs.map((run) => (
-          <RunCard key={run.id} run={run} groupSlug={groupSlug} courseSlug={courseSlug} runsKey={runsKey} />
+        cohorts.map((cohort) => (
+          <CohortCard key={cohort.id} cohort={cohort} groupSlug={groupSlug} courseSlug={courseSlug} cohortsKey={cohortsKey} />
         ))
       )}
     </VStack>
   );
 }
 
-function RunCard({ run, groupSlug, courseSlug, runsKey }: {
-  run: CourseRunSummary; groupSlug: string; courseSlug: string; runsKey: unknown[];
+function CohortCard({ cohort, groupSlug, courseSlug, cohortsKey }: {
+  cohort: CohortSummary; groupSlug: string; courseSlug: string; cohortsKey: unknown[];
 }) {
   const queryClient = useQueryClient();
-  const key = ['earthlab', 'run-enrollments', groupSlug, courseSlug, run.id];
+  const key = ['earthlab', 'cohort-enrollments', groupSlug, courseSlug, cohort.id];
   const [username, setUsername] = useState('');
 
   const { data: enrollments } = useQuery({
     queryKey: key,
-    queryFn: () => fetchRunEnrollments(groupSlug, courseSlug, run.id),
+    queryFn: () => fetchCohortEnrollments(groupSlug, courseSlug, cohort.id),
   });
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: key });
-    queryClient.invalidateQueries({ queryKey: runsKey });
+    queryClient.invalidateQueries({ queryKey: cohortsKey });
   };
 
   const add = useMutation({
-    mutationFn: () => enrollMemberInRun(groupSlug, courseSlug, run.id, username.trim()),
+    mutationFn: () => enrollMemberInCohort(groupSlug, courseSlug, cohort.id, username.trim()),
     onSuccess: () => { setUsername(''); refresh(); },
     onError: (err) => toaster.create({ title: errorText(err, 'Could not add that member'), type: 'error' }),
   });
   const drop = useMutation({
-    mutationFn: (enrollmentId: string) => dropRunEnrollment(groupSlug, courseSlug, run.id, enrollmentId),
+    mutationFn: (enrollmentId: string) => dropCohortEnrollment(groupSlug, courseSlug, cohort.id, enrollmentId),
     onSuccess: refresh,
     onError: (err) => toaster.create({ title: errorText(err, 'Could not drop that learner'), type: 'error' }),
   });
@@ -112,10 +112,10 @@ function RunCard({ run, groupSlug, courseSlug, runsKey }: {
   const live = (enrollments ?? []).filter((e) => e.status !== 'dropped');
 
   return (
-    <Box className="rnp-run" borderWidth="1px" borderColor="theme.border" borderRadius="12px" bg="theme.surface" p={4}>
+    <Box className="rnp-cohort" borderWidth="1px" borderColor="theme.border" borderRadius="12px" bg="theme.surface" p={4}>
       <HStack justify="space-between" mb={3}>
-        <Heading as="h3" size="sm">{run.title || 'Untitled run'}</Heading>
-        <Badge>{run.status}</Badge>
+        <Heading as="h3" size="sm">{cohort.title || 'Untitled cohort'}</Heading>
+        <Badge>{cohort.status}</Badge>
       </HStack>
 
       <VStack align="stretch" gap={1} mb={3}>
@@ -143,7 +143,7 @@ function RunCard({ run, groupSlug, courseSlug, runsKey }: {
           value={username}
           onChange={(e) => setUsername(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && username.trim()) add.mutate(); }}
-          aria-label={`Add a member to ${run.title || 'this run'}`}
+          aria-label={`Add a member to ${cohort.title || 'this cohort'}`}
         />
         <Button size="sm" disabled={!username.trim() || add.isPending} onClick={() => add.mutate()}>
           Add
@@ -153,4 +153,4 @@ function RunCard({ run, groupSlug, courseSlug, runsKey }: {
   );
 }
 
-export default RunsPanel;
+export default CohortsPanel;

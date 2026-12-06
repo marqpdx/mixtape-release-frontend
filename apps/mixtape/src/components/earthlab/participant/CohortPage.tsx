@@ -1,15 +1,15 @@
-// apps/mixtape/src/components/earthlab/participant/CourseRunPage.tsx
+// apps/mixtape/src/components/earthlab/participant/CohortPage.tsx
 //
 // A learner's page for one enrolment: the course's weeks as cards, with
 // progress. The Cohort / Course switch (discussions) is Slice 2; this page
-// is the run (cohort) side and shows the course's shared content.
+// is the cohort side and shows the course's shared content.
 
 'use client';
 
 import { useState } from 'react';
 import { Box, Button, Heading, HStack, Spinner, Text, VStack } from '@chakra-ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { fetchRunLearn, setModuleProgress } from '@mixtape/api/clients/earthlab/earthlabApi';
+import { fetchCohortLearn, setModuleProgress } from '@mixtape/api/clients/earthlab/earthlabApi';
 import type { LearnerModule, ProgressStatus } from '@mixtape/api/clients/earthlab/earthlabApi';
 import { toaster } from '@/components/ui/toaster';
 import { monoLabelProps } from './MyCoursesWorkArea';
@@ -18,23 +18,23 @@ import { LessonReader } from './LessonReader';
 interface Props {
   groupSlug: string;
   courseSlug: string;
-  runId: string;
+  cohortId: string;
   onBack: () => void;
 }
 
-export function CourseRunPage({ groupSlug, courseSlug, runId, onBack }: Props) {
+export function CohortPage({ groupSlug, courseSlug, cohortId, onBack }: Props) {
   const queryClient = useQueryClient();
-  const key = ['earthlab', 'learn', groupSlug, courseSlug, runId];
+  const key = ['earthlab', 'learn', groupSlug, courseSlug, cohortId];
   const [lessonSlug, setLessonSlug] = useState<string | null>(null);
 
   const { data, isLoading, isError } = useQuery({
     queryKey: key,
-    queryFn: () => fetchRunLearn(groupSlug, courseSlug, runId),
+    queryFn: () => fetchCohortLearn(groupSlug, courseSlug, cohortId),
   });
 
   const progress = useMutation({
     mutationFn: ({ moduleId, status }: { moduleId: string; status: ProgressStatus }) =>
-      setModuleProgress(groupSlug, courseSlug, runId, moduleId, status),
+      setModuleProgress(groupSlug, courseSlug, cohortId, moduleId, status),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: key });
       queryClient.invalidateQueries({ queryKey: ['earthlab', 'my-enrollments'] });
@@ -45,7 +45,7 @@ export function CourseRunPage({ groupSlug, courseSlug, runId, onBack }: Props) {
   if (lessonSlug) {
     return (
       <LessonReader
-        groupSlug={groupSlug} courseSlug={courseSlug} runId={runId} lessonSlug={lessonSlug}
+        groupSlug={groupSlug} courseSlug={courseSlug} cohortId={cohortId} lessonSlug={lessonSlug}
         onOpenLesson={setLessonSlug} onBackToWeeks={() => setLessonSlug(null)}
       />
     );
@@ -72,7 +72,7 @@ export function CourseRunPage({ groupSlug, courseSlug, runId, onBack }: Props) {
       <Button variant="ghost" size="sm" alignSelf="flex-start" onClick={onBack}>Back to My Courses</Button>
 
       <VStack className="crp-header" align="start" gap={2}>
-        <Text {...monoLabelProps}>{data.group.title} · {data.run.title}</Text>
+        <Text {...monoLabelProps}>{data.group.title} · {data.cohort.title}</Text>
         <Heading fontFamily="heading" fontWeight="400" fontSize="2.25rem" lineHeight="1.12">{data.course.title}</Heading>
         {data.course.summary && <Text color="theme.textSecondary" fontSize="lg">{data.course.summary}</Text>}
         <HStack w="100%" gap={3}>
@@ -194,4 +194,4 @@ function WeekCard({ module: m, number, isNext, busy, onSet, onOpenLesson }: {
   );
 }
 
-export default CourseRunPage;
+export default CohortPage;

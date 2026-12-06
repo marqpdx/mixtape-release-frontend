@@ -278,7 +278,7 @@ export async function fetchAvailableContent(
 }
 
 // ============================================================================
-// Participant (the learner's side): my courses, a run's weeks, progress
+// Participant (the learner's side): my courses, a cohort's weeks, progress
 // ============================================================================
 
 export type ProgressStatus = "not_started" | "in_progress" | "completed";
@@ -288,7 +288,7 @@ export interface MyEnrollment {
   enrollment_status: string;
   group: { slug: string; title: string } | null;
   course: { id: string; title: string; slug: string; summary: string };
-  run: { id: string; title: string; status: string; start_date: string | null; end_date: string | null };
+  cohort: { id: string; title: string; status: string; start_date: string | null; end_date: string | null };
   modules_total: number;
   modules_completed: number;
 }
@@ -302,7 +302,7 @@ export interface LearnerLessonRow {
   status: ProgressStatus;
 }
 
-export interface RunLesson {
+export interface CohortLesson {
   id: string;
   slug: string;
   title: string;
@@ -331,13 +331,13 @@ export interface LearnerModule {
   lessons: LearnerLessonRow[];
 }
 
-export interface RunLearn {
+export interface CohortLearn {
   group: { slug: string; title: string };
   course: {
     id: string; title: string; slug: string; summary: string; body: string;
     learning_objectives: string[]; estimated_duration: number | null;
   };
-  run: { id: string; title: string; status: string; start_date: string | null; end_date: string | null };
+  cohort: { id: string; title: string; status: string; start_date: string | null; end_date: string | null };
   enrollment: { id: string; status: string };
   modules: LearnerModule[];
   modules_total: number;
@@ -359,26 +359,26 @@ export async function fetchMyEnrollments(): Promise<MyEnrollment[]> {
   return response.data;
 }
 
-export async function fetchRunLearn(groupSlug: string, courseSlug: string, runId: string): Promise<RunLearn> {
-  const response = await axiosInstance.get(`/api/earthlab/${groupSlug}/courses/${courseSlug}/runs/${runId}/learn`);
+export async function fetchCohortLearn(groupSlug: string, courseSlug: string, cohortId: string): Promise<CohortLearn> {
+  const response = await axiosInstance.get(`/api/earthlab/${groupSlug}/courses/${courseSlug}/cohorts/${cohortId}/learn`);
   return response.data;
 }
 
 export async function setModuleProgress(
-  groupSlug: string, courseSlug: string, runId: string, moduleId: string, status: ProgressStatus,
+  groupSlug: string, courseSlug: string, cohortId: string, moduleId: string, status: ProgressStatus,
 ): Promise<ModuleProgressResult> {
   const response = await axiosInstance.post(
-    `/api/earthlab/${groupSlug}/courses/${courseSlug}/runs/${runId}/modules/${moduleId}/progress`,
+    `/api/earthlab/${groupSlug}/courses/${courseSlug}/cohorts/${cohortId}/modules/${moduleId}/progress`,
     { status },
   );
   return response.data;
 }
 
 // ============================================================================
-// Steward: runs and who is in them
+// Steward: cohorts and who is in them
 // ============================================================================
 
-export interface CourseRunSummary {
+export interface CohortSummary {
   id: string;
   title: string;
   status: string;
@@ -390,7 +390,7 @@ export interface CourseRunSummary {
   created_at: string;
 }
 
-export interface RunEnrollment {
+export interface CohortEnrollment {
   id: string;
   username: string;
   full_name: string;
@@ -400,56 +400,56 @@ export interface RunEnrollment {
   modules_total: number;
 }
 
-export async function fetchCourseRuns(groupSlug: string, courseSlug: string): Promise<CourseRunSummary[]> {
-  const response = await axiosInstance.get(`/api/earthlab/${groupSlug}/courses/${courseSlug}/runs`);
+export async function fetchCohorts(groupSlug: string, courseSlug: string): Promise<CohortSummary[]> {
+  const response = await axiosInstance.get(`/api/earthlab/${groupSlug}/courses/${courseSlug}/cohorts`);
   return response.data;
 }
 
-export async function createCourseRun(
+export async function createCohort(
   groupSlug: string, courseSlug: string,
   data: { title: string; status?: string; enrollment_policy?: string; start_date?: string | null; end_date?: string | null },
-): Promise<CourseRunSummary> {
-  const response = await axiosInstance.post(`/api/earthlab/${groupSlug}/courses/${courseSlug}/runs`, data);
+): Promise<CohortSummary> {
+  const response = await axiosInstance.post(`/api/earthlab/${groupSlug}/courses/${courseSlug}/cohorts`, data);
   return response.data;
 }
 
-export async function fetchRunEnrollments(groupSlug: string, courseSlug: string, runId: string): Promise<RunEnrollment[]> {
-  const response = await axiosInstance.get(`/api/earthlab/${groupSlug}/courses/${courseSlug}/runs/${runId}/enrollments`);
+export async function fetchCohortEnrollments(groupSlug: string, courseSlug: string, cohortId: string): Promise<CohortEnrollment[]> {
+  const response = await axiosInstance.get(`/api/earthlab/${groupSlug}/courses/${courseSlug}/cohorts/${cohortId}/enrollments`);
   return response.data;
 }
 
-export async function enrollMemberInRun(
-  groupSlug: string, courseSlug: string, runId: string, username: string,
-): Promise<RunEnrollment> {
+export async function enrollMemberInCohort(
+  groupSlug: string, courseSlug: string, cohortId: string, username: string,
+): Promise<CohortEnrollment> {
   const response = await axiosInstance.post(
-    `/api/earthlab/${groupSlug}/courses/${courseSlug}/runs/${runId}/enrollments`, { username },
+    `/api/earthlab/${groupSlug}/courses/${courseSlug}/cohorts/${cohortId}/enrollments`, { username },
   );
   return response.data;
 }
 
-export async function dropRunEnrollment(
-  groupSlug: string, courseSlug: string, runId: string, enrollmentId: string,
-): Promise<RunEnrollment> {
+export async function dropCohortEnrollment(
+  groupSlug: string, courseSlug: string, cohortId: string, enrollmentId: string,
+): Promise<CohortEnrollment> {
   const response = await axiosInstance.delete(
-    `/api/earthlab/${groupSlug}/courses/${courseSlug}/runs/${runId}/enrollments/${enrollmentId}`,
+    `/api/earthlab/${groupSlug}/courses/${courseSlug}/cohorts/${cohortId}/enrollments/${enrollmentId}`,
   );
   return response.data;
 }
 
-export async function fetchRunLesson(
-  groupSlug: string, courseSlug: string, runId: string, lessonSlug: string,
-): Promise<RunLesson> {
+export async function fetchCohortLesson(
+  groupSlug: string, courseSlug: string, cohortId: string, lessonSlug: string,
+): Promise<CohortLesson> {
   const response = await axiosInstance.get(
-    `/api/earthlab/${groupSlug}/courses/${courseSlug}/runs/${runId}/lessons/${lessonSlug}`,
+    `/api/earthlab/${groupSlug}/courses/${courseSlug}/cohorts/${cohortId}/lessons/${lessonSlug}`,
   );
   return response.data;
 }
 
 export async function setLessonProgress(
-  groupSlug: string, courseSlug: string, runId: string, lessonSlug: string, status: ProgressStatus,
+  groupSlug: string, courseSlug: string, cohortId: string, lessonSlug: string, status: ProgressStatus,
 ): Promise<{ lesson_slug: string; status: ProgressStatus; completed_at: string | null }> {
   const response = await axiosInstance.post(
-    `/api/earthlab/${groupSlug}/courses/${courseSlug}/runs/${runId}/lessons/${lessonSlug}/progress`,
+    `/api/earthlab/${groupSlug}/courses/${courseSlug}/cohorts/${cohortId}/lessons/${lessonSlug}/progress`,
     { status },
   );
   return response.data;
