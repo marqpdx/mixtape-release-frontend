@@ -40,6 +40,13 @@ const deliveryCollection = createListCollection({
   ],
 });
 
+const eligibilityCollection = createListCollection({
+  items: [
+    { label: 'Group members only', value: 'group_members' },
+    { label: 'Any Crossroads member', value: 'any_member' },
+  ],
+});
+
 interface CourseEditFormProps {
   groupSlug: string;
   course: CourseDetail;
@@ -56,6 +63,8 @@ export function CourseEditForm({ groupSlug, course }: CourseEditFormProps) {
       status: course.status,
       difficulty_level: course.difficulty_level,
       delivery_type: course.delivery_type,
+      enrollment_eligibility: course.enrollment_eligibility,
+      cohorts_may_override: course.cohorts_may_override,
       estimated_duration: course.estimated_duration,
       learning_objectives: course.learning_objectives || [],
     },
@@ -69,6 +78,8 @@ export function CourseEditForm({ groupSlug, course }: CourseEditFormProps) {
       status: course.status,
       difficulty_level: course.difficulty_level,
       delivery_type: course.delivery_type,
+      enrollment_eligibility: course.enrollment_eligibility,
+      cohorts_may_override: course.cohorts_may_override,
       estimated_duration: course.estimated_duration,
       learning_objectives: course.learning_objectives || [],
     });
@@ -180,6 +191,48 @@ export function CourseEditForm({ groupSlug, course }: CourseEditFormProps) {
                       </Select.Positioner>
                     </Portal>
                   </Select.Root>
+                </Field.Root>
+              </HStack>
+
+              <HStack gap={4} align="start">
+                <Field.Root flex={1}>
+                  <Field.Label>Who may enrol</Field.Label>
+                  <Select.Root
+                    collection={eligibilityCollection}
+                    value={[watch('enrollment_eligibility') || 'group_members']}
+                    onValueChange={(e) => setValue('enrollment_eligibility', e.value[0] as CourseFormData['enrollment_eligibility'])}
+                  >
+                    <Select.Control>
+                      <Select.Trigger>
+                        <Select.ValueText placeholder="Who may enrol" />
+                      </Select.Trigger>
+                    </Select.Control>
+                    <Portal>
+                      <Select.Positioner>
+                        <Select.Content>
+                          {eligibilityCollection.items.map((item) => (
+                            <Select.Item item={item} key={item.value}>
+                              {item.label}
+                            </Select.Item>
+                          ))}
+                        </Select.Content>
+                      </Select.Positioner>
+                    </Portal>
+                  </Select.Root>
+                  <Field.HelperText>
+                    Applies to enrolling yourself, being added, and being invited.
+                  </Field.HelperText>
+                </Field.Root>
+
+                <Field.Root flex={1}>
+                  <Field.Label>Cohorts</Field.Label>
+                  <label>
+                    <HStack gap={2} fontSize="sm">
+                      <input type="checkbox" checked={!!watch('cohorts_may_override')}
+                        onChange={(e) => setValue('cohorts_may_override', e.target.checked)} />
+                      <span>Each cohort may set its own eligibility, more private or less</span>
+                    </HStack>
+                  </label>
                 </Field.Root>
               </HStack>
 

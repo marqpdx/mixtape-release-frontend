@@ -6,6 +6,8 @@ import { axiosInstance } from "@mixtape/api/lib/axiosInstance";
 // Types
 // ============================================================================
 
+export type EnrollmentEligibility = 'group_members' | 'any_member';
+
 export interface CourseListItem {
   id: string;
   title: string;
@@ -15,6 +17,9 @@ export interface CourseListItem {
   status: string;
   difficulty_level: string;
   delivery_type: string;
+  // Who may enrol, be added or be invited; a Cohort may override only when cohorts_may_override is on.
+  enrollment_eligibility: EnrollmentEligibility;
+  cohorts_may_override: boolean;
   estimated_duration: number | null;
   learning_objectives: string[];
   flow_mode: string;
@@ -45,6 +50,8 @@ export interface CourseFormData {
   status?: string;
   difficulty_level?: string;
   delivery_type?: string;
+  enrollment_eligibility?: EnrollmentEligibility;
+  cohorts_may_override?: boolean;
   estimated_duration?: number | null;
   learning_objectives?: string[];
   ignored?: string[];
@@ -386,6 +393,9 @@ export interface CohortSummary {
   title: string;
   status: string;
   enrollment_policy: string;
+  // null inherits the Course; effective_ is what actually applies.
+  enrollment_eligibility: EnrollmentEligibility | null;
+  effective_enrollment_eligibility: EnrollmentEligibility;
   start_date: string | null;
   end_date: string | null;
   max_enrollment: number | null;
@@ -412,9 +422,17 @@ export async function fetchCohorts(groupSlug: string, courseSlug: string): Promi
 export async function createCohort(
   groupSlug: string, courseSlug: string,
   data: { title: string; status?: string; enrollment_policy?: string; start_date?: string | null; end_date?: string | null;
-    with_forum?: boolean },
+    with_forum?: boolean; enrollment_eligibility?: EnrollmentEligibility | null },
 ): Promise<CohortSummary> {
   const response = await axiosInstance.post(`/api/earthlab/${groupSlug}/courses/${courseSlug}/cohorts`, data);
+  return response.data;
+}
+
+export async function updateCohort(
+  groupSlug: string, courseSlug: string, cohortId: string,
+  data: { title?: string; status?: string; enrollment_policy?: string; enrollment_eligibility?: EnrollmentEligibility | null },
+): Promise<CohortSummary> {
+  const response = await axiosInstance.patch(`/api/earthlab/${groupSlug}/courses/${courseSlug}/cohorts/${cohortId}`, data);
   return response.data;
 }
 

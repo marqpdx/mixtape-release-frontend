@@ -72,7 +72,8 @@ export function CourseDetailWorkArea({ groupSlug, courseSlug, onBack }: CourseDe
       )}
 
       {tab === 'cohorts' && (
-        <CohortsPanel groupSlug={groupSlug} courseSlug={courseSlug} courseStatus={course.status} />
+        <CohortsPanel groupSlug={groupSlug} courseSlug={courseSlug} courseStatus={course.status}
+          courseEligibility={course.enrollment_eligibility} cohortsMayOverride={course.cohorts_may_override} />
       )}
 
       {tab === 'outline' && (

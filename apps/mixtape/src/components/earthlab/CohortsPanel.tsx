@@ -11,22 +11,30 @@ import { Badge, Box, Button, Heading, HStack, Input, Text, VStack } from '@chakr
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   addCohortForum, createCohort, dropCohortEnrollment, removeCohortForum, enrollMemberInCohort, fetchCohorts, fetchCohortEnrollments,
+  updateCohort,
 } from '@mixtape/api/clients/earthlab/earthlabApi';
-import type { CohortSummary } from '@mixtape/api/clients/earthlab/earthlabApi';
+import type { CohortSummary, EnrollmentEligibility } from '@mixtape/api/clients/earthlab/earthlabApi';
 import { toaster } from '@/components/ui/toaster';
 
 interface Props {
   groupSlug: string;
   courseSlug: string;
   courseStatus: string;
+  courseEligibility: EnrollmentEligibility;
+  cohortsMayOverride: boolean;
 }
+
+const ELIGIBILITY_LABEL: Record<EnrollmentEligibility, string> = {
+  group_members: 'Group members only',
+  any_member: 'Any Crossroads member',
+};
 
 function errorText(err: unknown, fallback: string): string {
   const e = err as { response?: { data?: { error?: string; detail?: string } } };
   return e.response?.data?.error || e.response?.data?.detail || fallback;
 }
 
-export function CohortsPanel({ groupSlug, courseSlug, courseStatus }: Props) {
+export function CohortsPanel({ groupSlug, courseSlug, courseStatus, courseEligibility, cohortsMayOverride }: Props) {
   const queryClient = useQueryClient();
   const cohortsKey = ['earthlab', 'cohorts', groupSlug, courseSlug];
   const [title, setTitle] = useState('');
@@ -83,15 +91,17 @@ export function CohortsPanel({ groupSlug, courseSlug, courseStatus }: Props) {
         <Text color="theme.textMuted">No cohorts yet. Create one, then add the members who will take it.</Text>
       ) : (
         cohorts.map((cohort) => (
-          <CohortCard key={cohort.id} cohort={cohort} groupSlug={groupSlug} courseSlug={courseSlug} cohortsKey={cohortsKey} />
+          <CohortCard key={cohort.id} cohort={cohort} groupSlug={groupSlug} courseSlug={courseSlug} cohortsKey={cohortsKey}
+            courseEligibility={courseEligibility} cohortsMayOverride={cohortsMayOverride} />
         ))
       )}
     </VStack>
   );
 }
 
-function CohortCard({ cohort, groupSlug, courseSlug, cohortsKey }: {
+function CohortCard({ cohort, groupSlug, courseSlug, cohortsKey, courseEligibility, cohortsMayOverride }: {
   cohort: CohortSummary; groupSlug: string; courseSlug: string; cohortsKey: unknown[];
+  courseEligibility: EnrollmentEligibility; cohortsMayOverride: boolean;
 }) {
   const queryClient = useQueryClient();
   const key = ['earthlab', 'cohort-enrollments', groupSlug, courseSlug, cohort.id];
@@ -129,7 +139,15 @@ function CohortCard({ cohort, groupSlug, courseSlug, cohortsKey }: {
     onError: (err) => toaster.create({ title: errorText(err, 'Could not remove the Forum'), type: 'error' }),
   });
 
+  const eligibility = useMutation({
+    mutationFn: (value: EnrollmentEligibility | null) =>
+      updateCohort(groupSlug, courseSlug, cohort.id, { enrollment_eligibility: value }),
+    onSuccess: refresh,
+    onError: (err) => toaster.create({ title: errorText(err, 'Could not change who may enrol'), type: 'error' }),
+  });
+
   const live = (enrollments ?? []).filter((e) => e.status !== 'dropped');
+  const effective = cohort.effective_enrollment_eligibility;
 
   return (
     <Box className="rnp-cohort" borderWidth="1px" borderColor="theme.border" borderRadius="12px" bg="theme.surface" p={4}>
@@ -150,6 +168,24 @@ function CohortCard({ cohort, groupSlug, courseSlug, cohortsKey }: {
           <Button size="xs" variant="outline" disabled={forumOn.isPending} onClick={() => forumOn.mutate()}>
             Add a Forum
           </Button>
+        )}
+      </HStack>
+
+      <HStack className="rnp-eligibility" gap={2} mb={3} fontSize="sm">
+        <Text as="span" color="theme.textMuted">Who may enrol:</Text>
+        {cohortsMayOverride ? (
+          <select
+            aria-label={`Who may enrol in ${cohort.title || 'this cohort'}`}
+            value={cohort.enrollment_eligibility ?? ''}
+            disabled={eligibility.isPending}
+            onChange={(e) => eligibility.mutate((e.target.value || null) as EnrollmentEligibility | null)}
+          >
+            <option value="">Same as the course ({ELIGIBILITY_LABEL[courseEligibility]})</option>
+            <option value="group_members">{ELIGIBILITY_LABEL.group_members}</option>
+            <option value="any_member">{ELIGIBILITY_LABEL.any_member}</option>
+          </select>
+        ) : (
+          <Text as="span">{ELIGIBILITY_LABEL[effective]}</Text>
         )}
       </HStack>
 
@@ -174,7 +210,7 @@ function CohortCard({ cohort, groupSlug, courseSlug, cohortsKey }: {
       <HStack gap={2}>
         <Input
           size="sm"
-          placeholder="Member's username (must belong to this group)"
+          placeholder={effective === 'group_members' ? "Member's username (must belong to this group)" : "Member's username"}
           value={username}
           onChange={(e) => setUsername(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && username.trim()) add.mutate(); }}
