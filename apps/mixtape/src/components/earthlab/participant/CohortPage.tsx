@@ -7,6 +7,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { Box, Button, Heading, HStack, Spinner, Text, VStack } from '@chakra-ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchCohortLearn, setModuleProgress } from '@mixtape/api/clients/earthlab/earthlabApi';
@@ -84,6 +85,11 @@ export function CohortPage({ groupSlug, courseSlug, cohortId, onBack }: Props) {
             {data.modules_completed} of {data.modules_total} weeks
           </Text>
         </HStack>
+        {data.cohort.forum_slug && (
+          <Link className="crp-forum" href={`/threadworks/${data.cohort.forum_slug}`}>
+            Cohort Forum: talk with the others in {data.cohort.title}
+          </Link>
+        )}
         {next ? (
           <Text className="crp-next" color="theme.text">
             Next: <strong>Week {nextIndex + 1} — {next.title}</strong>

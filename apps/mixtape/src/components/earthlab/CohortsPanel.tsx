@@ -6,10 +6,11 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { Badge, Box, Button, Heading, HStack, Input, Text, VStack } from '@chakra-ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  createCohort, dropCohortEnrollment, enrollMemberInCohort, fetchCohorts, fetchCohortEnrollments,
+  addCohortForum, createCohort, dropCohortEnrollment, removeCohortForum, enrollMemberInCohort, fetchCohorts, fetchCohortEnrollments,
 } from '@mixtape/api/clients/earthlab/earthlabApi';
 import type { CohortSummary } from '@mixtape/api/clients/earthlab/earthlabApi';
 import { toaster } from '@/components/ui/toaster';
@@ -29,6 +30,7 @@ export function CohortsPanel({ groupSlug, courseSlug, courseStatus }: Props) {
   const queryClient = useQueryClient();
   const cohortsKey = ['earthlab', 'cohorts', groupSlug, courseSlug];
   const [title, setTitle] = useState('');
+  const [withForum, setWithForum] = useState(false);
 
   const { data: cohorts, isLoading } = useQuery({
     queryKey: cohortsKey,
@@ -36,9 +38,10 @@ export function CohortsPanel({ groupSlug, courseSlug, courseStatus }: Props) {
   });
 
   const create = useMutation({
-    mutationFn: () => createCohort(groupSlug, courseSlug, { title: title.trim(), status: 'active' }),
+    mutationFn: () => createCohort(groupSlug, courseSlug, { title: title.trim(), status: 'active', with_forum: withForum }),
     onSuccess: () => {
       setTitle('');
+      setWithForum(false);
       queryClient.invalidateQueries({ queryKey: cohortsKey });
     },
     onError: (err) => toaster.create({ title: errorText(err, 'Could not create the cohort'), type: 'error' }),
@@ -67,6 +70,12 @@ export function CohortsPanel({ groupSlug, courseSlug, courseStatus }: Props) {
           Create cohort
         </Button>
       </HStack>
+      <label className="rnp-new-forum">
+        <HStack gap={2} fontSize="sm">
+          <input type="checkbox" checked={withForum} onChange={(e) => setWithForum(e.target.checked)} />
+          <Text as="span">Give this cohort a private Forum (only its members and the steward can see it)</Text>
+        </HStack>
+      </label>
 
       {isLoading ? (
         <Text color="theme.textMuted">Loading cohorts…</Text>
@@ -109,6 +118,17 @@ function CohortCard({ cohort, groupSlug, courseSlug, cohortsKey }: {
     onError: (err) => toaster.create({ title: errorText(err, 'Could not drop that learner'), type: 'error' }),
   });
 
+  const forumOn = useMutation({
+    mutationFn: () => addCohortForum(groupSlug, courseSlug, cohort.id),
+    onSuccess: refresh,
+    onError: (err) => toaster.create({ title: errorText(err, 'Could not add the Forum'), type: 'error' }),
+  });
+  const forumOff = useMutation({
+    mutationFn: () => removeCohortForum(groupSlug, courseSlug, cohort.id),
+    onSuccess: refresh,
+    onError: (err) => toaster.create({ title: errorText(err, 'Could not remove the Forum'), type: 'error' }),
+  });
+
   const live = (enrollments ?? []).filter((e) => e.status !== 'dropped');
 
   return (
@@ -116,6 +136,21 @@ function CohortCard({ cohort, groupSlug, courseSlug, cohortsKey }: {
       <HStack justify="space-between" mb={3}>
         <Heading as="h3" size="sm">{cohort.title || 'Untitled cohort'}</Heading>
         <Badge>{cohort.status}</Badge>
+      </HStack>
+
+      <HStack className="rnp-forum" gap={2} mb={3} fontSize="sm">
+        {cohort.forum_slug ? (
+          <>
+            <Link href={`/threadworks/${cohort.forum_slug}`}>Cohort Forum</Link>
+            <Button size="xs" variant="ghost" disabled={forumOff.isPending} onClick={() => forumOff.mutate()}>
+              Remove Forum
+            </Button>
+          </>
+        ) : (
+          <Button size="xs" variant="outline" disabled={forumOn.isPending} onClick={() => forumOn.mutate()}>
+            Add a Forum
+          </Button>
+        )}
       </HStack>
 
       <VStack align="stretch" gap={1} mb={3}>

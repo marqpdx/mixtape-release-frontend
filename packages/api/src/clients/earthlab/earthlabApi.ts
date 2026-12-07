@@ -337,7 +337,10 @@ export interface CohortLearn {
     id: string; title: string; slug: string; summary: string; body: string;
     learning_objectives: string[]; estimated_duration: number | null;
   };
-  cohort: { id: string; title: string; status: string; start_date: string | null; end_date: string | null };
+  cohort: {
+    id: string; title: string; status: string; start_date: string | null; end_date: string | null;
+    forum_slug: string | null;
+  };
   enrollment: { id: string; status: string };
   modules: LearnerModule[];
   modules_total: number;
@@ -388,6 +391,7 @@ export interface CohortSummary {
   max_enrollment: number | null;
   enrollment_count: number;
   created_at: string;
+  forum_slug: string | null;
 }
 
 export interface CohortEnrollment {
@@ -407,10 +411,21 @@ export async function fetchCohorts(groupSlug: string, courseSlug: string): Promi
 
 export async function createCohort(
   groupSlug: string, courseSlug: string,
-  data: { title: string; status?: string; enrollment_policy?: string; start_date?: string | null; end_date?: string | null },
+  data: { title: string; status?: string; enrollment_policy?: string; start_date?: string | null; end_date?: string | null;
+    with_forum?: boolean },
 ): Promise<CohortSummary> {
   const response = await axiosInstance.post(`/api/earthlab/${groupSlug}/courses/${courseSlug}/cohorts`, data);
   return response.data;
+}
+
+export async function addCohortForum(groupSlug: string, courseSlug: string, cohortId: string): Promise<{ forum_slug: string }> {
+  const response = await axiosInstance.post(`/api/earthlab/${groupSlug}/courses/${courseSlug}/cohorts/${cohortId}/forum`);
+  return response.data;
+}
+
+// Opting out archives the Forum; its posts stay.
+export async function removeCohortForum(groupSlug: string, courseSlug: string, cohortId: string): Promise<void> {
+  await axiosInstance.delete(`/api/earthlab/${groupSlug}/courses/${courseSlug}/cohorts/${cohortId}/forum`);
 }
 
 export async function fetchCohortEnrollments(groupSlug: string, courseSlug: string, cohortId: string): Promise<CohortEnrollment[]> {
