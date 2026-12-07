@@ -7,7 +7,6 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import { Box, Button, Heading, HStack, Spinner, Text, VStack } from '@chakra-ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchCohortLearn, setModuleProgress } from '@mixtape/api/clients/earthlab/earthlabApi';
@@ -15,6 +14,7 @@ import type { LearnerModule, ProgressStatus } from '@mixtape/api/clients/earthla
 import { toaster } from '@/components/ui/toaster';
 import { monoLabelProps } from './MyCoursesWorkArea';
 import { LessonReader } from './LessonReader';
+import ForumBySlug from '@components/threadworks/ForumBySlug';
 
 interface Props {
   groupSlug: string;
@@ -27,6 +27,7 @@ export function CohortPage({ groupSlug, courseSlug, cohortId, onBack }: Props) {
   const queryClient = useQueryClient();
   const key = ['earthlab', 'learn', groupSlug, courseSlug, cohortId];
   const [lessonSlug, setLessonSlug] = useState<string | null>(null);
+  const [tab, setTab] = useState<'weeks' | 'forum'>('weeks');
 
   const { data, isLoading, isError } = useQuery({
     queryKey: key,
@@ -85,11 +86,6 @@ export function CohortPage({ groupSlug, courseSlug, cohortId, onBack }: Props) {
             {data.modules_completed} of {data.modules_total} weeks
           </Text>
         </HStack>
-        {data.cohort.forum_slug && (
-          <Link className="crp-forum" href={`/threadworks/${data.cohort.forum_slug}`}>
-            Cohort Forum: talk with the others in {data.cohort.title}
-          </Link>
-        )}
         {next ? (
           <Text className="crp-next" color="theme.text">
             Next: <strong>Week {nextIndex + 1} — {next.title}</strong>
@@ -99,7 +95,18 @@ export function CohortPage({ groupSlug, courseSlug, cohortId, onBack }: Props) {
         ) : null}
       </VStack>
 
-      {data.modules.length === 0 ? (
+      {data.cohort.forum_slug && (
+        <HStack className="crp-tabs" role="tablist" aria-label="Cohort sections" gap={2}>
+          <Button role="tab" aria-selected={tab === 'weeks'} size="sm" variant={tab === 'weeks' ? 'solid' : 'ghost'}
+            onClick={() => setTab('weeks')}>Weeks</Button>
+          <Button role="tab" aria-selected={tab === 'forum'} size="sm" variant={tab === 'forum' ? 'solid' : 'ghost'}
+            onClick={() => setTab('forum')}>Cohort Forum</Button>
+        </HStack>
+      )}
+
+      {tab === 'forum' && data.cohort.forum_slug ? (
+        <Box className="crp-forum" role="tabpanel"><ForumBySlug forumSlug={data.cohort.forum_slug} /></Box>
+      ) : data.modules.length === 0 ? (
         <Text color="theme.textMuted">The weeks for this course have not been set up yet.</Text>
       ) : (
         <VStack className="crp-weeks" as="ol" listStyleType="none" m={0} p={0} align="stretch" gap={4}>
