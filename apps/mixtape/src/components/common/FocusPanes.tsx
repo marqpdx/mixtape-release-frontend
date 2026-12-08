@@ -14,9 +14,10 @@
 // Blank Page. The Workbench is not migrated here. The numbers and the transitions live in
 // focusPaneLayout.ts (pure, tested). puddlejump zz/plan-course-edit-preview-surface-2026-12-08.md, 3.1.
 
-import { Children, isValidElement, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
+import { Children, isValidElement, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import { Box, Button, HStack, Text } from "@chakra-ui/react";
 import {
+  closeCompanion,
   computeLayoutWidths,
   FOCUS_PANES_CONFIG,
   nextLayout,
@@ -77,6 +78,15 @@ export function FocusPanes({ layout, onLayout, companionId, homeId, config = FOC
     }
   };
 
+  // A click on blank space inside the open companion closes it. Controls, links, fields and a text
+  // selection are left alone, so Ignore, Check and the rest still work.
+  const onCompanionClick = (e: MouseEvent<HTMLElement>) => {
+    const target = e.target as HTMLElement;
+    if (target.closest("button, a, input, textarea, select, summary, [role='button'], [contenteditable='true']")) return;
+    if (typeof window !== "undefined" && window.getSelection()?.toString()) return;
+    if (companionId) onLayout(closeCompanion(layout, companionId, home));
+  };
+
   return (
     <Box className="fpn-root" display="flex" flexDir={{ base: "column", md: "row" }} h={h} minH={minH}>
       {/* Small screens: tabs, one pane at a time. */}
@@ -119,6 +129,7 @@ export function FocusPanes({ layout, onLayout, companionId, homeId, config = FOC
             transition="width 0.2s ease"
             _motionReduce={{ transition: "none" }}
             onKeyDown={onPaneKeyDown(id)}
+            onClick={id === companionId && open ? onCompanionClick : undefined}
           >
             {/* Open: the full content. */}
             <Box display={open ? "flex" : "none"} flexDir="column" flex="1" minH={0} minW={0}>

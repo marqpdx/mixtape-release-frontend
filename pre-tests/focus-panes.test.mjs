@@ -5,6 +5,7 @@ import { test } from "node:test";
 import {
   clampFocusedPct,
   computeLayoutWidths,
+  closeCompanion,
   computePaneWidths,
   FOCUS_PANES_CONFIG,
   nextLayout,
@@ -94,4 +95,12 @@ test("layout widths always total 100", () => {
   for (const l of [{ primary: "edit", companion: "readiness" }, { primary: "preview", companion: "readiness" }, { primary: "readiness", companion: null }]) {
     assert.ok(Math.abs(W(l).reduce((a, b) => a + b, 0) - 100) < 1e-9);
   }
+});
+
+test("clicking in the open companion closes it, whichever way it was opened", () => {
+  assert.deepEqual(closeCompanion({ primary: "edit", companion: "readiness" }, "readiness", "edit"), { primary: "edit", companion: null });
+  assert.deepEqual(closeCompanion({ primary: "preview", companion: "readiness" }, "readiness", "edit"), { primary: "preview", companion: null });
+  assert.deepEqual(closeCompanion({ primary: "readiness", companion: null }, "readiness", "edit"), { primary: "edit", companion: null });
+  const rest = { primary: "edit", companion: null };
+  assert.equal(closeCompanion(rest, "readiness", "edit"), rest);
 });

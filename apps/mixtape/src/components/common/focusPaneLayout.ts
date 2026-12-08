@@ -123,3 +123,13 @@ export function computeLayoutWidths(
   const primaryPct = 100 - companionPct - bystanders;
   return keys.map((k, i) => (k === layout.primary ? primaryPct : k === companion ? companionPct : narrow[i]));
 }
+
+/**
+ * Close the companion (a click on blank space inside it). If it was open beside a primary, the
+ * primary stays; if it was itself the primary (tabs), the home pane takes over.
+ */
+export function closeCompanion(current: FocusLayout, companionId: string, home: string): FocusLayout {
+  if (current.primary === companionId) return { primary: home, companion: null };
+  if (current.companion === companionId) return { primary: current.primary, companion: null };
+  return current;
+}
