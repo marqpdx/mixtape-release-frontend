@@ -90,8 +90,8 @@ export default function CanonicalPanel({ libraryId }: CanonicalPanelProps) {
               />
             </Box>
             <Box>
-              <label>
-                <HStack gap={2} cursor="pointer" pb={1}>
+              <label aria-label="Exclude already canonical">
+                <HStack className="cnp-exclude-control" as="span" gap={2} cursor="pointer" pb={1}>
                   <input
                     type="checkbox"
                     checked={excludeCanonical}

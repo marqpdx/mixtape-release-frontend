@@ -57,7 +57,6 @@ export function LikenessModal({ selectedIds, moieties, onConfirm, onCancel }: Li
             placeholder="e.g. Cabot Renewal Draft"
             value={name}
             onChange={e => setName(e.target.value)}
-            autoFocus
           />
         </Box>
 

@@ -157,7 +157,6 @@ function CommentThreadCard({
                   onChange={(e) => setEditBody(e.target.value)}
                   size="sm"
                   rows={2}
-                  autoFocus
                 />
                 <HStack gap={1}>
                   <Button size="xs" onClick={() => { onEdit(comment.id, editBody); setEditingId(null) }}>Save</Button>
@@ -248,7 +247,6 @@ function CommentThreadCard({
                 placeholder="Reply…"
                 size="sm"
                 rows={2}
-                autoFocus
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
                     onReply(comment.id, replyBody)
@@ -405,7 +403,6 @@ export function DispatchCommentPanel({
               placeholder="Add a comment…"
               size="sm"
               rows={3}
-              autoFocus
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) submitPending()
                 if (e.key === 'Escape') cancelPending()

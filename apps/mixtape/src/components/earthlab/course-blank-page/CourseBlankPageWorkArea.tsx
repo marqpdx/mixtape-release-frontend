@@ -450,7 +450,6 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
             {editingBody ? (
               <Box position="relative">
                 <Textarea
-                  autoFocus
                   value={draftBody}
                   onChange={(e) => setDraftBody(e.target.value)}
                   onKeyDown={(e) => {

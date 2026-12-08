@@ -96,7 +96,6 @@ function ScrapCard({
               value={scrap.intent_tag}
               onChange={(e) => handleRetag(e.currentTarget.value)}
               onBlur={() => setRetagging(false)}
-              autoFocus
             >
               {INTENT_TAGS.map((t) => (
                 <option key={t} value={t}>{t}</option>

@@ -386,7 +386,6 @@ export function ConsoleSidebar({
                       value={promoteTitle}
                       onChange={(e) => setPromoteTitle(e.target.value)}
                       onKeyDown={(e) => { if (e.key === "Enter") handlePromote(); }}
-                      autoFocus
                     />
                     <Button
                       size="sm"

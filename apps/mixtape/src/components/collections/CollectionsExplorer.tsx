@@ -1622,7 +1622,6 @@ function CreateForm({ sponsor, onCreated, onCancel }: CreateFormProps) {
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Collection title"
           size="sm"
-          autoFocus
         />
         <Textarea
           value={summary}

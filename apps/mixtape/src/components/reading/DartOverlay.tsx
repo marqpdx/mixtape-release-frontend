@@ -274,7 +274,6 @@ function DartPanel({
                     onChange={(e) => setEditNote(e.target.value)}
                     rows={3}
                     mb={2}
-                    autoFocus
                   />
                   <HStack gap={2}>
                     <Button
@@ -447,7 +446,6 @@ function SelectionButton({
             borderColor="var(--theme-border)"
             color="var(--theme-text)"
             _placeholder={{ color: "theme.textPlaceholder" }}
-            autoFocus
           />
           <HStack gap={2} justify="flex-end">
             <Button

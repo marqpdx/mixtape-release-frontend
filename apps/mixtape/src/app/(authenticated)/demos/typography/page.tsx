@@ -114,11 +114,11 @@ export default function TypographyDemoPage() {
         <Section title="Interactive Text" subtitle="Links and actionable elements">
           <VStack gap={4} align="stretch">
             <Box>
-              <Text textStyle="link" as="a" cursor="pointer">
-                <a href="">This is a styled link</a>
+              <Text textStyle="link" asChild cursor="pointer">
+                <a href="/demos/typography">This is a styled link</a>
               </Text>
               <Code fontSize="xs" mt={2} display="block" p={2} bg="bg.subtle">
-                {'<Text textStyle="link" as="a" href="#">'}
+                {'<Text textStyle="link" asChild><a href="/demos/typography">…</a></Text>'}
               </Code>
             </Box>
           </VStack>

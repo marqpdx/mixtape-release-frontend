@@ -35,6 +35,7 @@ export function VoiceLeafCluster({
 
       {/* Audio player — primary element */}
       {audioUrl ? (
+        // eslint-disable-next-line jsx-a11y/media-has-caption -- Voice leaves expose untimed text through the linked transcript; timed captions are unavailable.
         <audio
           controls
           src={audioUrl}

@@ -429,6 +429,7 @@ function VideoBlobPlayer({ videoUrl, transcriptId }: { videoUrl: string; transcr
   );
   return (
     <Box borderRadius="md" overflow="hidden" bg="black">
+      {/* eslint-disable-next-line jsx-a11y/media-has-caption -- The capture API supplies untimed text via the linked transcript panel, not a timed caption track. */}
       <video controls aria-details={transcriptId} style={{ width: '100%', maxHeight: '400px', display: 'block' }}>
         <source src={blobUrl} type="video/webm" />
         <source src={blobUrl} type="video/mp4" />

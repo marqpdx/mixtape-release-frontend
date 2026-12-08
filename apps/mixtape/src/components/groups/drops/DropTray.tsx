@@ -164,7 +164,6 @@ function DropCreationForm({ groupSlug, canAdmin, onClose }: DropCreationFormProp
         size="sm"
         value={content}
         onChange={(e) => handleContentChange(e.target.value)}
-        autoFocus
       />
 
       <Flex gap={2}>

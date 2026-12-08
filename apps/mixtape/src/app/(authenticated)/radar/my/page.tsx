@@ -87,7 +87,6 @@ function NewInitiativeForm({ onDone }: { onDone?: () => void }) {
           onChange={(e) => setTitle(e.target.value)}
           size="sm"
           onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
-          autoFocus
         />
         <Textarea
           placeholder="Direction (optional) — one sentence about where this is headed"

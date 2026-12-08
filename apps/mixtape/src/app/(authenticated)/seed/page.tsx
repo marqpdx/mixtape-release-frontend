@@ -519,7 +519,6 @@ export default function SeedCapturePage() {
                         lineHeight="1.4"
                         minH="72px"
                         flex="1 1 auto"
-                        autoFocus
                       />
                     ) : (
                       <Text
@@ -548,6 +547,7 @@ export default function SeedCapturePage() {
                               py={1}
                               animation="seedAudioFade var(--transition-duration, 140ms) ease-out"
                             >
+                              {/* eslint-disable-next-line jsx-a11y/media-has-caption -- The API supplies untimed text, exposed in the linked transcript below; timed captions are unavailable. */}
                               <audio
                                 controls
                                 src={seed.audio_url}

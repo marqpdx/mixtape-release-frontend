@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Box,
   Button,
@@ -30,6 +30,7 @@ import {
 import { useMediaCapture } from "./MediaCaptureContext";
 
 export function ScreencastCaptureButton({ groupSlug }: { groupSlug: string }) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const {
     pipelineState,
     statusData,
@@ -161,22 +162,22 @@ export function ScreencastCaptureButton({ groupSlug }: { groupSlug: string }) {
                   </Tabs.Content>
 
                   <Tabs.Content value="upload" pt={3}>
-                    <Box>
+                    <Box className="scc-upload-file">
                       <input
                         type="file"
                         accept="audio/*,video/*"
                         style={{ display: "none" }}
-                        id="mc-file-input"
+                        ref={fileInputRef}
                         onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
                       />
-                      <label htmlFor="mc-file-input">
-                        <Button size="sm" variant="outline" asChild>
-                          <span>
-                            <IconUpload size={14} />
-                            Choose file
-                          </span>
-                        </Button>
-                      </label>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        <IconUpload size={14} />
+                        Choose file
+                      </Button>
                       {uploadFile && (
                         <Text fontSize="xs" color="fg.muted" mt={1}>
                           {uploadFile.name}

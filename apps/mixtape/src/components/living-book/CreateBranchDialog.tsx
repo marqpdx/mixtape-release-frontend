@@ -137,7 +137,6 @@ export function CreateBranchDialog({
                 rows={5}
                 fontSize="sm"
                 resize="vertical"
-                autoFocus
               />
             </DialogBody>
             <DialogFooter>

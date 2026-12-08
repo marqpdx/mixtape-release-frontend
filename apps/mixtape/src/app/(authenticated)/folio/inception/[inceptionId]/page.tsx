@@ -80,7 +80,6 @@ function InlineEditableText({
             setEditing(false);
           }
         }}
-        autoFocus
         fontSize={fontSize}
         fontWeight={fontWeight}
         size="sm"

@@ -143,7 +143,6 @@ export function RadarOverlay({ open, onClose }: RadarOverlayProps) {
                 setQuery(e.target.value);
                 setShowAll(false);
               }}
-              autoFocus
             />
 
             {/* Initiative list */}

@@ -122,6 +122,7 @@ export function VoicePlayer200({ src, displayName, transcript }: VoicePlayer200P
           .p200-vp-bar  { animation: none !important; }
         }
       `}</style>
+      {/* eslint-disable-next-line jsx-a11y/media-has-caption -- Profile introductions expose untimed text through the linked transcript; timed captions are unavailable. */}
       <audio ref={audioRef} src={src} preload="metadata" aria-details={transcript ? transcriptId : undefined} />
       <div
         className="p200-voiceplayer-root"

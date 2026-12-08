@@ -88,7 +88,6 @@ function NarrativeZone({
           onBlur={handleBlur}
           rows={4}
           size="sm"
-          autoFocus
           disabled={isPending}
           placeholder="Write a sentence or two about why this matters — a north star to orient all the work."
         />
@@ -181,7 +180,6 @@ function LastSessionZone({
             rows={3}
             size="sm"
             maxLength={500}
-            autoFocus
             disabled={isPending}
             placeholder="Where we left off…"
           />
@@ -398,7 +396,6 @@ function ArtifactsZone({ initiativeId }: { initiativeId: string }) {
               value={docLabel}
               onChange={(e) => setDocLabel(e.target.value)}
               size="sm"
-              autoFocus
             />
             <Input
               placeholder="Doc path (e.g. pilots/loom-pilot.md)"

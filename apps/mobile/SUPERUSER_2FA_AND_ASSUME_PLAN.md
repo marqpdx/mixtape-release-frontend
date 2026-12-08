@@ -4,6 +4,7 @@ status: draft
 class: build-plan
 created: 2026-11-30
 last_updated: 2026-11-30
+
 ---
 
 # Draft plan for privileged account TOTP and temporary assumption

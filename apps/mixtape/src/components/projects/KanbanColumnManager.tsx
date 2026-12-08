@@ -100,7 +100,6 @@ function SortableColumnRow({
           onChange={(e: ChangeEvent<HTMLInputElement>) => setDraft(e.target.value)}
           onBlur={commitRename}
           onKeyDown={e => { if (e.key === 'Enter') commitRename(); if (e.key === 'Escape') { setDraft(column.title); setEditing(false); } }}
-          autoFocus
           flex={1}
         />
       ) : (

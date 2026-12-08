@@ -166,7 +166,6 @@ function NeedsPanel({ context, onBack }: { context: WorkTableContext; onBack: ()
                     value={promoteTitle}
                     onChange={(e) => setPromoteTitle(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter") void handlePromote(); }}
-                    autoFocus
                   />
                   <Button
                     size="sm"

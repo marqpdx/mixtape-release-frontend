@@ -104,6 +104,7 @@ export default function ProfileHeader({ profile, isEditor, onPatch }: Props) {
 
           {introVoiceUrl && (
             <div style={{ marginTop: 12 }}>
+              {/* eslint-disable-next-line jsx-a11y/media-has-caption -- Profile introductions expose untimed text through the linked transcript; timed captions are unavailable. */}
               <audio
                 controls
                 src={introVoiceUrl}

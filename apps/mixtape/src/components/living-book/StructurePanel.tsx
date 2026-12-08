@@ -312,7 +312,6 @@ export function StructurePanel({ livingBookId, isEditor, username, groupSlug }: 
               value={newNodeTitle}
               onChange={(e) => setNewNodeTitle(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleCreateNode()}
-              autoFocus
             />
             <Button
               size="sm"

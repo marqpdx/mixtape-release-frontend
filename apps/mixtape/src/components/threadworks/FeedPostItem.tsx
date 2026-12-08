@@ -77,6 +77,7 @@ export default function FeedPostItem({ feedPost, onReply }: FeedPostItemProps) {
           <HStack gap={2} py={2}>
             <IconMicrophone size={16} />
             {feedPost.audio_file ? (
+              // eslint-disable-next-line jsx-a11y/media-has-caption -- Feed voice posts currently provide only an audio URL; accessible text requires API transcript support.
               <audio controls src={feedPost.audio_file} style={{ flex: 1, height: '36px' }} />
             ) : (
               <Text fontSize="sm" color={metaColor}>Voice note</Text>

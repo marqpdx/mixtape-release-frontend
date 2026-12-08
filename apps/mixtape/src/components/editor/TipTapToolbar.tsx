@@ -514,7 +514,6 @@ Sessions are created automatically on your first /new command. Autosave keeps th
             <Field.Root invalid={!!linkError}>
               <Field.Label>Destination URL</Field.Label>
               <Input
-                autoFocus
                 type="text"
                 inputMode="url"
                 value={linkUrl}

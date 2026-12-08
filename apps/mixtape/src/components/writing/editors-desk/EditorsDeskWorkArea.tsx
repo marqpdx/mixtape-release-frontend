@@ -923,7 +923,6 @@ function CreateIssueForm({ onCreate }: { onCreate: (title: string) => void }) {
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter") submit(); if (e.key === "Escape") setActive(false); }}
-        autoFocus
         maxW="220px"
       />
       <Button size="sm" colorPalette="blue" onClick={submit} disabled={!title.trim()}>

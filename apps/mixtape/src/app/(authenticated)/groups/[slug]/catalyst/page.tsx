@@ -2528,7 +2528,6 @@ export default function GroupCatalystPage() {
                                   What do you call {t.label.toLowerCase()} in your operation?
                                 </Text>
                                 <input
-                                  autoFocus
                                   value={synonym}
                                   onChange={(e) => setEntitySynonyms((prev) => ({ ...prev, [t.slug]: e.target.value }))}
                                   placeholder={`e.g. your word for ${t.label.toLowerCase()}`}
@@ -3572,7 +3571,6 @@ export default function GroupCatalystPage() {
                                   px={4} pb={3}
                                 >
                                   <input
-                                    autoFocus
                                     value={alignedNotes[noteKey] ?? ""}
                                     onChange={(e) => setAlignedNotes((prev) => ({ ...prev, [noteKey]: e.target.value }))}
                                     placeholder={`e.g. "Todos may not be recipes — those are prep tasks"`}
@@ -3732,7 +3730,6 @@ export default function GroupCatalystPage() {
                                   px={4} pb={3}
                                 >
                                   <input
-                                    autoFocus
                                     value={unexpectedNotes[r.slug] ?? ""}
                                     onChange={(e) => setUnexpectedNotes((prev) => ({ ...prev, [r.slug]: e.target.value }))}
                                     placeholder="Any context about this? (optional)"

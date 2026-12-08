@@ -187,7 +187,6 @@ export function WriteGate() {
                 e.stopPropagation();
               }}
               variant="flushed"
-              autoFocus
             />
           </HStack>
         ) : (

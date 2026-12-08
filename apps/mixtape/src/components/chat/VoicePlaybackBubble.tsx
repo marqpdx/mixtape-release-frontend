@@ -147,6 +147,7 @@ export function VoicePlaybackBubble({
       maxW="260px"
       minW="180px"
     >
+      {/* eslint-disable-next-line jsx-a11y/media-has-caption -- Voice messages expose untimed text through the linked transcript; timed captions are unavailable. */}
       {playableUrl && <audio ref={audioRef} src={playableUrl} preload="metadata" aria-details={hasTranscript ? transcriptId : undefined} />}
 
       <HStack gap={2} align="center">

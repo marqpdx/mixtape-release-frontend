@@ -459,7 +459,11 @@ export default function DocumentImportWorkArea({
                   variant="outline"
                   borderColor={isActive ? "blue.400" : row.error ? "red.300" : "gray.200"}
                   cursor="pointer"
-                  onClick={() => setActiveTempId(row.temp_id)}
+                  onClick={(event) => {
+                    // Labels toggle their inputs without selecting the surrounding file card.
+                    if (event.target instanceof Element && event.target.closest('label')) return;
+                    setActiveTempId(row.temp_id);
+                  }}
                 >
                   <Card.Body>
                     <VStack align="stretch" gap={3}>
@@ -543,14 +547,14 @@ export default function DocumentImportWorkArea({
                         </select>
                       </HStack>
 
-                      <HStack gap={4} flexWrap="wrap">
+                      <HStack className="diw-import-options" gap={4} flexWrap="wrap">
                         <label
                           style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}
-                          onClick={(e) => e.stopPropagation()}
                         >
                           <input
                             type="checkbox"
                             checked={row.enable_outline}
+                            onClick={(e) => e.stopPropagation()}
                             onChange={(e) => updateRow(row.temp_id, { enable_outline: e.target.checked })}
                           />
                           <Text fontSize="sm">Outline</Text>
@@ -559,11 +563,11 @@ export default function DocumentImportWorkArea({
                         {row.already_imported && (
                           <label
                             style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}
-                            onClick={(e) => e.stopPropagation()}
                           >
                             <input
                               type="checkbox"
                               checked={row.replace_existing}
+                              onClick={(e) => e.stopPropagation()}
                               onChange={(e) => updateRow(row.temp_id, { replace_existing: e.target.checked })}
                             />
                             <Text fontSize="sm">Replace existing</Text>

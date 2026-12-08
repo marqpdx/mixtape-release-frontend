@@ -221,7 +221,7 @@ const LoginPage: React.FC = () => {
                 </>}
                 <Input aria-label={method === 'recovery' ? 'Recovery code' : 'Authenticator code'}
                   autoComplete="one-time-code" value={code} onChange={(event) => setCode(event.target.value)}
-                  autoFocus required data-testid="otp-input" />
+                  required data-testid="otp-input" />
                 {!challenge.enrollment_required && <Button type="button" variant="ghost" onClick={() => {
                   setCode(''); setMethod(method === 'totp' ? 'recovery' : 'totp');
                 }}>{method === 'totp' ? 'Use a recovery code' : 'Use authenticator'}</Button>}

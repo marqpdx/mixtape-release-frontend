@@ -248,7 +248,6 @@ export function TaskModal({
                   value={title}
                   onChange={(e: ChangeEvent<HTMLInputElement>) => setTitle(e.target.value)}
                   placeholder="What needs to be done?"
-                  autoFocus
                 />
               </Field.Root>
 

@@ -182,7 +182,6 @@ function CreateIssueInline({ onCreate }: { onCreate: (title: string) => void }) 
     <HStack>
       <Input
         size="sm"
-        autoFocus
         placeholder="Issue title..."
         value={title}
         onChange={(e) => setTitle(e.target.value)}

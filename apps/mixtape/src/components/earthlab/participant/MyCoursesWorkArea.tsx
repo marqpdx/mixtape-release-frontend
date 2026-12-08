@@ -8,7 +8,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Box, Button, Heading, HStack, Spinner, Text, VStack } from '@chakra-ui/react';
+import { Box, Button, Heading, Spinner, Text, VStack } from '@chakra-ui/react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchMyEnrollments } from '@mixtape/api/clients/earthlab/earthlabApi';
 import type { MyEnrollment } from '@mixtape/api/clients/earthlab/earthlabApi';

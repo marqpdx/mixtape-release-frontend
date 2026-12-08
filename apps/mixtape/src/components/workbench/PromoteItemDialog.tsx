@@ -203,7 +203,6 @@ export function PromoteItemDialog({
                           value={newProjectTitle}
                           onChange={(e) => setNewProjectTitle(e.target.value)}
                           onKeyDown={(e) => e.key === 'Enter' && handleCreateProject()}
-                          autoFocus
                         />
                         <Button
                           size="sm"
