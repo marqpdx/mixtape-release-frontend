@@ -8,11 +8,12 @@
 import { useState } from 'react';
 import { Box, Button, Spinner, Text, VStack } from '@chakra-ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { fetchCohortLearn, setModuleProgress } from '@mixtape/api/clients/earthlab/earthlabApi';
-import type { ProgressStatus } from '@mixtape/api/clients/earthlab/earthlabApi';
+import { downloadPacketFile, fetchCohortLearn, setModuleProgress } from '@mixtape/api/clients/earthlab/earthlabApi';
+import type { PacketItem, ProgressStatus } from '@mixtape/api/clients/earthlab/earthlabApi';
 import { toaster } from '@/components/ui/toaster';
 import { LessonReader } from './LessonReader';
 import { CohortView } from './CohortView';
+import { PacketDocumentReader } from './PacketDocumentReader';
 
 interface Props {
   groupSlug: string;
@@ -25,6 +26,7 @@ export function CohortPage({ groupSlug, courseSlug, cohortId, onBack }: Props) {
   const queryClient = useQueryClient();
   const key = ['earthlab', 'learn', groupSlug, courseSlug, cohortId];
   const [lessonSlug, setLessonSlug] = useState<string | null>(null);
+  const [packetDocId, setPacketDocId] = useState<string | null>(null);
 
   const { data, isLoading, isError } = useQuery({
     queryKey: key,
@@ -40,6 +42,31 @@ export function CohortPage({ groupSlug, courseSlug, cohortId, onBack }: Props) {
     },
     onError: () => toaster.create({ title: 'Could not save your progress', type: 'error' }),
   });
+
+  const openPacketItem = async (item: PacketItem) => {
+    if (item.kind === 'document' && item.document_id) { setPacketDocId(item.document_id); return; }
+    if (item.kind !== 'file' || !item.file_id) return;
+    try {
+      const { blob, filename } = await downloadPacketFile(groupSlug, courseSlug, cohortId, item.file_id);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename ?? item.title;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch {
+      toaster.create({ title: 'Could not download the file', type: 'error' });
+    }
+  };
+
+  if (packetDocId) {
+    return (
+      <PacketDocumentReader
+        groupSlug={groupSlug} courseSlug={courseSlug} cohortId={cohortId} pieceId={packetDocId}
+        onBack={() => setPacketDocId(null)}
+      />
+    );
+  }
 
   if (lessonSlug) {
     return (
@@ -70,6 +97,7 @@ export function CohortPage({ groupSlug, courseSlug, cohortId, onBack }: Props) {
         mode="learner"
         onOpenLesson={setLessonSlug}
         onSetProgress={(moduleId, status) => progress.mutate({ moduleId, status })}
+        onOpenPacketItem={openPacketItem}
         busyModuleId={progress.isPending ? progress.variables?.moduleId ?? null : null}
       />
     </VStack>

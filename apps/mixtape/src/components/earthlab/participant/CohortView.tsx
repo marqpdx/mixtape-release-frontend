@@ -10,7 +10,7 @@
 
 import { useState } from 'react';
 import { Box, Button, Heading, HStack, Text, VStack } from '@chakra-ui/react';
-import type { CohortLearn, CoursePreviewLearn, LearnerModule, ProgressStatus } from '@mixtape/api/clients/earthlab/earthlabApi';
+import type { CohortLearn, CoursePreviewLearn, LearnerModule, PacketItem, ProgressStatus } from '@mixtape/api/clients/earthlab/earthlabApi';
 import { monoLabelProps } from './MyCoursesWorkArea';
 import ForumBySlug from '@components/threadworks/ForumBySlug';
 
@@ -21,11 +21,13 @@ interface Props {
   onOpenLesson?: (slug: string) => void;
   /** Learner mode: set a week's progress. */
   onSetProgress?: (moduleId: string, status: ProgressStatus) => void;
+  /** Learner mode: open a Packet document or download a Packet file. */
+  onOpenPacketItem?: (item: PacketItem) => void;
   busyModuleId?: string | null;
 }
 
 /** Renders as a fragment: the host supplies the VStack (gap 6) it sits in. */
-export function CohortView({ data, mode, onOpenLesson, onSetProgress, busyModuleId }: Props) {
+export function CohortView({ data, mode, onOpenLesson, onSetProgress, onOpenPacketItem, busyModuleId }: Props) {
   const [tab, setTab] = useState<'weeks' | 'forum'>('weeks');
   const preview = mode === 'preview';
   const forumSlug = preview ? null : data.cohort.forum_slug;
@@ -86,7 +88,39 @@ export function CohortView({ data, mode, onOpenLesson, onSetProgress, busyModule
           ))}
         </VStack>
       )}
+
+      {data.packet.length > 0 && tab === 'weeks' && (
+        <PacketSection items={data.packet} onOpen={preview ? undefined : onOpenPacketItem} />
+      )}
     </>
+  );
+}
+
+/** The Course Packet: the instructor's handouts and syllabus, always current, read-only. */
+function PacketSection({ items, onOpen }: { items: PacketItem[]; onOpen?: (item: PacketItem) => void }) {
+  return (
+    <Box className="crp-packet" as="section" aria-labelledby="crp-packet-title">
+      <Text id="crp-packet-title" {...monoLabelProps} mb={2}>Packet · handouts and syllabus</Text>
+      <VStack as="ul" listStyleType="none" m={0} p={0} align="stretch" gap={0}>
+        {items.map((item) => (
+          item.kind === 'folder' ? (
+            <Text as="li" key={item.id} fontFamily="heading" fontSize="1.1rem" mt={3} mb={1}>{item.title}</Text>
+          ) : (
+            <Box as="li" key={item.id} pl={item.parent_id ? 4 : 0}>
+              <Button
+                variant="ghost" size="sm" w="100%" justifyContent="flex-start" h="auto" py={2}
+                disabled={!onOpen} onClick={() => onOpen?.(item)}
+              >
+                <Text as="span" fontFamily="mono" fontSize="0.75rem" color="theme.accent" mr={2}>
+                  {item.kind === 'file' ? 'file' : 'doc'}
+                </Text>
+                <Text as="span" textAlign="left" flex="1">{item.title}</Text>
+              </Button>
+            </Box>
+          )
+        ))}
+      </VStack>
+    </Box>
   );
 }
 

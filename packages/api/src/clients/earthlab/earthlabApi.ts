@@ -338,6 +338,23 @@ export interface LearnerModule {
   lessons: LearnerLessonRow[];
 }
 
+/** One visible item of a Course Packet (instructor handouts and syllabus), as a learner lists it. */
+export interface PacketItem {
+  id: number;
+  kind: 'folder' | 'document' | 'file';
+  title: string;
+  order_index: number;
+  parent_id: number | null;
+  section_title: string;
+  notes: string;
+  document_id?: string;
+  file_id?: string;
+}
+
+export interface PacketSummary { collection_id: string | null; item_count: number; all_item_count?: number }
+
+export interface PacketDocument { id: string; title: string; summary: string; body_json: unknown }
+
 export interface CohortLearn {
   group: { slug: string; title: string };
   course: {
@@ -349,6 +366,7 @@ export interface CohortLearn {
     forum_slug: string | null;
   };
   enrollment: { id: string; status: string };
+  packet: PacketItem[];
   modules: LearnerModule[];
   modules_total: number;
   modules_completed: number;
@@ -384,6 +402,36 @@ export async function fetchCohortLearn(groupSlug: string, courseSlug: string, co
 export async function fetchCoursePreviewLearn(groupSlug: string, courseSlug: string): Promise<CoursePreviewLearn> {
   const response = await axiosInstance.get(`/api/earthlab/${groupSlug}/courses/${courseSlug}/preview/learn`);
   return response.data;
+}
+
+/** Steward: the Course's Packet collection id (null until opened) and counts. */
+export async function fetchCoursePacket(groupSlug: string, courseSlug: string): Promise<PacketSummary> {
+  const response = await axiosInstance.get(`/api/earthlab/${groupSlug}/courses/${courseSlug}/packet`);
+  return response.data;
+}
+
+/** Steward: open the Packet, creating it on first use. */
+export async function openCoursePacket(groupSlug: string, courseSlug: string): Promise<PacketSummary> {
+  const response = await axiosInstance.post(`/api/earthlab/${groupSlug}/courses/${courseSlug}/packet`);
+  return response.data;
+}
+
+export async function fetchPacketDocument(
+  groupSlug: string, courseSlug: string, cohortId: string, pieceId: string,
+): Promise<PacketDocument> {
+  const response = await axiosInstance.get(
+    `/api/earthlab/${groupSlug}/courses/${courseSlug}/cohorts/${cohortId}/packet/documents/${pieceId}`);
+  return response.data;
+}
+
+export async function downloadPacketFile(
+  groupSlug: string, courseSlug: string, cohortId: string, fileId: string,
+): Promise<{ blob: Blob; filename: string | null }> {
+  const response = await axiosInstance.get(
+    `/api/earthlab/${groupSlug}/courses/${courseSlug}/cohorts/${cohortId}/packet/files/${fileId}/download`,
+    { responseType: 'blob' });
+  const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(String(response.headers?.['content-disposition'] ?? ''));
+  return { blob: response.data, filename: match ? decodeURIComponent(match[1]) : null };
 }
 
 export async function setModuleProgress(

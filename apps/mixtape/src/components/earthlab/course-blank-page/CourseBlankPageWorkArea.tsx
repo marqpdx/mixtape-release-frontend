@@ -33,6 +33,7 @@ import {
   type CoursePreview,
 } from "@mixtape/api/clients/earthlab/earthlabApi";
 import { CoursePreviewPane } from "./CoursePreviewPane";
+import { PacketEditor } from "./PacketEditor";
 import { parseCourseCommand } from "./parseCourseCommand";
 
 const LEVEL_COLOR = { red: "red", yellow: "orange", green: "green" } as const;
@@ -529,6 +530,11 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
                 ))}
               </VStack>
             )}
+            <PacketEditor
+              groupSlug={groupSlug}
+              courseSlug={selected.slug}
+              onChanged={() => setModulesVersion((v) => v + 1)}
+            />
             <Text fontSize="xs" color="fg.muted">
               Draft · {saved === "saving" ? "saving…" : saved === "saved" ? "saved" : "autosaves as you type"}
             </Text>

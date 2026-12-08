@@ -53,6 +53,8 @@ interface CollectionItemsListProps {
   canReorder?: boolean;
   groupSlug?: string;
   refreshTrigger?: number;
+  /** Called after items are reordered or removed (a host that previews the collection can refresh). */
+  onChanged?: () => void;
 }
 
 type SourceFileLikeContent = {
@@ -75,6 +77,7 @@ export function CollectionItemsList({
   canReorder = false,
   groupSlug,
   refreshTrigger,
+  onChanged,
 }: CollectionItemsListProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchWithinDocs, setSearchWithinDocs] = useState(false);
@@ -165,6 +168,7 @@ export function CollectionItemsList({
 
       // Refetch to get updated data from server
       refetch();
+      onChanged?.();
 
       toaster.create({
         title: 'Order updated',
@@ -222,6 +226,7 @@ export function CollectionItemsList({
         collectionId,
         itemId,
       });
+      onChanged?.();
 
       toaster.create({
         title: 'Item removed',
