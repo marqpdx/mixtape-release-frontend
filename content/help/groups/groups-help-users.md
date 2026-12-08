@@ -7,6 +7,7 @@ routes:
   - /groups
   - /groups/*
   - /groups/*/circles/*
+  - /threadworks/*
 workAreas:
   - GroupOverview
 tags:
