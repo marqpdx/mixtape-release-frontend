@@ -154,7 +154,7 @@ function WeekCard({ module: m, number, isNext, busy, onSet, onOpenLesson }: {
           </Box>
         )}
         {onSet && (
-        <HStack gap={2}>
+          <HStack gap={2}>
             {!done && m.status === 'not_started' && (
               <Button size="sm" variant="outline" disabled={busy} onClick={() => onSet('in_progress')}>Start this week</Button>
             )}
