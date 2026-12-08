@@ -2,19 +2,28 @@
 
 // apps/mixtape/src/components/common/FocusPanes.tsx
 //
-// Side-by-side panes where one is focused (85% by default) and the rest are narrow strips.
-// Click anywhere in a narrow strip, or press Enter or Space on it, to focus it. Esc in a
-// focused non-home pane returns to the home pane. On small screens the panes become tabs.
-// Every pane stays mounted, so the editor keeps its typing while the preview is focused.
+// Side-by-side panes where one is the primary (85% by default) and the rest are narrow strips.
+// Click anywhere in a narrow strip, or press Enter or Space on it, to open it. One pane may be the
+// companion (the middle one): opening it puts it beside the primary (primary 55, companion 37.5,
+// the rest 7.5) instead of replacing it, and it stays open while the primary changes; click it
+// again to close it. Esc inside an open pane steps back one. On small screens the panes become tabs.
+// Every pane stays mounted, so the editor keeps its typing while another pane is wide.
 //
 // The behaviour was first built inline in the Workbench's four lanes
 // (components/workbench/WorkbenchCurationWorkArea.tsx); this is its second consumer, the Course
-// Blank Page. The Workbench is not migrated here. Widths live in focusPaneLayout.ts.
-// puddlejump zz/plan-course-edit-preview-surface-2026-12-08.md, section 3.1.
+// Blank Page. The Workbench is not migrated here. The numbers and the transitions live in
+// focusPaneLayout.ts (pure, tested). puddlejump zz/plan-course-edit-preview-surface-2026-12-08.md, 3.1.
 
 import { Children, isValidElement, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
 import { Box, Button, HStack, Text } from "@chakra-ui/react";
-import { computePaneWidths, FOCUS_PANES_CONFIG, type FocusPanesConfig } from "./focusPaneLayout";
+import {
+  computeLayoutWidths,
+  FOCUS_PANES_CONFIG,
+  nextLayout,
+  stepBack,
+  type FocusLayout,
+  type FocusPanesConfig,
+} from "./focusPaneLayout";
 
 export interface FocusPaneProps {
   id: string;
@@ -34,9 +43,11 @@ export function FocusPane(_props: FocusPaneProps): null {
 }
 
 interface FocusPanesProps {
-  focused: string;
-  onFocus: (id: string) => void;
-  /** The pane Esc returns to; defaults to the first. */
+  layout: FocusLayout;
+  onLayout: (next: FocusLayout) => void;
+  /** The pane that opens beside the primary instead of replacing it (the middle one), if any. */
+  companionId?: string;
+  /** The pane Esc steps back to; defaults to the first. */
   homeId?: string;
   /** Overrides the default split for this surface. */
   config?: FocusPanesConfig;
@@ -47,18 +58,22 @@ interface FocusPanesProps {
 
 const SIDEWAYS = { writingMode: "vertical-rl", transform: "rotate(180deg)" } as const;
 
-export function FocusPanes({ focused, onFocus, homeId, config = FOCUS_PANES_CONFIG, h, minH, children }: FocusPanesProps) {
+export function FocusPanes({ layout, onLayout, companionId, homeId, config = FOCUS_PANES_CONFIG, h, minH, children }: FocusPanesProps) {
   const panes = Children.toArray(children).filter(
     (c): c is ReactElement<FocusPaneProps> => isValidElement(c) && c.type === FocusPane,
   );
   const ids = panes.map((p) => p.props.id);
-  const widths = computePaneWidths(ids, focused, config, panes.map((p) => p.props.weight ?? 1));
+  const widths = computeLayoutWidths(ids, layout, config, panes.map((p) => p.props.weight ?? 1));
   const home = homeId ?? ids[0];
+  const isOpen = (id: string) => id === layout.primary || id === layout.companion;
 
   const onPaneKeyDown = (id: string) => (e: KeyboardEvent<HTMLElement>) => {
-    if (e.key === "Escape" && id === focused && id !== home) {
-      e.stopPropagation();
-      onFocus(home);
+    if (e.key === "Escape" && isOpen(id)) {
+      const next = stepBack(layout, home);
+      if (next !== layout) {
+        e.stopPropagation();
+        onLayout(next);
+      }
     }
   };
 
@@ -70,10 +85,10 @@ export function FocusPanes({ focused, onFocus, homeId, config = FOCUS_PANES_CONF
           <Button
             key={p.props.id}
             role="tab"
-            aria-selected={p.props.id === focused}
+            aria-selected={p.props.id === layout.primary}
             size="xs"
-            variant={p.props.id === focused ? "solid" : "outline"}
-            onClick={() => onFocus(p.props.id)}
+            variant={p.props.id === layout.primary ? "solid" : "outline"}
+            onClick={() => onLayout({ primary: p.props.id, companion: null })}
           >
             {p.props.label}
           </Button>
@@ -82,18 +97,18 @@ export function FocusPanes({ focused, onFocus, homeId, config = FOCUS_PANES_CONF
 
       {panes.map((p, i) => {
         const { id, label, collapsed, children: body } = p.props;
-        const isFocused = id === focused;
+        const open = isOpen(id);
         return (
           <Box
             key={id}
             className="fpn-pane"
             data-pane={id}
-            data-focused={isFocused ? "true" : "false"}
+            data-open={open ? "true" : "false"}
             w={{ base: "100%", md: `${widths[i]}%` }}
             flex={{ base: "1 1 auto", md: "0 0 auto" }}
             minW={0}
             minH={0}
-            display={{ base: isFocused ? "flex" : "none", md: "flex" }}
+            display={{ base: id === layout.primary ? "flex" : "none", md: "flex" }}
             flexDir="column"
             position="relative"
             overflow="hidden"
@@ -105,17 +120,17 @@ export function FocusPanes({ focused, onFocus, homeId, config = FOCUS_PANES_CONF
             _motionReduce={{ transition: "none" }}
             onKeyDown={onPaneKeyDown(id)}
           >
-            {/* Focused: the full content. */}
-            <Box display={isFocused ? "flex" : "none"} flexDir="column" flex="1" minH={0} minW={0}>
+            {/* Open: the full content. */}
+            <Box display={open ? "flex" : "none"} flexDir="column" flex="1" minH={0} minW={0}>
               {body}
             </Box>
-            {/* Narrow: one button, so a click anywhere (or Enter or Space) focuses it. The content stays mounted above. */}
-            {!isFocused && (
+            {/* Narrow: one button, so a click anywhere (or Enter or Space) opens it. The content stays mounted above. */}
+            {!open && (
               <Box
                 role="button"
                 tabIndex={0}
                 aria-expanded={false}
-                aria-label={`Expand ${label}`}
+                aria-label={`Open ${label}`}
                 display={{ base: "none", md: "flex" }}
                 flexDir="column"
                 alignItems="center"
@@ -128,11 +143,11 @@ export function FocusPanes({ focused, onFocus, homeId, config = FOCUS_PANES_CONF
                 color="fg.muted"
                 _hover={{ bg: "bg.muted" }}
                 _focusVisible={{ outline: "2px solid", outlineColor: "border.emphasized" }}
-                onClick={() => onFocus(id)}
+                onClick={() => onLayout(nextLayout(layout, id, companionId ?? null))}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    onFocus(id);
+                    onLayout(nextLayout(layout, id, companionId ?? null));
                   }
                 }}
               >

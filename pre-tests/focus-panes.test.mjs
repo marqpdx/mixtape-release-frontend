@@ -4,8 +4,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   clampFocusedPct,
+  computeLayoutWidths,
   computePaneWidths,
   FOCUS_PANES_CONFIG,
+  nextLayout,
+  openCompanion,
+  stepBack,
 } from "../apps/mixtape/src/components/common/focusPaneLayout.ts";
 
 test("the default split is 85 and 15", () => {
@@ -54,4 +58,40 @@ test("a bad weight counts as 1, and weights never break the total", () => {
   assert.deepEqual(computePaneWidths(["a", "b", "c"], "a", FOCUS_PANES_CONFIG, [1, 0, Number.NaN]), [85, 7.5, 7.5]);
   const w = computePaneWidths(["a", "b", "c"], "b", { focusedPct: 70 }, [3, 1, 2]);
   assert.ok(Math.abs(w.reduce((x, y) => x + y, 0) - 100) < 1e-9);
+});
+
+const K = ["edit", "readiness", "preview"];
+const W = (layout) => computeLayoutWidths(K, layout);
+
+test("Blank Page: 85 / 7.5 / 7.5 at rest; preview primary 7.5 / 7.5 / 85", () => {
+  assert.deepEqual(W({ primary: "edit", companion: null }), [85, 7.5, 7.5]);
+  assert.deepEqual(W({ primary: "preview", companion: null }), [7.5, 7.5, 85]);
+});
+
+test("middle opened from the editor: 55 / 37.5 / 7.5; from the preview: 7.5 / 37.5 / 55", () => {
+  const fromEdit = nextLayout({ primary: "edit", companion: null }, "readiness", "readiness");
+  assert.deepEqual(W(fromEdit), [55, 37.5, 7.5]);
+  const fromPreview = nextLayout({ primary: "preview", companion: null }, "readiness", "readiness");
+  assert.deepEqual(W(fromPreview), [7.5, 37.5, 55]);
+});
+
+test("the companion closes on a second click, stays open when the primary changes", () => {
+  const open = { primary: "edit", companion: "readiness" };
+  assert.deepEqual(nextLayout(open, "readiness", "readiness"), { primary: "edit", companion: null });
+  assert.deepEqual(nextLayout(open, "preview", "readiness"), { primary: "preview", companion: "readiness" });
+  assert.equal(nextLayout(open, "edit", "readiness"), open);
+});
+
+test("openCompanion and stepBack", () => {
+  assert.deepEqual(openCompanion({ primary: "edit", companion: null }, "readiness"), { primary: "edit", companion: "readiness" });
+  assert.deepEqual(stepBack({ primary: "preview", companion: "readiness" }, "edit"), { primary: "edit", companion: "readiness" });
+  assert.deepEqual(stepBack({ primary: "edit", companion: "readiness" }, "edit"), { primary: "edit", companion: null });
+  const rest = { primary: "edit", companion: null };
+  assert.equal(stepBack(rest, "edit"), rest);
+});
+
+test("layout widths always total 100", () => {
+  for (const l of [{ primary: "edit", companion: "readiness" }, { primary: "preview", companion: "readiness" }, { primary: "readiness", companion: null }]) {
+    assert.ok(Math.abs(W(l).reduce((a, b) => a + b, 0) - 100) < 1e-9);
+  }
 });
