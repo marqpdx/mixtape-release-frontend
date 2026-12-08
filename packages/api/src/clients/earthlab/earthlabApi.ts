@@ -355,6 +355,13 @@ export interface CohortLearn {
   next_module_id: string | null;
 }
 
+/** A steward's preview of a course as a learner sees it (no enrolment, no progress). */
+export interface CoursePreviewLearn extends Omit<CohortLearn, 'cohort' | 'enrollment'> {
+  cohort: { id: null; title: string; status: null; start_date: null; end_date: null; forum_slug: null };
+  enrollment: null;
+  preview: { course_status: string; hidden_lessons: number };
+}
+
 export interface ModuleProgressResult {
   module_id: string;
   status: ProgressStatus;
@@ -371,6 +378,11 @@ export async function fetchMyEnrollments(): Promise<MyEnrollment[]> {
 
 export async function fetchCohortLearn(groupSlug: string, courseSlug: string, cohortId: string): Promise<CohortLearn> {
   const response = await axiosInstance.get(`/api/earthlab/${groupSlug}/courses/${courseSlug}/cohorts/${cohortId}/learn`);
+  return response.data;
+}
+
+export async function fetchCoursePreviewLearn(groupSlug: string, courseSlug: string): Promise<CoursePreviewLearn> {
+  const response = await axiosInstance.get(`/api/earthlab/${groupSlug}/courses/${courseSlug}/preview/learn`);
   return response.data;
 }
 

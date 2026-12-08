@@ -32,6 +32,7 @@ import {
   type CourseModuleFields,
   type CoursePreview,
 } from "@mixtape/api/clients/earthlab/earthlabApi";
+import { CoursePreviewPane } from "./CoursePreviewPane";
 import { parseCourseCommand } from "./parseCourseCommand";
 
 const LEVEL_COLOR = { red: "red", yellow: "orange", green: "green" } as const;
@@ -645,15 +646,13 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
       </Box>
       </FocusPane>
 
-      {/* The far-right pane: the course as a learner sees it. The participant view arrives in Slice 2
-          (puddlejump zz/plan-course-edit-preview-surface-2026-12-08.md); until then it says so. */}
+      {/* The far-right pane: the course as a learner sees it (the same CohortView the learner's page uses). */}
       <FocusPane id="preview" label="Preview">
-        <Box className="cbp-preview" flex="1" minH="0" overflowY="auto">
-          <Heading size="sm" mb={2}>Preview</Heading>
-          <Text fontSize="sm" color="fg.muted">
-            The course as a participant sees it will appear here. Not built yet.
-          </Text>
-        </Box>
+        <CoursePreviewPane
+          groupSlug={groupSlug}
+          courseSlug={selected?.slug ?? null}
+          revision={`${selected?.title ?? ""}|${selected?.body ?? ""}|${modulesVersion}`}
+        />
       </FocusPane>
     </FocusPanes>
   );
