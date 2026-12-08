@@ -78,11 +78,9 @@ export function CohortsPanel({ groupSlug, courseSlug, courseStatus, courseEligib
           Create cohort
         </Button>
       </HStack>
-      <label className="rnp-new-forum">
-        <HStack gap={2} fontSize="sm">
-          <input type="checkbox" checked={withForum} onChange={(e) => setWithForum(e.target.checked)} />
-          <Text as="span">Give this cohort a private Forum (only its members and the steward can see it)</Text>
-        </HStack>
+      <label className="rnp-new-forum" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}>
+        <input type="checkbox" checked={withForum} onChange={(e) => setWithForum(e.target.checked)} />
+        <span>Give this cohort a private Forum (only its members and the steward can see it)</span>
       </label>
 
       {isLoading ? (

@@ -226,12 +226,10 @@ export function CourseEditForm({ groupSlug, course }: CourseEditFormProps) {
 
                 <Field.Root flex={1}>
                   <Field.Label>Cohorts</Field.Label>
-                  <label>
-                    <HStack gap={2} fontSize="sm">
-                      <input type="checkbox" checked={!!watch('cohorts_may_override')}
-                        onChange={(e) => setValue('cohorts_may_override', e.target.checked)} />
-                      <span>Each cohort may set its own eligibility, more private or less</span>
-                    </HStack>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}>
+                    <input type="checkbox" checked={!!watch('cohorts_may_override')}
+                      onChange={(e) => setValue('cohorts_may_override', e.target.checked)} />
+                    <span>Each cohort may set its own eligibility, more private or less</span>
                   </label>
                 </Field.Root>
               </HStack>
