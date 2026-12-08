@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Box, Button, Heading, HStack, Input, Text, Textarea, VStack } from "@chakra-ui/react";
 import { useDissolve } from "@mixtape/ui/dissolve";
+import { FocusPane, FocusPanes } from "@/components/common/FocusPanes";
 import {
   createCourse,
   createCourseModule,
@@ -122,6 +123,9 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
   const [importBusy, setImportBusy] = useState(false);
   const [saved, setSaved] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState<string | null>(null);
+  // Which pane has the width: the editor (85% by default) or the preview. The split lives in
+  // components/common/focusPaneLayout.ts.
+  const [focus, setFocus] = useState<"edit" | "preview">("edit");
   const { dissolving, transitionDuration, dissolveTo } = useDissolve({ regionKey: "course-blank-page" });
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -142,6 +146,8 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
   }, [groupSlug, filterText, listing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const courseIgnored = selected?.ignored ?? [];
+
+  useEffect(() => { if (importResult) setFocus("preview"); }, [importResult]);
 
   const refreshPreview = useCallback(async (course: CourseListItem, ign: string[]) => {
     try {
@@ -362,9 +368,27 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
     : command.kind === "list" ? "All courses. /cou new <title> creates one; /cou <text> filters."
     : "Type /cou to list, /cou <text> to filter, /cou new <title> to start a course, /import to bring in a scaffold.";
 
+  // What the narrow strips show: the editor's weeks as numbers, the preview's open findings.
+  const stripFindings = importMode && !selected ? importResult : preview;
+  const openFindings = stripFindings ? stripFindings.findings.filter((f) => f.level !== "green").length : 0;
+  const sideways = { writingMode: "vertical-rl", transform: "rotate(180deg)" } as const;
+  const editRail = (
+    <>
+      <Text fontSize="sm" style={sideways}>Edit</Text>
+      {selected && modules.map((m, i) => <Badge key={m.id} size="xs" variant="subtle">{i + 1}</Badge>)}
+    </>
+  );
+  const previewStrip = (
+    <>
+      <Text fontSize="sm" style={sideways}>Preview</Text>
+      {stripFindings && <Badge size="xs" colorPalette={LEVEL_COLOR[stripFindings.state]}>{openFindings}</Badge>}
+    </>
+  );
+
   return (
-    <Box className="cbp-root" display="flex" gap={4} h="calc(100vh - 200px)" minH="480px">
-      <Box className="cbp-main" flex="2" minW="0" minH="0" overflowY="auto" pr={1} opacity={dissolving ? 0 : 1} transition={`opacity ${transitionDuration} ease`}>
+    <FocusPanes focused={focus} onFocus={(id) => setFocus(id === "preview" ? "preview" : "edit")} h="calc(100vh - 200px)" minH="480px">
+      <FocusPane id="edit" label="Edit" collapsed={editRail}>
+      <Box className="cbp-main" flex="1" minW="0" minH="0" overflowY="auto" pr={1} opacity={dissolving ? 0 : 1} transition={`opacity ${transitionDuration} ease`}>
         <Box className="cbp-input" position="sticky" top={0} zIndex={2} bg="bg" pb={3}
           _after={{ content: '""', position: "absolute", left: 0, right: 0, bottom: -4, h: 4,
             bgGradient: "to-b", gradientFrom: "bg", gradientTo: "transparent", pointerEvents: "none" }}>
@@ -532,9 +556,11 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
           </VStack>
         )}
       </Box>
+      </FocusPane>
 
-      {/* Right third: the scaffold outline and its readiness. */}
-      <Box className="cbp-readiness" flex="1" minW="260px" minH="0" borderLeft="1px solid" borderColor="border.muted" pl={4} overflowY="auto">
+      {/* The preview pane: the scaffold outline and its readiness (the Scaffold mode). */}
+      <FocusPane id="preview" label="Preview" collapsed={previewStrip}>
+      <Box className="cbp-readiness" flex="1" minH="0" overflowY="auto">
         {importMode && !selected && !listing ? (
           !importResult ? (
             <Text fontSize="sm" color="fg.muted">Check a scaffold to see what applying it would do.</Text>
@@ -616,7 +642,8 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
           </VStack>
         )}
       </Box>
-    </Box>
+      </FocusPane>
+    </FocusPanes>
   );
 }
 
