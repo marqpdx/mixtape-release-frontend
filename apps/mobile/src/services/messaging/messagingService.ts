@@ -2,8 +2,11 @@
 // Mobile messaging service using Livewire WebSocket event format
 
 import { socketService } from '../socket/socketService';
+import type { Message as ApiMessage } from '@mixtape/core/types/chatTypes';
 
-export interface Message {
+export interface Message extends Pick<ApiMessage,
+  'message_type' | 'audio_file_url' | 'audio_duration_seconds' | 'audio_iv' |
+  'audio_key_version' | 'transcript_text' | 'transcript_status'> {
   messageId: string;
   conversationId: string;
   conversationSlug: string;
@@ -14,6 +17,13 @@ export interface Message {
     avatarUrl?: string;
   };
   conversationTitle?: string;
+}
+
+export interface TranscriptUpdate {
+  conversation_slug: string;
+  message_id: string;
+  transcript: string;
+  transcript_status?: 'pending' | 'done' | 'failed';
 }
 
 export interface Conversation {
@@ -102,6 +112,11 @@ class MessagingService {
 
     // Return cleanup function
     return () => socketService.off('receive_message', callback);
+  }
+
+  onTranscript(callback: (update: TranscriptUpdate) => void): () => void {
+    socketService.on('transcript_ready', callback);
+    return () => socketService.off('transcript_ready', callback);
   }
 
   /**

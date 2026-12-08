@@ -29,7 +29,8 @@ export function VoicePlaybackBubble({
   const soundRef = useRef<Audio.Sound | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [position, setPosition] = useState(0);
-  const [transcriptExpanded, setTranscriptExpanded] = useState(false);
+  const [transcriptExpanded, setTranscriptExpanded] = useState(true);
+  const [playbackError, setPlaybackError] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -39,6 +40,7 @@ export function VoicePlaybackBubble({
 
   const togglePlayback = async () => {
     try {
+      setPlaybackError(false);
       await Audio.setAudioModeAsync({ playsInSilentModeIOS: true });
 
       if (!soundRef.current) {
@@ -66,7 +68,7 @@ export function VoicePlaybackBubble({
         setIsPlaying(true);
       }
     } catch {
-      // Silently fail — audio may be unavailable in this context
+      setPlaybackError(true);
     }
   };
 
@@ -108,6 +110,12 @@ export function VoicePlaybackBubble({
         <Text style={[styles.duration, isSent && styles.durationSent]}>{displayDuration}</Text>
       </View>
 
+      {playbackError ? (
+        <Text accessibilityRole="alert" style={[styles.transcriptLabel, isSent && styles.transcriptLabelSent]}>
+          Unable to play audio. Tap play to retry.
+        </Text>
+      ) : null}
+
       {/* Transcript section */}
       {transcriptStatus === 'pending' ? (
         <View style={styles.transcriptRow}>
@@ -132,7 +140,9 @@ export function VoicePlaybackBubble({
           ) : null}
         </TouchableOpacity>
       ) : transcriptStatus === 'failed' ? (
-        null // Silent per ADR — no error state shown to user
+        <Text style={[styles.transcriptLabel, isSent && styles.transcriptLabelSent]}>
+          Transcription unavailable. You can still listen to the recording.
+        </Text>
       ) : null}
     </View>
   );

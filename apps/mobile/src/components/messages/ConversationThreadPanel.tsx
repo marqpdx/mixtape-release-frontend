@@ -17,6 +17,9 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { isAxiosError } from 'axios';
+import { useIsFocused } from '@react-navigation/native';
+import { useChatTranscription } from '../../hooks/useChatTranscription';
 import { useMessaging } from '../../hooks/useMessaging';
 import { useConversationMessages } from '../../hooks/useConversationMessages';
 import { useAuthStore } from '../../stores/authStore';
@@ -27,7 +30,14 @@ import type { RecordedClip } from '../shared/VoiceCaptureBar';
 import type { Message as SocketMessage } from '../../services/messaging/messagingService';
 import type { Message as ApiMessage } from '@mixtape/core/types/chatTypes';
 
-type UnifiedMessage = ApiMessage | SocketMessage;
+function fromSocket(message: SocketMessage): ApiMessage {
+  return {
+    ...message,
+    id: message.messageId,
+    conversation: message.conversationSlug || message.conversationId,
+    created_at: message.createdAt,
+  };
+}
 
 interface ConversationThreadPanelProps {
   conversationId: string;
@@ -42,14 +52,14 @@ export function ConversationThreadPanel({
   onBack,
   keyboardVerticalOffset = 0,
 }: ConversationThreadPanelProps) {
+  const isFocused = useIsFocused();
   const currentUser = useAuthStore((state) => state.user);
   const clearUnread = useChatStore((state) => state.clearUnread);
   const updatePreview = useChatStore((state) => state.updatePreview);
   const setActiveConversation = useChatStore((state) => state.setActiveConversation);
   const [inputText, setInputText] = useState('');
   const [voiceActive, setVoiceActive] = useState(false);
-  const [realtimeMessages, setRealtimeMessages] = useState<SocketMessage[]>([]);
-  const [transcriptPatches, setTranscriptPatches] = useState<Record<string, Pick<ApiMessage, 'transcript_text' | 'transcript_status'>>>({});
+  const [realtimeMessages, setRealtimeMessages] = useState<ApiMessage[]>([]);
   const flatListRef = useRef<FlatList>(null);
   const lastMarkedReadMessageIdRef = useRef<string | null>(null);
   const isNearBottomRef = useRef(true);
@@ -74,66 +84,49 @@ export function ConversationThreadPanel({
     }
   }, [loading]);
 
+  useEffect(() => {
+    if (isConnected && isFocused) void refresh();
+  }, [isConnected, isFocused, refresh]);
+
   const allMessages = useMemo(() => {
-    const messageMap = new Map<string, UnifiedMessage>();
-    historyMessages.forEach((msg) => {
-      messageMap.set(msg.id, msg);
-    });
-    realtimeMessages.forEach((msg) => {
-      const key = msg.messageId || '';
-      if (key) messageMap.set(key, msg as UnifiedMessage);
-    });
-    return Array.from(messageMap.values()).sort((a, b) => {
-      const timeA = new Date((a as any).createdAt || (a as any).created_at || 0).getTime();
-      const timeB = new Date((b as any).createdAt || (b as any).created_at || 0).getTime();
-      return timeA - timeB;
-    });
+    const messageMap = new Map<string, ApiMessage>();
+    realtimeMessages.forEach((message) => messageMap.set(message.id, message));
+    // Refreshed history carries newer transcript state than a socket snapshot.
+    historyMessages.forEach((message) => messageMap.set(message.id, message));
+    return Array.from(messageMap.values()).sort((a, b) =>
+      new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+    );
   }, [historyMessages, realtimeMessages]);
 
-  useEffect(() => {
-    clearUnread(conversationId);
-  }, [conversationId, clearUnread]);
+  const transcriptPatches = useChatTranscription(conversationId, allMessages, isConnected, isFocused);
 
   useEffect(() => {
+    if (!isFocused) return;
+    clearUnread(conversationId);
+  }, [conversationId, clearUnread, isFocused]);
+
+  useEffect(() => {
+    if (!isFocused) return;
     setActiveConversation(conversationId);
     return () => { setActiveConversation(null); };
-  }, [conversationId, setActiveConversation]);
+  }, [conversationId, setActiveConversation, isFocused]);
 
   useEffect(() => {
     if (!isConnected) return;
     const cleanup = onMessage((message: SocketMessage) => {
       if (message.conversationSlug === conversationId || message.conversationId === conversationId) {
         setRealtimeMessages((prev) => {
-          if (prev.some((m) => m.messageId === message.messageId)) return prev;
-          return [...prev, message];
+          if (prev.some((m) => m.id === message.messageId)) return prev;
+          return [...prev, fromSocket(message)];
         });
-        clearUnread(conversationId);
+        if (isFocused) clearUnread(conversationId);
         if (isNearBottomRef.current) {
           setTimeout(() => { flatListRef.current?.scrollToEnd({ animated: true }); }, 100);
         }
       }
     });
     return cleanup;
-  }, [clearUnread, conversationId, isConnected, onMessage]);
-
-  useEffect(() => {
-    if (!isConnected) return;
-    const { socket } = require('../../services/socket/socketService').socketService;
-    if (!socket) return;
-
-    const handler = (data: { message_id: string; transcript: string }) => {
-      setTranscriptPatches((prev) => ({
-        ...prev,
-        [data.message_id]: {
-          transcript_text: data.transcript,
-          transcript_status: 'done',
-        },
-      }));
-    };
-
-    socket.on('transcript_ready', handler);
-    return () => { socket.off('transcript_ready', handler); };
-  }, [isConnected]);
+  }, [clearUnread, conversationId, isConnected, isFocused, onMessage]);
 
   const handleVoiceComplete = useCallback(async (clip: RecordedClip) => {
     const message = await uploadVoiceMessage(
@@ -142,35 +135,34 @@ export function ConversationThreadPanel({
       clip.mimeType,
       clip.fileName,
       clip.durationSeconds
-    );
+    ).catch((error: unknown) => {
+      if (isAxiosError<{ error?: string }>(error) && error.response?.data.error) {
+        throw new Error(error.response.data.error);
+      }
+      throw new Error('Unable to send voice message. Check your connection and retry.');
+    });
     if (!message) return;
 
     setRealtimeMessages((prev) => {
-      if (prev.some((m) => m.messageId === message.id)) return prev;
-      return [
-        ...prev,
-        {
-          ...message,
-          messageId: message.id,
-          conversationSlug: conversationId,
-          conversationId,
-          content: message.text || '',
-          createdAt: message.created_at,
-        } as unknown as SocketMessage,
-      ];
+      if (prev.some((m) => m.id === message.id)) return prev;
+      return [...prev, { ...message, conversation: conversationId }];
     });
+    if (currentUser?.username) {
+      updatePreview(conversationId, 'Voice message', message.created_at, currentUser.username);
+    }
     setTimeout(() => { flatListRef.current?.scrollToEnd({ animated: true }); }, 100);
-  }, [conversationId]);
+  }, [conversationId, currentUser?.username, updatePreview]);
 
   useEffect(() => {
-    const lastMessage = allMessages[allMessages.length - 1] as any;
-    const lastMessageId = lastMessage?.id || lastMessage?.messageId;
+    if (!isFocused) return;
+    const lastMessage = allMessages[allMessages.length - 1];
+    const lastMessageId = lastMessage?.id;
     if (!lastMessageId || lastMarkedReadMessageIdRef.current === lastMessageId) return;
     lastMarkedReadMessageIdRef.current = lastMessageId;
     void markConversationAsRead(conversationId, new Date().toISOString(), lastMessageId).catch(
       () => undefined
     );
-  }, [allMessages, conversationId]);
+  }, [allMessages, conversationId, isFocused]);
 
   const handleTextChange = (text: string) => {
     setInputText(text);
@@ -232,24 +224,26 @@ export function ConversationThreadPanel({
             ref={flatListRef}
             data={allMessages}
             maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
-            keyExtractor={(item, index) => {
-              const msg = item as any;
-              return msg.id || msg.messageId || `msg-${index}`;
-            }}
+            keyExtractor={(item) => item.id}
             renderItem={({ item }) => {
-              const msg = item as any;
+              const msg = item;
               const isOwn = msg.sender?.username === currentUser?.username;
-              const timeLabel = new Date(msg.createdAt || msg.created_at || Date.now()).toLocaleTimeString([], {
+              const timeLabel = new Date(msg.created_at).toLocaleTimeString([], {
                 hour: '2-digit',
                 minute: '2-digit',
               });
               const isVoice = msg.message_type === 'voice';
-              const patch = transcriptPatches[msg.id || msg.messageId];
+              const patch = transcriptPatches[msg.id];
 
               return (
                 <View style={[styles.messageRow, isOwn ? styles.messageRowSent : styles.messageRowReceived]}>
-                  {isVoice && msg.audio_file_url ? (
+                  {isVoice && msg.audio_iv ? (
+                    <Text style={styles.reconnectingText}>
+                      Encrypted voice playback is not supported on this device yet.
+                    </Text>
+                  ) : isVoice && msg.audio_file_url ? (
                     <VoicePlaybackBubble
+                      key={msg.audio_file_url}
                       audioUrl={msg.audio_file_url}
                       durationSeconds={msg.audio_duration_seconds ?? null}
                       transcript={patch?.transcript_text ?? msg.transcript_text ?? null}
@@ -259,7 +253,7 @@ export function ConversationThreadPanel({
                   ) : (
                     <View style={[styles.bubble, isOwn ? styles.bubbleSent : styles.bubbleReceived]}>
                       <Text style={[styles.bubbleText, isOwn ? styles.bubbleTextSent : styles.bubbleTextReceived]}>
-                        {msg.text || msg.content}
+                        {msg.text}
                       </Text>
                       <Text style={[styles.timeLabel, isOwn ? styles.timeLabelSent : styles.timeLabelReceived]}>
                         {timeLabel}

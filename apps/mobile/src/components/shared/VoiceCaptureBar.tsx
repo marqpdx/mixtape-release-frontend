@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -34,6 +34,9 @@ export function VoiceCaptureBar({
   trailingIdleContent,
 }: VoiceCaptureBarProps) {
   const [isSending, setIsSending] = useState(false);
+  const [pendingClip, setPendingClip] = useState<RecordedClip | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const sendingRef = useRef(false);
 
   const {
     isPreparing,
@@ -51,25 +54,35 @@ export function VoiceCaptureBar({
     clearRecording,
   } = useNativeVoiceRecorder();
 
-  const isActive = isRecording || isPaused || isPreparing || isSending;
+  const isActive = isRecording || isPaused || isPreparing || isSending || pendingClip !== null;
 
   useEffect(() => {
     onActiveChange?.(isActive);
   }, [isActive, onActiveChange]);
 
   const handleSend = useCallback(async () => {
-    if (!isRecording && !isPaused) return;
-    const clip = await finalizeRecording();
-    if (!clip) return;
+    if (sendingRef.current || (!pendingClip && !isRecording && !isPaused)) return;
+    sendingRef.current = true;
     setIsSending(true);
+    setSendError(null);
     try {
+      const clip = pendingClip ?? await finalizeRecording();
+      if (!clip) return;
+      // Retain the finalized recording until upload succeeds or it is discarded.
+      setPendingClip(clip);
       await onComplete(clip);
+      setPendingClip(null);
+    } catch (error) {
+      setSendError(error instanceof Error ? error.message : 'Unable to send voice recording.');
     } finally {
+      sendingRef.current = false;
       setIsSending(false);
     }
-  }, [finalizeRecording, isRecording, isPaused, onComplete]);
+  }, [finalizeRecording, isRecording, isPaused, onComplete, pendingClip]);
 
   const handleDiscard = useCallback(async () => {
+    setPendingClip(null);
+    setSendError(null);
     await clearRecording();
   }, [clearRecording]);
 
@@ -79,6 +92,24 @@ export function VoiceCaptureBar({
         <View style={styles.sendingRow}>
           <ActivityIndicator size="small" color="#0E5AA7" />
           <Text style={styles.sendingText}>Sending…</Text>
+        </View>
+      </View>
+    );
+  }
+
+  if (pendingClip) {
+    return (
+      <View style={styles.errorRow}>
+        <Text accessibilityRole="alert" style={styles.errorText}>
+          {sendError || 'Recording ready to send.'}
+        </Text>
+        <View style={styles.bar}>
+          <TouchableOpacity onPress={() => void handleDiscard()} style={styles.secondaryButton}>
+            <Text style={styles.secondaryButtonText}>Discard</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => void handleSend()} style={styles.sendButton}>
+            <Text style={styles.sendButtonText}>Retry</Text>
+          </TouchableOpacity>
         </View>
       </View>
     );

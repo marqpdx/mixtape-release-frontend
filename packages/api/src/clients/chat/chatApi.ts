@@ -123,7 +123,8 @@ export async function fetchMessages(
 ): Promise<Message[]> {
   const response = await axiosInstance.get<MessagesListResponse>(
     `/api/chat/conversations/${conversationSlug}/messages`,
-    { params: { limit, offset } }
+    // Core uses PageNumberPagination; offset/limit alone are ignored there.
+    { params: { page_size: limit, page: Math.floor(offset / limit) + 1 } }
   );
   return unwrapListResponse<Message>(response.data);
 }

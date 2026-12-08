@@ -40,7 +40,7 @@ export function useUnreadCounts() {
         // Update conversation preview
         updatePreview(
           conversationSlug,
-          message.text,
+          message.message_type === 'voice' ? 'Voice message' : message.text,
           message.createdAt,
           message.sender.username
         );

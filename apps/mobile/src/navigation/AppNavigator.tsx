@@ -71,7 +71,7 @@ export const navigationRef = createNavigationContainerRef<RootStackParamList>();
 // ADR-0048 D2: the app remembers the last visited primary tab.
 const LAST_TAB_KEY = 'mixtape.mobile.lastTab';
 // Only these destinations are enabled during the current capture trials.
-const TAB_NAMES = ['Notebook', 'Folio', 'Shuttle'] as const;
+const TAB_NAMES = ['Notebook', 'Connect', 'Folio', 'Shuttle'] as const;
 type TabName = (typeof TAB_NAMES)[number];
 
 function isTabName(value: string | null): value is TabName {
@@ -158,6 +158,7 @@ function MainTabs() {
       <Tab.Screen
         name="Connect"
         component={MyChatsScreen}
+        listeners={{ focus: () => persistLastTab('Connect') }}
         options={{
           tabBarBadge: totalUnread > 0 ? '' : undefined,
           tabBarBadgeStyle: { minWidth: 10, height: 10, borderRadius: 5, paddingHorizontal: 0 },

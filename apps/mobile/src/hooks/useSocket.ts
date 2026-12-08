@@ -1,46 +1,42 @@
-// hooks/useSocket.ts
-// Mobile hook for shared socket infrastructure
-// Auth is handled automatically via @mixtape/auth/wsToken
-
-import { useEffect, useRef, useState } from 'react';
+// Mobile hook for the shared, authenticated socket connection.
+import { useEffect, useState } from 'react';
+import type { Socket } from 'socket.io-client';
 import { socketService } from '../services/socket/socketService';
 
 export function useSocket() {
-  const hasInitialized = useRef(false);
   const [isConnected, setIsConnected] = useState(false);
 
   useEffect(() => {
-    // Initialize socket connection (auth handled automatically)
-    if (!hasInitialized.current) {
-      console.log('[useSocket] Initializing shared socket...');
-      socketService.connect()
-        .then(() => {
-          hasInitialized.current = true;
-          setIsConnected(true);
-        })
-        .catch(error => {
-          console.error('[useSocket] Failed to connect:', error);
-        });
-    }
-
-    // Listen for connection state changes
-    const socket = socketService.getRawSocket();
-    if (socket) {
-      const handleConnect = () => setIsConnected(true);
-      const handleDisconnect = () => setIsConnected(false);
-
-      socket.on('connect', handleConnect);
-      socket.on('disconnect', handleDisconnect);
-
-      return () => {
-        socket.off('connect', handleConnect);
-        socket.off('disconnect', handleDisconnect);
-      };
-    }
+    let cancelled = false;
+    let observedSocket: Socket | null = null;
+    const handleConnect = () => setIsConnected(true);
+    const handleDisconnect = () => setIsConnected(false);
+    const observeSocket = () => {
+      if (cancelled) return;
+      const socket = socketService.getRawSocket();
+      if (socket !== observedSocket) {
+        observedSocket?.off('connect', handleConnect);
+        observedSocket?.off('disconnect', handleDisconnect);
+        observedSocket = socket;
+        socket?.on('connect', handleConnect);
+        socket?.on('disconnect', handleDisconnect);
+      }
+      setIsConnected(socket?.connected ?? false);
+    };
+    observeSocket();
+    // Initialization is asynchronous: the socket may not exist on first render.
+    void socketService.connect().then(observeSocket).catch(() => {
+      if (!cancelled) {
+        observeSocket();
+        setIsConnected(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+      observedSocket?.off('connect', handleConnect);
+      observedSocket?.off('disconnect', handleDisconnect);
+    };
   }, []);
 
-  return {
-    isConnected,
-    socket: socketService,
-  };
+  return { isConnected, socket: socketService };
 }

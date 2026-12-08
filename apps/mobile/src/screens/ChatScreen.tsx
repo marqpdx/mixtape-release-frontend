@@ -11,6 +11,7 @@ export function ChatScreen({ route }: ChatScreenProps) {
   const headerHeight = useHeaderHeight();
   return (
     <ConversationThreadPanel
+      key={route.params.conversationId}
       conversationId={route.params.conversationId}
       title={route.params.title}
       keyboardVerticalOffset={Math.max(headerHeight - 112, 0)}
