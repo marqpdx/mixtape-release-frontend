@@ -1166,7 +1166,8 @@
       "routes": [
         "/groups",
         "/groups/*",
-        "/groups/*/circles/*"
+        "/groups/*/circles/*",
+        "/threadworks/*"
       ],
       "workAreas": [
         "GroupOverview"
@@ -1509,6 +1510,41 @@
         "dashboard",
         "account",
         "personal"
+      ]
+    },
+    "member-security": {
+      "key": "member-security",
+      "slug": "member-security",
+      "feature": "member",
+      "title": "Account Security",
+      "subsystem": "member",
+      "area": "security",
+      "summary": "Replace your authenticator device or regenerate your recovery codes from the Account security page.",
+      "excerpt": "Replace your authenticator device or regenerate your recovery codes from the Account security page.",
+      "plainText": "Account Security The Account security page is where you manage the second sign-in step on your account. Two-factor enrollment is currently available for staff accounts only. --- What you can do here - Replace your authenticator. Enter your current password, add the new time-based key to your authenticator app, then confirm with the code it shows. You get a fresh set of recovery codes. - Generate new recovery codes. Enter your current password to create a new set. Your previous codes stop working and you are signed out. --- Good to know - Both actions need your password and a second-factor sign-in within the last ten minutes. If that window has passed, use \"Sign in again for a fresh verification\" and come back. - Each recovery code works once. Save the new codes before you leave the page; they are shown only once.",
+      "html": "<h1 id=\"account-security\">Account Security</h1>\n<p>The Account security page is where you manage the second sign-in step on your account. Two-factor enrollment is currently available for staff accounts only.</p>\n<hr>\n<h2 id=\"what-you-can-do-here\">What you can do here</h2>\n<ul>\n<li><strong>Replace your authenticator.</strong> Enter your current password, add the new time-based key to your authenticator app, then confirm with the code it shows. You get a fresh set of recovery codes.</li>\n<li><strong>Generate new recovery codes.</strong> Enter your current password to create a new set. Your previous codes stop working and you are signed out.</li>\n</ul>\n<hr>\n<h2 id=\"good-to-know\">Good to know</h2>\n<ul>\n<li>Both actions need your password and a second-factor sign-in within the last ten minutes. If that window has passed, use \"Sign in again for a fresh verification\" and come back.</li>\n<li>Each recovery code works once. Save the new codes before you leave the page; they are shown only once.</li>\n</ul>",
+      "headings": [
+        {
+          "depth": 2,
+          "text": "What you can do here",
+          "id": "what-you-can-do-here"
+        },
+        {
+          "depth": 2,
+          "text": "Good to know",
+          "id": "good-to-know"
+        }
+      ],
+      "metadata": {},
+      "routes": [
+        "/security"
+      ],
+      "workAreas": [],
+      "tags": [
+        "member",
+        "security",
+        "two-factor",
+        "account"
       ]
     },
     "mobile-overview": {
@@ -2394,7 +2430,8 @@
     "member": [
       "member-settings",
       "member-group-me",
-      "member-overview"
+      "member-overview",
+      "member-security"
     ],
     "mobile": [
       "mobile-overview"
@@ -2434,5 +2471,5 @@
       "writing-overview"
     ]
   },
-  "generatedAt": "2026-11-14T04:25:33.203Z"
+  "generatedAt": "2026-12-08T18:13:56.905Z"
 }
