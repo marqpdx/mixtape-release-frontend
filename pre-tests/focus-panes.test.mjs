@@ -41,3 +41,17 @@ test("an unusable split is clamped, and the widths always total 100", () => {
     assert.ok(Math.abs(w.reduce((x, y) => x + y, 0) - 100) < 1e-9);
   }
 });
+
+test("weights set the narrow shares: three panes at 2, 2, 1 give 85 / 10 / 5, wherever the focus is", () => {
+  const keys = ["edit", "readiness", "preview"];
+  const weights = [2, 2, 1];
+  assert.deepEqual(computePaneWidths(keys, "edit", FOCUS_PANES_CONFIG, weights), [85, 10, 5]);
+  assert.deepEqual(computePaneWidths(keys, "readiness", FOCUS_PANES_CONFIG, weights), [10, 85, 5]);
+  assert.deepEqual(computePaneWidths(keys, "preview", FOCUS_PANES_CONFIG, weights), [7.5, 7.5, 85]);
+});
+
+test("a bad weight counts as 1, and weights never break the total", () => {
+  assert.deepEqual(computePaneWidths(["a", "b", "c"], "a", FOCUS_PANES_CONFIG, [1, 0, Number.NaN]), [85, 7.5, 7.5]);
+  const w = computePaneWidths(["a", "b", "c"], "b", { focusedPct: 70 }, [3, 1, 2]);
+  assert.ok(Math.abs(w.reduce((x, y) => x + y, 0) - 100) < 1e-9);
+});

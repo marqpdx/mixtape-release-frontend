@@ -20,6 +20,8 @@ export interface FocusPaneProps {
   id: string;
   /** Names the pane for the tab, the strip and the screen reader. */
   label: string;
+  /** This pane's share of the narrow width, against its siblings (default 1). */
+  weight?: number;
   /** What the narrow strip shows (a rail, a count). Defaults to the label, turned sideways. */
   collapsed?: ReactNode;
   /** The pane's full content. It stays mounted while the pane is narrow. */
@@ -50,7 +52,7 @@ export function FocusPanes({ focused, onFocus, homeId, config = FOCUS_PANES_CONF
     (c): c is ReactElement<FocusPaneProps> => isValidElement(c) && c.type === FocusPane,
   );
   const ids = panes.map((p) => p.props.id);
-  const widths = computePaneWidths(ids, focused, config);
+  const widths = computePaneWidths(ids, focused, config, panes.map((p) => p.props.weight ?? 1));
   const home = homeId ?? ids[0];
 
   const onPaneKeyDown = (id: string) => (e: KeyboardEvent<HTMLElement>) => {

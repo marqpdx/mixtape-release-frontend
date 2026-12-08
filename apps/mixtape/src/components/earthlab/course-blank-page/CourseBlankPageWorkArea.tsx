@@ -123,9 +123,9 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
   const [importBusy, setImportBusy] = useState(false);
   const [saved, setSaved] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState<string | null>(null);
-  // Which pane has the width: the editor (85% by default) or the preview. The split lives in
-  // components/common/focusPaneLayout.ts.
-  const [focus, setFocus] = useState<"edit" | "preview">("edit");
+  // Which pane has the width (85% by default): the editor, the readiness and outline, or the
+  // participant preview. The split lives in components/common/focusPaneLayout.ts.
+  const [focus, setFocus] = useState<"edit" | "readiness" | "preview">("edit");
   const { dissolving, transitionDuration, dissolveTo } = useDissolve({ regionKey: "course-blank-page" });
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -147,7 +147,7 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
 
   const courseIgnored = selected?.ignored ?? [];
 
-  useEffect(() => { if (importResult) setFocus("preview"); }, [importResult]);
+  useEffect(() => { if (importResult) setFocus("readiness"); }, [importResult]);
 
   const refreshPreview = useCallback(async (course: CourseListItem, ign: string[]) => {
     try {
@@ -378,16 +378,16 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
       {selected && modules.map((m, i) => <Badge key={m.id} size="xs" variant="subtle">{i + 1}</Badge>)}
     </>
   );
-  const previewStrip = (
+  const readinessStrip = (
     <>
-      <Text fontSize="sm" style={sideways}>Preview</Text>
+      <Text fontSize="sm" style={sideways}>Readiness</Text>
       {stripFindings && <Badge size="xs" colorPalette={LEVEL_COLOR[stripFindings.state]}>{openFindings}</Badge>}
     </>
   );
 
   return (
-    <FocusPanes focused={focus} onFocus={(id) => setFocus(id === "preview" ? "preview" : "edit")} h="calc(100vh - 200px)" minH="480px">
-      <FocusPane id="edit" label="Edit" collapsed={editRail}>
+    <FocusPanes focused={focus} onFocus={(id) => setFocus(id === "readiness" || id === "preview" ? id : "edit")} h="calc(100vh - 200px)" minH="480px">
+      <FocusPane id="edit" label="Edit" weight={2} collapsed={editRail}>
       <Box className="cbp-main" flex="1" minW="0" minH="0" overflowY="auto" pr={1} opacity={dissolving ? 0 : 1} transition={`opacity ${transitionDuration} ease`}>
         <Box className="cbp-input" position="sticky" top={0} zIndex={2} bg="bg" pb={3}
           _after={{ content: '""', position: "absolute", left: 0, right: 0, bottom: -4, h: 4,
@@ -558,8 +558,8 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
       </Box>
       </FocusPane>
 
-      {/* The preview pane: the scaffold outline and its readiness (the Scaffold mode). */}
-      <FocusPane id="preview" label="Preview" collapsed={previewStrip}>
+      {/* The readiness pane: the scaffold outline and what is still missing. */}
+      <FocusPane id="readiness" label="Readiness" weight={2} collapsed={readinessStrip}>
       <Box className="cbp-readiness" flex="1" minH="0" overflowY="auto">
         {importMode && !selected && !listing ? (
           !importResult ? (
@@ -642,6 +642,17 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
           </VStack>
         )}
       </Box>
+      </FocusPane>
+
+      {/* The far-right pane: the course as a learner sees it. The participant view arrives in Slice 2
+          (puddlejump zz/plan-course-edit-preview-surface-2026-12-08.md); until then it says so. */}
+      <FocusPane id="preview" label="Preview" weight={1}>
+        <Box className="cbp-preview" flex="1" minH="0" overflowY="auto">
+          <Heading size="sm" mb={2}>Preview</Heading>
+          <Text fontSize="sm" color="fg.muted">
+            The course as a participant sees it will appear here. Not built yet.
+          </Text>
+        </Box>
       </FocusPane>
     </FocusPanes>
   );
