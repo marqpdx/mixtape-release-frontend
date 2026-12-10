@@ -9,7 +9,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Box, Button, Heading, HStack, Text } from "@chakra-ui/react";
 import {
   fetchCourseInterview,
@@ -27,9 +27,21 @@ interface Props {
   courseSlug: string;
 }
 
+// What "Start the interview" sends for the author, so they need not type a first message. It shows in the
+// thread as theirs. The agent's instructions already say what to do with it: read the files, begin with the Course.
+const FIRST_MESSAGE = "Please read the course files, then start with the Course.";
+
 /** The thread and composer for one interview Dialogue. Its own component, so the exchange hook is only used with a Dialogue. */
-function InterviewThread({ dialogue }: { dialogue: Dialogue }) {
+function InterviewThread({ dialogue, kickoff }: { dialogue: Dialogue; kickoff: boolean }) {
   const { entries, streaming, error, send } = useAtriumExchange(dialogue);
+  // Sent once, and only when this thread was just opened by the Start button, never for a Dialogue that already exists.
+  const kickedOff = useRef(false);
+  useEffect(() => {
+    if (kickoff && !kickedOff.current) {
+      kickedOff.current = true;
+      void send(FIRST_MESSAGE);
+    }
+  }, [kickoff, send]);
   const { user } = useAuth();
   // Said once, here, so the agent need not use the person's name in its replies.
   const person = user?.first_name || user?.username || "you";
@@ -72,11 +84,13 @@ export function CourseInterviewPanel({ groupSlug, courseSlug }: Props) {
   const [interview, setInterview] = useState<CourseInterview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
+  const [justOpened, setJustOpened] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     setInterview(null);
     setError(null);
+    setJustOpened(false);
     fetchCourseInterview(groupSlug, courseSlug)
       .then((i) => { if (!cancelled) setInterview(i); })
       .catch(() => { if (!cancelled) setError("Could not load the interview."); });
@@ -86,14 +100,16 @@ export function CourseInterviewPanel({ groupSlug, courseSlug }: Props) {
   const open = useCallback(async () => {
     setOpening(true);
     try {
-      setInterview(await openCourseInterview(groupSlug, courseSlug));
+      const opened = await openCourseInterview(groupSlug, courseSlug);
+      setJustOpened(!interview?.dialogue && !!opened.dialogue);
+      setInterview(opened);
       setError(null);
     } catch {
       setError("Could not open the interview.");
     } finally {
       setOpening(false);
     }
-  }, [groupSlug, courseSlug]);
+  }, [groupSlug, courseSlug, interview?.dialogue]);
 
   // Not turned on for this Course (or not loaded yet): show nothing, as the Packet does before it is opened.
   if (!interview?.enabled) {
@@ -112,7 +128,7 @@ export function CourseInterviewPanel({ groupSlug, courseSlug }: Props) {
       </HStack>
       {error && <Text fontSize="xs" color="red.500" mb={2}>{error}</Text>}
       {interview.dialogue ? (
-        <InterviewThread dialogue={interview.dialogue} />
+        <InterviewThread dialogue={interview.dialogue} kickoff={justOpened} />
       ) : (
         <Text fontSize="sm" color="fg.muted">
           An interview with an agent that reads this course&apos;s files and helps you finish them, a round at a time.
