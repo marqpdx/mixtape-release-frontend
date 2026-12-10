@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import ReactMarkdown from "react-markdown";
+import { Children, useEffect, useRef, useState, type ReactNode } from "react";
+import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Box, Button, Flex, IconButton, Stack, Text, Textarea } from "@chakra-ui/react";
 import { IconArrowDown, IconArrowUp, IconCheck, IconFileText } from "@tabler/icons-react";
@@ -68,6 +68,43 @@ const mdChatCss = {
     opacity: 1,
   },
   "& blockquote p:last-child": { marginBottom: 0 },
+};
+
+// A paragraph that starts with "[draft]" is the agent proposing text for the author's files. It is shown
+// offset and tinted, under a small "Suggestion" label, so it reads apart from the talk around it. The
+// text is shown as written, [draft] marker included, so what is copied is what would be filed.
+function SuggestionParagraph({ children }: { children: ReactNode }) {
+  const accent = useColorModeValue("blue.400", "blue.300");
+  const tint = useColorModeValue("blue.50", "whiteAlpha.100");
+  const labelColor = useColorModeValue("blue.700", "blue.200");
+  return (
+    <Box
+      className="eb-suggestion"
+      ml={4}
+      mb={4}
+      px={4}
+      py={3}
+      borderLeftWidth="3px"
+      borderLeftColor={accent}
+      bg={tint}
+      borderRadius="0 md md 0"
+    >
+      <Text fontSize="xs" fontWeight="semibold" letterSpacing="wide" textTransform="uppercase" color={labelColor} mb={1}>
+        Suggestion
+      </Text>
+      <Box>{children}</Box>
+    </Box>
+  );
+}
+
+const interviewMdComponents: Components = {
+  p({ node: _node, children, ...rest }) {
+    const first = Children.toArray(children)[0];
+    if (typeof first === "string" && first.trimStart().startsWith("[draft]")) {
+      return <SuggestionParagraph>{children}</SuggestionParagraph>;
+    }
+    return <p {...rest}>{children}</p>;
+  },
 };
 
 function AtriumDocCard({ entry, sessionTitle, allowSaveDraft = true }: { entry: ExchangeEntry; sessionTitle?: string; allowSaveDraft?: boolean }) {
@@ -299,7 +336,7 @@ function EntryBubble({ entry, sessionTitle, allowSaveDraft = true, renderMarkdow
         )}
         {renderMarkdown && !isUser && entry.content ? (
           <Box className="eb-markdown" css={mdChatCss}>
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{entry.content}</ReactMarkdown>
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={interviewMdComponents}>{entry.content}</ReactMarkdown>
           </Box>
         ) : (
           <Text fontSize="md" whiteSpace="pre-wrap">
