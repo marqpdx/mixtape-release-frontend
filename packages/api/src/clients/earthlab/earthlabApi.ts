@@ -412,7 +412,14 @@ export async function fetchCoursePacket(groupSlug: string, courseSlug: string): 
 }
 
 /** The Course's interview Dialogue (build plan unit D1). `enabled` is false unless the server turned it on for this Course. */
-export interface CourseInterview { enabled: boolean; dialogue_id: string | null; dialogue: Dialogue | null }
+export interface CourseInterview {
+  enabled: boolean;
+  dialogue_id: string | null;
+  /** "interview" or "prep" (build plan P1); null until the interview has been opened. */
+  phase: CourseInterviewPhase | null;
+  dialogue: Dialogue | null;
+}
+export type CourseInterviewPhase = "interview" | "prep";
 
 /** Steward: the Course's interview Dialogue (null until it is opened). */
 export async function fetchCourseInterview(groupSlug: string, courseSlug: string): Promise<CourseInterview> {
@@ -423,6 +430,12 @@ export async function fetchCourseInterview(groupSlug: string, courseSlug: string
 /** Steward: open the interview, creating its Dialogue on first use. The turns then run on Atrium's Dialogue endpoints. */
 export async function openCourseInterview(groupSlug: string, courseSlug: string): Promise<CourseInterview> {
   const response = await axiosInstance.post(`/api/earthlab/${groupSlug}/courses/${courseSlug}/interview`);
+  return response.data;
+}
+
+/** Steward: set the interview's phase (either way); the author's button. Returns the same summary as the peek. */
+export async function setCourseInterviewPhase(groupSlug: string, courseSlug: string, phase: CourseInterviewPhase): Promise<CourseInterview> {
+  const response = await axiosInstance.post(`/api/earthlab/${groupSlug}/courses/${courseSlug}/interview/phase`, { phase });
   return response.data;
 }
 

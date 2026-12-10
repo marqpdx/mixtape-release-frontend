@@ -36,6 +36,8 @@ import { CoursePreviewPane } from "./CoursePreviewPane";
 import { CourseInterviewOutline } from "./CourseInterviewOutline";
 import { PacketEditor } from "./PacketEditor";
 import { CourseInterviewPanel } from "./CourseInterviewPanel";
+import { NO_PROGRESS, sameProgress, type InterviewProgress } from "./interviewChoices";
+import { useCourseInterview } from "./useCourseInterview";
 import { parseCourseCommand } from "./parseCourseCommand";
 
 const LEVEL_COLOR = { red: "red", yellow: "orange", green: "green" } as const;
@@ -109,6 +111,15 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
   const [input, setInput] = useState("");
   const [courses, setCourses] = useState<CourseListItem[]>([]);
   const [selected, setSelected] = useState<CourseListItem | null>(null);
+  // The Course's interview (build plan §11): shared by the interview panel (left) and the middle lane. In
+  // Phase 1 the middle lane shows only the Outline; in Phase 2 (Prep) the Outline is collapsed above the Readiness.
+  const { interview, setInterview, error: interviewError } = useCourseInterview(groupSlug, selected?.slug ?? null);
+  const [interviewProgress, setInterviewProgress] = useState<InterviewProgress>(NO_PROGRESS);
+  const onInterviewProgress = useCallback(
+    (p: InterviewProgress) => setInterviewProgress((prev) => (sameProgress(prev, p) ? prev : p)),
+    [],
+  );
+  const interviewOnly = !!interview?.enabled && interview.phase === "interview";
   const [draftTitle, setDraftTitle] = useState("");
   const [draftBody, setDraftBody] = useState("");
   const [modules, setModules] = useState<CourseModule[]>([]);
@@ -537,7 +548,14 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
               courseSlug={selected.slug}
               onChanged={() => setModulesVersion((v) => v + 1)}
             />
-            <CourseInterviewPanel groupSlug={groupSlug} courseSlug={selected.slug} />
+            <CourseInterviewPanel
+              groupSlug={groupSlug}
+              courseSlug={selected.slug}
+              interview={interview}
+              loadError={interviewError}
+              onInterviewChange={setInterview}
+              onProgress={onInterviewProgress}
+            />
             <Text fontSize="xs" color="fg.muted">
               Draft · {saved === "saving" ? "saving…" : saved === "saved" ? "saved" : "autosaves as you type"}
             </Text>
@@ -610,7 +628,13 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
           </Text>
         ) : (
           <VStack align="stretch" gap={3}>
-            <CourseInterviewOutline groupSlug={groupSlug} courseSlug={selected.slug} />
+            <CourseInterviewOutline
+              groupSlug={groupSlug}
+              courseSlug={selected.slug}
+              phase={interview?.phase ?? null}
+              progress={interviewProgress}
+            />
+            {!interviewOnly && (<>
             <HStack justify="space-between">
               <Heading size="sm">Readiness</Heading>
               <Badge colorPalette={LEVEL_COLOR[preview.state]}>{preview.state}</Badge>
@@ -651,6 +675,7 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
             >
               {preview.markdown}
             </Box>
+            </>)}
           </VStack>
         )}
       </Box>

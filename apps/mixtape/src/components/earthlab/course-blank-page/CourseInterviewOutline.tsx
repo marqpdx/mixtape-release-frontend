@@ -5,26 +5,57 @@
 // the files set aside. It reads the same folder the interview agent reads, with the reader an import uses, so
 // it is the folder as it is now: nothing the agent has proposed appears until the files change. Shown only when
 // the interview is on for this Course. Refresh by the button or by returning to the window. Read-only.
+// Phase 1 (Interview): it is the whole middle lane, open, and marks where the agent's question is ("you are
+// here", from its hidden [at:] line) and lists what the author has settled so far (its [settled:] lines).
+// Phase 2 (Prep): it sits collapsed above the Readiness. Build plan §11, P1 and P2.
 // puddlejump zz/build-plan-course-interview-in-mixtape-2026-12-09.md (D4a).
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Badge, Box, Button, Heading, HStack, Text, VStack } from "@chakra-ui/react";
 import {
   fetchCourseInterviewOutline,
   type CourseInterviewOutline,
+  type CourseInterviewPhase,
 } from "@mixtape/api/clients/earthlab/earthlabApi";
+import { NO_PROGRESS, type InterviewProgress } from "./interviewChoices";
 
 interface Props {
   groupSlug: string;
   courseSlug: string;
+  /** null until the interview has been opened; "prep" starts it collapsed. */
+  phase?: CourseInterviewPhase | null;
+  progress?: InterviewProgress;
 }
 
-export function CourseInterviewOutline({ groupSlug, courseSlug }: Props) {
+// The agent names a piece as "Course", "Modules", or a module's or lesson's title; a leading "Module:" or
+// "Lesson:" is allowed. Compared without case.
+const norm = (name: string) => name.toLowerCase().replace(/^(module|lesson)\s*[:\-–]\s*/, "").trim();
+
+// What marks the piece the agent's question is about.
+const HERE_PROPS = {
+  colorPalette: "blue",
+  bg: "colorPalette.subtle",
+  borderRadius: "md",
+  "aria-current": "step" as const,
+};
+
+export function CourseInterviewOutline({ groupSlug, courseSlug, phase = null, progress = NO_PROGRESS }: Props) {
   const [outline, setOutline] = useState<CourseInterviewOutline | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(phase !== "prep");
+  // Moving to Prep folds the Outline away; going back to the interview opens it.
+  useEffect(() => { setOpen(phase !== "prep"); }, [phase]);
+
+  const here = progress.at ? norm(progress.at) : null;
+  const hereCourse = here === "course" || (!!here && !!outline?.course && norm(outline.course.title) === here);
+  const hereModules = here === "modules";
+  const matched = useMemo(() => {
+    if (!here || !outline?.enabled) return false;
+    return hereCourse || hereModules ||
+      (outline.modules ?? []).some((m) => norm(m.title) === here || m.lessons.some((l) => norm(l.title) === here));
+  }, [here, hereCourse, hereModules, outline]);
 
   const load = useCallback(() => {
     fetchCourseInterviewOutline(groupSlug, courseSlug)
@@ -62,8 +93,15 @@ export function CourseInterviewOutline({ groupSlug, courseSlug }: Props) {
       {open && (
         <VStack align="stretch" gap={3}>
           <Text fontSize="xs" color="fg.muted">The course files the interview reads, as they are now.</Text>
+          {progress.at && !matched && (
+            <Text fontSize="xs" color="blue.600" _dark={{ color: "blue.300" }}>You are here: {progress.at}</Text>
+          )}
           {outline.course ? (
-            <Box>
+            <Box
+              {...(hereCourse ? HERE_PROPS : {})}
+              px={hereCourse ? 2 : 0}
+              py={hereCourse ? 1 : 0}
+            >
               <Text fontSize="sm" fontWeight="600">{outline.course.title}</Text>
               <Text fontSize="xs" color="fg.muted">{outline.course.file}</Text>
             </Box>
@@ -72,10 +110,24 @@ export function CourseInterviewOutline({ groupSlug, courseSlug }: Props) {
           )}
 
           {outline.course && (
-            <VStack align="stretch" gap={2} as="ol" listStyleType="none" m={0} p={0}>
+            <VStack
+              align="stretch"
+              gap={2}
+              as="ol"
+              listStyleType="none"
+              m={0}
+              p={hereModules ? 2 : 0}
+              {...(hereModules ? HERE_PROPS : {})}
+            >
               {modules.length === 0 && <Text fontSize="xs" color="fg.muted">The course lists no modules yet.</Text>}
               {modules.map((m, i) => (
-                <Box as="li" key={`${m.title}-${i}`}>
+                <Box
+                  as="li"
+                  key={`${m.title}-${i}`}
+                  px={here === norm(m.title) ? 2 : 0}
+                  py={here === norm(m.title) ? 1 : 0}
+                  {...(here === norm(m.title) ? HERE_PROPS : {})}
+                >
                   <HStack gap={2} align="baseline">
                     <Text fontSize="sm" fontWeight="500">{i + 1}. {m.title}</Text>
                     <Badge size="xs" colorPalette={m.state === "drafted" ? "green" : "yellow"}>
@@ -85,13 +137,35 @@ export function CourseInterviewOutline({ groupSlug, courseSlug }: Props) {
                   {m.lessons.length > 0 && (
                     <VStack align="stretch" gap={0} as="ul" listStyleType="none" m={0} pl={5} mt={1}>
                       {m.lessons.map((l) => (
-                        <Text as="li" key={l.file} fontSize="xs">{l.title}</Text>
+                        <Text
+                          as="li"
+                          key={l.file}
+                          fontSize="xs"
+                          px={here === norm(l.title) ? 2 : 0}
+                          {...(here === norm(l.title) ? HERE_PROPS : {})}
+                        >
+                          {l.title}
+                        </Text>
                       ))}
                     </VStack>
                   )}
                 </Box>
               ))}
             </VStack>
+          )}
+
+          {progress.settled.length > 0 && (
+            <Box className="cbp-settled">
+              <Text fontSize="xs" fontWeight="600" mb={1}>Settled so far</Text>
+              <VStack align="stretch" gap={1} as="ul" listStyleType="none" m={0} p={0}>
+                {progress.settled.map((item, i) => (
+                  <Text as="li" key={`${item.label}-${i}`} fontSize="xs">
+                    {item.label && <strong>{item.label}: </strong>}
+                    {item.text}
+                  </Text>
+                ))}
+              </VStack>
+            </Box>
           )}
 
           {unplaced.length > 0 && (

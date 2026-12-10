@@ -5,27 +5,44 @@
 // Atrium's Dialogue as it is (DialogueThread, AtriumComposeBar, useAtriumExchange); the Dialogue is the
 // Course's interview, found or opened through the Course's own endpoint. Nothing here writes to a file:
 // the agent only reads, and says what it would change. Shown only when the server turned the interview
-// on for this Course. puddlejump zz/build-plan-course-interview-in-mixtape-2026-12-09.md.
+// on for this Course. The interview's summary (phase, Dialogue) is loaded by the work area and shared with
+// the Outline; this panel reports where the interview is (the hidden [at:] and [settled:] lines) back to it.
+// puddlejump zz/build-plan-course-interview-in-mixtape-2026-12-09.md.
 
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box, Button, Heading, HStack, Spinner, Text, Wrap } from "@chakra-ui/react";
 import {
-  fetchCourseInterview,
   openCourseInterview,
+  setCourseInterviewPhase,
   type CourseInterview,
+  type CourseInterviewPhase,
 } from "@mixtape/api/clients/earthlab/earthlabApi";
 import { useAtriumExchange } from "@mixtape/api/hooks/atrium";
 import { DIALOGUE_PROVIDERS, type Dialogue } from "@mixtape/core/types/atriumTypes";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { AtriumComposeBar } from "@/components/atrium/AtriumComposeBar";
 import { DialogueThread } from "@/components/atrium/DialogueThread";
-import { draftText, splitChoices } from "./interviewChoices";
+import {
+  draftText,
+  interviewProgress,
+  NO_PROGRESS,
+  SKIP_MESSAGE,
+  splitReply,
+  type InterviewChoice,
+  type InterviewProgress,
+} from "./interviewChoices";
 
 interface Props {
   groupSlug: string;
   courseSlug: string;
+  /** The interview's summary, loaded by the work area (null until loaded). */
+  interview: CourseInterview | null;
+  loadError: string | null;
+  onInterviewChange: (interview: CourseInterview) => void;
+  /** Where the interview is, from the agent's hidden lines; the work area hands it to the Outline. */
+  onProgress: (progress: InterviewProgress) => void;
 }
 
 // What "Start the interview" sends for the author, so they need not type a first message. It shows in the
@@ -33,7 +50,15 @@ interface Props {
 const FIRST_MESSAGE = "Please read the course files, then start with the Course.";
 
 /** The thread and composer for one interview Dialogue. Its own component, so the exchange hook is only used with a Dialogue. */
-function InterviewThread({ dialogue, kickoff }: { dialogue: Dialogue; kickoff: boolean }) {
+function InterviewThread({
+  dialogue,
+  kickoff,
+  onProgress,
+}: {
+  dialogue: Dialogue;
+  kickoff: boolean;
+  onProgress: (progress: InterviewProgress) => void;
+}) {
   const { entries, streaming, error, send } = useAtriumExchange(dialogue);
   // Sent once, and only when this thread was just opened by the Start button, never for a Dialogue that already exists.
   const kickedOff = useRef(false);
@@ -46,13 +71,13 @@ function InterviewThread({ dialogue, kickoff }: { dialogue: Dialogue; kickoff: b
   const { user } = useAuth();
   const [prefill, setPrefill] = useState<{ text?: string } | undefined>(undefined);
 
-  // The agent's last line of choices is shown as buttons, not as text; and only the latest reply, once it is
-  // finished and nothing is streaming, offers them.
+  // The agent's hidden last lines are not shown as text. The choices become buttons, and only the latest
+  // reply, once it is finished and nothing is streaming, offers them.
   const { shown, choices, draft } = useMemo(() => {
-    let latest: { choices: ReturnType<typeof splitChoices>["choices"]; draft: string | null } = { choices: [], draft: null };
+    let latest: { choices: InterviewChoice[]; draft: string | null } = { choices: [], draft: null };
     const shown = entries.map((entry, i) => {
       if (entry.role === "user" || !entry.content) return entry;
-      const { text, choices } = splitChoices(entry.content);
+      const { text, choices } = splitReply(entry.content);
       if (i === entries.length - 1) latest = { choices, draft: draftText(text) };
       return text === entry.content ? entry : { ...entry, content: text };
     });
@@ -60,6 +85,12 @@ function InterviewThread({ dialogue, kickoff }: { dialogue: Dialogue; kickoff: b
     const ready = !streaming && last?.role !== "user" && last?.status === "done";
     return { shown, choices: ready ? latest.choices : [], draft: latest.draft };
   }, [entries, streaming]);
+
+  // Where the interview is (the piece being asked about, what is settled so far), from the whole Dialogue,
+  // reported to the Outline. Cleared when this thread goes away (another course, or the interview is reset).
+  const progress = useMemo(() => interviewProgress(entries), [entries]);
+  useEffect(() => { onProgress(progress); }, [progress, onProgress]);
+  useEffect(() => () => onProgress(NO_PROGRESS), [onProgress]);
 
   // Waiting for the first reply of the interview: it is the slow one (the agent starts up and reads the
   // files), so a new person is told, on the "Dialogue between" line. Not repeated for later replies.
@@ -102,10 +133,11 @@ function InterviewThread({ dialogue, kickoff }: { dialogue: Dialogue; kickoff: b
             <Button
               key={choice.label}
               size="sm"
-              variant="outline"
+              variant={choice.kind === "skip" ? "ghost" : "outline"}
               onClick={() => {
                 if (choice.kind === "edit") setPrefill({ text: draft ?? "" });
                 else if (choice.kind === "reply") setPrefill({});
+                else if (choice.kind === "skip") void send(SKIP_MESSAGE);
                 else void send(choice.label);
               }}
             >
@@ -127,21 +159,15 @@ function InterviewThread({ dialogue, kickoff }: { dialogue: Dialogue; kickoff: b
   );
 }
 
-export function CourseInterviewPanel({ groupSlug, courseSlug }: Props) {
-  const [interview, setInterview] = useState<CourseInterview | null>(null);
+export function CourseInterviewPanel({ groupSlug, courseSlug, interview, loadError, onInterviewChange, onProgress }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const [justOpened, setJustOpened] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
-    setInterview(null);
     setError(null);
     setJustOpened(false);
-    fetchCourseInterview(groupSlug, courseSlug)
-      .then((i) => { if (!cancelled) setInterview(i); })
-      .catch(() => { if (!cancelled) setError("Could not load the interview."); });
-    return () => { cancelled = true; };
   }, [groupSlug, courseSlug]);
 
   const open = useCallback(async () => {
@@ -149,33 +175,59 @@ export function CourseInterviewPanel({ groupSlug, courseSlug }: Props) {
     try {
       const opened = await openCourseInterview(groupSlug, courseSlug);
       setJustOpened(!interview?.dialogue && !!opened.dialogue);
-      setInterview(opened);
+      onInterviewChange(opened);
       setError(null);
     } catch {
       setError("Could not open the interview.");
     } finally {
       setOpening(false);
     }
-  }, [groupSlug, courseSlug, interview?.dialogue]);
+  }, [groupSlug, courseSlug, interview?.dialogue, onInterviewChange]);
+
+  // The author's button, either way: "Interview done: go to Prep", and back again.
+  const changePhase = useCallback(async (phase: CourseInterviewPhase) => {
+    setSwitching(true);
+    try {
+      onInterviewChange(await setCourseInterviewPhase(groupSlug, courseSlug, phase));
+      setError(null);
+    } catch {
+      setError("Could not change the phase.");
+    } finally {
+      setSwitching(false);
+    }
+  }, [groupSlug, courseSlug, onInterviewChange]);
 
   // Not turned on for this Course (or not loaded yet): show nothing, as the Packet does before it is opened.
   if (!interview?.enabled) {
-    return error ? <Text fontSize="xs" color="red.500" mt={6}>{error}</Text> : null;
+    return loadError ? <Text fontSize="xs" color="red.500" mt={6}>{loadError}</Text> : null;
   }
 
+  const phase = interview.phase;
   return (
     <Box className="cbp-interview" as="section" aria-labelledby="cbp-interview-title" mt={6}>
       <HStack justify="space-between" mb={2}>
-        <Heading id="cbp-interview-title" size="sm">Interview</Heading>
+        <Heading id="cbp-interview-title" size="sm">
+          {phase === "prep" ? "Interview · Prep" : "Interview"}
+        </Heading>
         {!interview.dialogue && (
           <Button size="xs" variant="outline" onClick={() => void open()} loading={opening}>
             Start the interview
           </Button>
         )}
+        {interview.dialogue && phase === "interview" && (
+          <Button size="xs" variant="outline" onClick={() => void changePhase("prep")} loading={switching}>
+            Interview done: go to Prep
+          </Button>
+        )}
+        {interview.dialogue && phase === "prep" && (
+          <Button size="xs" variant="ghost" onClick={() => void changePhase("interview")} loading={switching}>
+            Back to the interview
+          </Button>
+        )}
       </HStack>
-      {error && <Text fontSize="xs" color="red.500" mb={2}>{error}</Text>}
+      {(error || loadError) && <Text fontSize="xs" color="red.500" mb={2}>{error ?? loadError}</Text>}
       {interview.dialogue ? (
-        <InterviewThread dialogue={interview.dialogue} kickoff={justOpened} />
+        <InterviewThread dialogue={interview.dialogue} kickoff={justOpened} onProgress={onProgress} />
       ) : (
         <Text fontSize="sm" color="fg.muted">
           An interview with an agent that reads this course&apos;s files and helps you finish them, a round at a time.
