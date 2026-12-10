@@ -33,7 +33,7 @@ const mdDocCss = {
   "& h1": { fontSize: "1.125rem", fontWeight: "700", marginTop: "1rem", marginBottom: "0.35rem" },
   "& h2": { fontSize: "1.0625rem", fontWeight: "700", marginTop: "0.9rem", marginBottom: "0.3rem" },
   "& h3, & h4": { fontSize: "1rem", fontWeight: "600", marginTop: "0.75rem", marginBottom: "0.25rem" },
-  "& h1:first-child, & h2:first-child, & h3:first-child": { marginTop: 0 },
+  "& h1:first-of-type, & h2:first-of-type, & h3:first-of-type": { marginTop: 0 },
   "& ul, & ol": { paddingLeft: "1.4rem", marginBottom: "0.6rem" },
   "& li": { marginBottom: "0.3rem" },
   "& code": { fontFamily: "monospace", fontSize: "0.85rem", padding: "1px 4px", borderRadius: "3px", opacity: 0.85 },
