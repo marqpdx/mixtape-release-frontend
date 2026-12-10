@@ -45,6 +45,7 @@ function InterviewThread({ dialogue }: { dialogue: Dialogue }) {
           sessionTitle={dialogue.title}
           dialogueId={dialogue.id}
           allowSaveDraft={false}
+          renderMarkdown
         />
       </Box>
       <Box mt={2}>

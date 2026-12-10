@@ -20,6 +20,8 @@ interface DialogueThreadProps {
   dialogueId?: string;
   /** Show "Save as draft" on replies (Atrium). Off where a reply is not a note to keep, such as the Course interview. */
   allowSaveDraft?: boolean;
+  /** Show the agent's replies as formatted text, not raw Markdown. Off in Atrium chat, on in the Course interview. */
+  renderMarkdown?: boolean;
 }
 
 // Shared markdown body styles — used by AtriumDocCard
@@ -214,7 +216,7 @@ function CheckpointCard({ entry, dialogueId }: { entry: ExchangeEntry; dialogueI
   );
 }
 
-function EntryBubble({ entry, sessionTitle, allowSaveDraft = true }: { entry: ExchangeEntry; sessionTitle?: string; allowSaveDraft?: boolean }) {
+function EntryBubble({ entry, sessionTitle, allowSaveDraft = true, renderMarkdown = false }: { entry: ExchangeEntry; sessionTitle?: string; allowSaveDraft?: boolean; renderMarkdown?: boolean }) {
   const isUser = entry.role === "user";
   const userBg = "var(--theme-accent-soft)";
   const assistantBg = useColorModeValue("gray.100", "gray.700");
@@ -273,9 +275,15 @@ function EntryBubble({ entry, sessionTitle, allowSaveDraft = true }: { entry: Ex
             {speakerLabel}
           </Text>
         )}
-        <Text fontSize="md" whiteSpace="pre-wrap">
-          {entry.content || (!isUser && (entry.status === "pending" || entry.status === "streaming") ? "…" : "")}
-        </Text>
+        {renderMarkdown && !isUser && entry.content ? (
+          <Box className="eb-markdown" css={mdDocCss}>
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{entry.content}</ReactMarkdown>
+          </Box>
+        ) : (
+          <Text fontSize="md" whiteSpace="pre-wrap">
+            {entry.content || (!isUser && (entry.status === "pending" || entry.status === "streaming") ? "…" : "")}
+          </Text>
+        )}
         {!isUser && entry.status === "failed" && (
           <Text fontSize="sm" color={stopColor} mt={entry.content ? 2 : 0}>
             {REPLY_STOP_TEXT[entry.error_code ?? ""] ?? REPLY_STOP_TEXT.failed}
@@ -300,7 +308,7 @@ function EntryBubble({ entry, sessionTitle, allowSaveDraft = true }: { entry: Ex
   );
 }
 
-export function DialogueThread({ entries, streaming, error, sessionTitle, dialogueId, allowSaveDraft = true }: DialogueThreadProps) {
+export function DialogueThread({ entries, streaming, error, sessionTitle, dialogueId, allowSaveDraft = true, renderMarkdown = false }: DialogueThreadProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const errorColor = useColorModeValue("red.500", "red.400");
@@ -345,7 +353,7 @@ export function DialogueThread({ entries, streaming, error, sessionTitle, dialog
             ) : e.role === "assistant" && e.entry_type === "document" ? (
               <AtriumDocCard key={e.id ?? i} entry={e} sessionTitle={sessionTitle} allowSaveDraft={allowSaveDraft} />
             ) : (
-              <EntryBubble key={e.id ?? i} entry={e} sessionTitle={sessionTitle} allowSaveDraft={allowSaveDraft} />
+              <EntryBubble key={e.id ?? i} entry={e} sessionTitle={sessionTitle} allowSaveDraft={allowSaveDraft} renderMarkdown={renderMarkdown} />
             )
           )}
           {/* A stopped reply already says why in its own bubble. */}
