@@ -12,8 +12,8 @@ interface AtriumComposeBarProps {
   /** For a surface that is not general Atrium chat (the Course interview), its own label and hint. */
   ariaLabel?: string;
   placeholder?: string;
-  /** Put this text in the box (and focus it) each time a new object is passed; the person edits it from there. */
-  prefill?: { text: string };
+  /** Each time a new object is passed: focus the box, and if it has text, put that text in the box first. */
+  prefill?: { text?: string };
 }
 
 export function AtriumComposeBar({ onSend, disabled, streaming, ariaLabel = "Message Atrium", placeholder = "Ask anything… or /find, /add (Enter to send, Shift+Enter for new line)", prefill }: AtriumComposeBarProps) {
@@ -26,7 +26,7 @@ export function AtriumComposeBar({ onSend, disabled, streaming, ariaLabel = "Mes
 
   useEffect(() => {
     if (!prefill) return;
-    setValue(prefill.text);
+    if (prefill.text !== undefined) setValue(prefill.text);
     // After the new text is in the box: fit the box to it (up to its maximum), focus it, cursor at the end.
     setTimeout(() => {
       const el = textareaRef.current;

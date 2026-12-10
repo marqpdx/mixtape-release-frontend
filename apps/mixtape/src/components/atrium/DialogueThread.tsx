@@ -97,7 +97,19 @@ function SuggestionParagraph({ children }: { children: ReactNode }) {
   );
 }
 
+// The agent may quote its draft (a line starting with ">"). The Suggestion box already sets it apart, so a
+// quote that holds one is shown without the quote's own indent and tint, or it would be offset twice.
 const interviewMdComponents: Components = {
+  blockquote({ node, children, ...rest }) {
+    const holdsDraft = node?.children.some(
+      (child) =>
+        child.type === "element" &&
+        child.tagName === "p" &&
+        child.children[0]?.type === "text" &&
+        child.children[0].value.trimStart().startsWith("[draft]"),
+    );
+    return holdsDraft ? <>{children}</> : <blockquote {...rest}>{children}</blockquote>;
+  },
   p({ node: _node, children, ...rest }) {
     const first = Children.toArray(children)[0];
     if (typeof first === "string" && first.trimStart().startsWith("[draft]")) {

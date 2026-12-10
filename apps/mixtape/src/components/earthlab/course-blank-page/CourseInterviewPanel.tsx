@@ -44,7 +44,7 @@ function InterviewThread({ dialogue, kickoff }: { dialogue: Dialogue; kickoff: b
     }
   }, [kickoff, send]);
   const { user } = useAuth();
-  const [prefill, setPrefill] = useState<{ text: string } | undefined>(undefined);
+  const [prefill, setPrefill] = useState<{ text?: string } | undefined>(undefined);
 
   // The agent's last line of choices is shown as buttons, not as text; and only the latest reply, once it is
   // finished and nothing is streaming, offers them.
@@ -102,7 +102,11 @@ function InterviewThread({ dialogue, kickoff }: { dialogue: Dialogue; kickoff: b
               key={choice.label}
               size="sm"
               variant="outline"
-              onClick={() => (choice.edit ? setPrefill({ text: draft ?? "" }) : void send(choice.label))}
+              onClick={() => {
+                if (choice.kind === "edit") setPrefill({ text: draft ?? "" });
+                else if (choice.kind === "reply") setPrefill({});
+                else void send(choice.label);
+              }}
             >
               {choice.label}
             </Button>

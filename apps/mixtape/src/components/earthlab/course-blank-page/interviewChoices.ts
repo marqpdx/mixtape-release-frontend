@@ -1,14 +1,15 @@
 // apps/mixtape/src/components/earthlab/course-blank-page/interviewChoices.ts
 //
 // The Course interview's buttons. The agent ends a turn that proposes a draft with one last line:
-//   [choices: Accept draft and move on to Modules | edit: Edit summary]
+//   [choices: Accept draft and move on to Modules | edit: Edit summary]   or   [choices: Yes | reply: No (type your reply below)]
 // The page hides that line from the text and shows each choice as a button. A plain choice is sent as the
-// author's answer; one marked "edit:" puts the agent's [draft] text in the author's typing box instead.
+// author's answer. One marked "edit:" puts the agent's [draft] text in the author's typing box instead, and
+// one marked "reply:" just moves the cursor to the empty typing box ("No (type your reply below)").
 
 export interface InterviewChoice {
   label: string;
-  /** True for "edit:": fills the typing box with the draft rather than sending anything. */
-  edit: boolean;
+  /** send: the label is sent as the answer. edit: the draft goes in the typing box. reply: the typing box is focused. */
+  kind: "send" | "edit" | "reply";
 }
 
 const MAX_CHOICES = 3;
@@ -25,9 +26,10 @@ export function splitChoices(content: string): { text: string; choices: Intervie
       .map((part) => part.trim())
       .filter(Boolean)
       .slice(0, MAX_CHOICES)
-      .map((part) => {
-        const edit = /^edit:/i.test(part);
-        return { label: edit ? part.replace(/^edit:\s*/i, "") : part, edit };
+      .map((part): InterviewChoice => {
+        const marked = /^(edit|reply):\s*/i.exec(part);
+        if (!marked) return { label: part, kind: "send" };
+        return { label: part.slice(marked[0].length), kind: marked[1].toLowerCase() === "edit" ? "edit" : "reply" };
       })
       .filter((c) => c.label.length > 0);
     return { text: content.slice(0, done.index).trimEnd(), choices };
