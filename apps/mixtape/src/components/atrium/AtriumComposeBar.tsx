@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyboardEvent, useRef, useState } from "react";
+import { KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Box, Flex, Spinner, Textarea } from "@chakra-ui/react";
 import { IconSend } from "@tabler/icons-react";
 import { useColorModeValue } from "@components/ui/color-mode";
@@ -12,9 +12,11 @@ interface AtriumComposeBarProps {
   /** For a surface that is not general Atrium chat (the Course interview), its own label and hint. */
   ariaLabel?: string;
   placeholder?: string;
+  /** Put this text in the box (and focus it) each time a new object is passed; the person edits it from there. */
+  prefill?: { text: string };
 }
 
-export function AtriumComposeBar({ onSend, disabled, streaming, ariaLabel = "Message Atrium", placeholder = "Ask anything… or /find, /add (Enter to send, Shift+Enter for new line)" }: AtriumComposeBarProps) {
+export function AtriumComposeBar({ onSend, disabled, streaming, ariaLabel = "Message Atrium", placeholder = "Ask anything… or /find, /add (Enter to send, Shift+Enter for new line)", prefill }: AtriumComposeBarProps) {
   const [value, setValue] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const bgColor = useColorModeValue("white", "gray.800");
@@ -22,12 +24,27 @@ export function AtriumComposeBar({ onSend, disabled, streaming, ariaLabel = "Mes
   const iconColor = useColorModeValue("blue.500", "blue.300");
   const disabledColor = useColorModeValue("gray.300", "gray.600");
 
+  useEffect(() => {
+    if (!prefill) return;
+    setValue(prefill.text);
+    // After the new text is in the box: fit the box to it (up to its maximum), focus it, cursor at the end.
+    setTimeout(() => {
+      const el = textareaRef.current;
+      if (!el) return;
+      el.style.height = "auto";
+      el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    }, 0);
+  }, [prefill]);
+
   const canSend = value.trim().length > 0 && !disabled && !streaming;
 
   function handleSend() {
     const msg = value.trim();
     if (!msg || !canSend) return;
     setValue("");
+    if (textareaRef.current) textareaRef.current.style.height = "";
     onSend(msg);
     setTimeout(() => textareaRef.current?.focus(), 0);
   }

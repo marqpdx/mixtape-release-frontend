@@ -9,8 +9,8 @@
 
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Box, Button, Heading, HStack, Text } from "@chakra-ui/react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Box, Button, Heading, HStack, Text, Wrap } from "@chakra-ui/react";
 import {
   fetchCourseInterview,
   openCourseInterview,
@@ -21,6 +21,7 @@ import { DIALOGUE_PROVIDERS, type Dialogue } from "@mixtape/core/types/atriumTyp
 import { useAuth } from "@/lib/auth/AuthContext";
 import { AtriumComposeBar } from "@/components/atrium/AtriumComposeBar";
 import { DialogueThread } from "@/components/atrium/DialogueThread";
+import { draftText, splitChoices } from "./interviewChoices";
 
 interface Props {
   groupSlug: string;
@@ -43,6 +44,27 @@ function InterviewThread({ dialogue, kickoff }: { dialogue: Dialogue; kickoff: b
     }
   }, [kickoff, send]);
   const { user } = useAuth();
+  const [prefill, setPrefill] = useState<{ text: string } | undefined>(undefined);
+
+  // The agent's last line of choices is shown as buttons, not as text; and only the latest reply, once it is
+  // finished and nothing is streaming, offers them.
+  const { shown, choices, draft } = useMemo(() => {
+    let latest: { choices: ReturnType<typeof splitChoices>["choices"]; draft: string | null } = { choices: [], draft: null };
+    const shown = entries.map((entry, i) => {
+      if (entry.role === "user" || !entry.content) return entry;
+      const { text, choices } = splitChoices(entry.content);
+      if (i === entries.length - 1) latest = { choices, draft: draftText(text) };
+      return text === entry.content ? entry : { ...entry, content: text };
+    });
+    const last = entries[entries.length - 1];
+    const ready = !streaming && last?.role !== "user" && last?.status === "done";
+    return { shown, choices: ready ? latest.choices : [], draft: latest.draft };
+  }, [entries, streaming]);
+
+  // Waiting for the first words of a reply: the agent is reading the files.
+  const last = entries[entries.length - 1];
+  const waiting = streaming && (!last || last.role === "user" || !last.content);
+
   // Said once, here, so the agent need not use the person's name in its replies.
   const person = user?.first_name || user?.username || "you";
   const agent = DIALOGUE_PROVIDERS.find((p) => p.value === dialogue.ai_provider)?.label ?? "the agent";
@@ -59,7 +81,7 @@ function InterviewThread({ dialogue, kickoff }: { dialogue: Dialogue; kickoff: b
           </Text>
         )}
         <DialogueThread
-          entries={entries}
+          entries={shown}
           streaming={streaming}
           error={error}
           sessionTitle={dialogue.title}
@@ -68,8 +90,28 @@ function InterviewThread({ dialogue, kickoff }: { dialogue: Dialogue; kickoff: b
           renderMarkdown
         />
       </Box>
+      {waiting && (
+        <Text className="cbp-interview-waiting" fontSize="sm" color="fg.muted" mt={2} role="status">
+          Accessing the course files. A reply will follow shortly.
+        </Text>
+      )}
+      {choices.length > 0 && (
+        <Wrap className="cbp-interview-choices" gap={2} mt={3}>
+          {choices.map((choice) => (
+            <Button
+              key={choice.label}
+              size="sm"
+              variant="outline"
+              onClick={() => (choice.edit ? setPrefill({ text: draft ?? "" }) : void send(choice.label))}
+            >
+              {choice.label}
+            </Button>
+          ))}
+        </Wrap>
+      )}
       <Box mt={2}>
         <AtriumComposeBar
+          prefill={prefill}
           onSend={(message) => void send(message)}
           streaming={streaming}
           ariaLabel="Message the course interview"
