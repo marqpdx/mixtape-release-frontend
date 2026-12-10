@@ -48,6 +48,28 @@ const mdDocCss = {
   "& th": { fontWeight: "600", opacity: 0.85 },
 };
 
+// Markdown inside a chat bubble (the Course interview): the document styles, loosened. More air between
+// paragraphs and list items, and a block quote that reads as "the text being proposed" (upright, tinted,
+// full strength) instead of the document card's faded italic.
+const mdChatCss = {
+  ...mdDocCss,
+  lineHeight: "1.65",
+  "& p": { marginBottom: "1rem" },
+  "& p:last-child": { marginBottom: 0 },
+  "& ul, & ol": { paddingLeft: "1.4rem", marginBottom: "1rem" },
+  "& li": { marginBottom: "0.5rem" },
+  "& blockquote": {
+    borderLeft: "3px solid rgba(128,128,128,0.55)",
+    background: "rgba(128,128,128,0.10)",
+    borderRadius: "0 4px 4px 0",
+    padding: "0.6rem 0.9rem",
+    margin: "0.25rem 0 1rem",
+    fontStyle: "normal",
+    opacity: 1,
+  },
+  "& blockquote p:last-child": { marginBottom: 0 },
+};
+
 function AtriumDocCard({ entry, sessionTitle, allowSaveDraft = true }: { entry: ExchangeEntry; sessionTitle?: string; allowSaveDraft?: boolean }) {
   const { user } = useAuth();
   const { mutateAsync: createDraft, isPending } = useCreateMillDraft();
@@ -276,7 +298,7 @@ function EntryBubble({ entry, sessionTitle, allowSaveDraft = true, renderMarkdow
           </Text>
         )}
         {renderMarkdown && !isUser && entry.content ? (
-          <Box className="eb-markdown" css={mdDocCss}>
+          <Box className="eb-markdown" css={mdChatCss}>
             <ReactMarkdown remarkPlugins={[remarkGfm]}>{entry.content}</ReactMarkdown>
           </Box>
         ) : (
