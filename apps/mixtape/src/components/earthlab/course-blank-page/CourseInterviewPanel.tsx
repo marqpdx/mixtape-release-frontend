@@ -10,7 +10,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Box, Button, Heading, HStack, Text, Wrap } from "@chakra-ui/react";
+import { Box, Button, Heading, HStack, Spinner, Text, Wrap } from "@chakra-ui/react";
 import {
   fetchCourseInterview,
   openCourseInterview,
@@ -61,18 +61,24 @@ function InterviewThread({ dialogue, kickoff }: { dialogue: Dialogue; kickoff: b
     return { shown, choices: ready ? latest.choices : [], draft: latest.draft };
   }, [entries, streaming]);
 
-  // Waiting for the first words of a reply: the agent is reading the files.
-  const last = entries[entries.length - 1];
-  const waiting = streaming && (!last || last.role === "user" || !last.content);
+  // Waiting for the first reply of the interview: it is the slow one (the agent starts up and reads the
+  // files), so a new person is told, on the "Dialogue between" line. Not repeated for later replies.
+  const waitingFirst = streaming && !entries.some((e) => e.role !== "user" && e.content);
 
   // Said once, here, so the agent need not use the person's name in its replies.
   const person = user?.first_name || user?.username || "you";
   const agent = DIALOGUE_PROVIDERS.find((p) => p.value === dialogue.ai_provider)?.label ?? "the agent";
   return (
     <Box>
-      <Text fontSize="xs" color="fg.muted" mb={2}>
-        Dialogue between {person} and {agent}
-      </Text>
+      <HStack fontSize="xs" color="fg.muted" mb={2} gap={2}>
+        <Text>Dialogue between {person} and {agent}</Text>
+        {waitingFirst && (
+          <HStack gap={1} role="status">
+            <Spinner size="xs" />
+            <Text>Accessing the course files. A reply will follow shortly.</Text>
+          </HStack>
+        )}
+      </HStack>
       <Box maxH="420px" minH="120px" display="flex" flexDirection="column" overflow="hidden">
         {entries.length === 0 && !error && (
           <Text fontSize="sm" color="fg.muted" mb={2}>
@@ -90,11 +96,6 @@ function InterviewThread({ dialogue, kickoff }: { dialogue: Dialogue; kickoff: b
           renderMarkdown
         />
       </Box>
-      {waiting && (
-        <Text className="cbp-interview-waiting" fontSize="sm" color="fg.muted" mt={2} role="status">
-          Accessing the course files. A reply will follow shortly.
-        </Text>
-      )}
       {choices.length > 0 && (
         <Wrap className="cbp-interview-choices" gap={2} mt={3}>
           {choices.map((choice) => (

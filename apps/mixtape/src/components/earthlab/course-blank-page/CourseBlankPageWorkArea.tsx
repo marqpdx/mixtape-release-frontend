@@ -33,6 +33,7 @@ import {
   type CoursePreview,
 } from "@mixtape/api/clients/earthlab/earthlabApi";
 import { CoursePreviewPane } from "./CoursePreviewPane";
+import { CourseInterviewOutline } from "./CourseInterviewOutline";
 import { PacketEditor } from "./PacketEditor";
 import { CourseInterviewPanel } from "./CourseInterviewPanel";
 import { parseCourseCommand } from "./parseCourseCommand";
@@ -609,6 +610,7 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
           </Text>
         ) : (
           <VStack align="stretch" gap={3}>
+            <CourseInterviewOutline groupSlug={groupSlug} courseSlug={selected.slug} />
             <HStack justify="space-between">
               <Heading size="sm">Readiness</Heading>
               <Badge colorPalette={LEVEL_COLOR[preview.state]}>{preview.state}</Badge>

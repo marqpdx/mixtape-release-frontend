@@ -426,6 +426,21 @@ export async function openCourseInterview(groupSlug: string, courseSlug: string)
   return response.data;
 }
 
+/** The interview's folder as a tree: what the Course lists (drafted, or only named), what lies unplaced, what is set aside. */
+export interface CourseInterviewOutline {
+  enabled: boolean;
+  course?: { title: string; file: string } | null;
+  modules?: { title: string; file: string | null; state: "drafted" | "named"; lessons: { title: string; file: string }[] }[];
+  unplaced?: { kind: "module" | "lesson"; title: string; file: string }[];
+  set_aside?: { title: string; file: string }[];
+}
+
+/** Steward: the interview folder as an outline (read-only; `enabled` false when the interview is off for this Course). */
+export async function fetchCourseInterviewOutline(groupSlug: string, courseSlug: string): Promise<CourseInterviewOutline> {
+  const response = await axiosInstance.get(`/api/earthlab/${groupSlug}/courses/${courseSlug}/interview/outline`);
+  return response.data;
+}
+
 /** Steward: open the Packet, creating it on first use. */
 export async function openCoursePacket(groupSlug: string, courseSlug: string): Promise<PacketSummary> {
   const response = await axiosInstance.post(`/api/earthlab/${groupSlug}/courses/${courseSlug}/packet`);
