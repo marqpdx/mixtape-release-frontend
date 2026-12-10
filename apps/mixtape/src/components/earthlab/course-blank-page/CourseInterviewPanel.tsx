@@ -17,6 +17,7 @@ import {
   openCourseInterview,
   setCourseInterviewPhase,
   type CourseInterview,
+  type CourseInterviewChanges,
   type CourseInterviewPhase,
 } from "@mixtape/api/clients/earthlab/earthlabApi";
 import { useAtriumExchange } from "@mixtape/api/hooks/atrium";
@@ -24,6 +25,7 @@ import { DIALOGUE_PROVIDERS, type Dialogue } from "@mixtape/core/types/atriumTyp
 import { useAuth } from "@/lib/auth/AuthContext";
 import { AtriumComposeBar } from "@/components/atrium/AtriumComposeBar";
 import { DialogueThread } from "@/components/atrium/DialogueThread";
+import { InterviewDiffList } from "./InterviewDiffList";
 import {
   draftText,
   interviewProgress,
@@ -43,6 +45,10 @@ interface Props {
   onInterviewChange: (interview: CourseInterview) => void;
   /** Where the interview is, from the agent's hidden lines; the work area hands it to the Outline. */
   onProgress: (progress: InterviewProgress) => void;
+  /** What the agent has changed in its copy (null until loaded, or when the interview is read-only). */
+  changes: CourseInterviewChanges | null;
+  /** A reply has finished: the work area reloads the changes. */
+  onTurnDone: () => void;
 }
 
 // What "Start the interview" sends for the author, so they need not type a first message. It shows in the
@@ -54,10 +60,14 @@ function InterviewThread({
   dialogue,
   kickoff,
   onProgress,
+  changes,
+  onTurnDone,
 }: {
   dialogue: Dialogue;
   kickoff: boolean;
   onProgress: (progress: InterviewProgress) => void;
+  changes: CourseInterviewChanges | null;
+  onTurnDone: () => void;
 }) {
   const { entries, streaming, error, send } = useAtriumExchange(dialogue);
   // Sent once, and only when this thread was just opened by the Start button, never for a Dialogue that already exists.
@@ -91,6 +101,18 @@ function InterviewThread({
   const progress = useMemo(() => interviewProgress(entries), [entries]);
   useEffect(() => { onProgress(progress); }, [progress, onProgress]);
   useEffect(() => () => onProgress(NO_PROGRESS), [onProgress]);
+
+  // A reply has just finished: the agent may have changed files in its copy, so ask for the changes again.
+  const wasStreaming = useRef(false);
+  useEffect(() => {
+    if (wasStreaming.current && !streaming) onTurnDone();
+    wasStreaming.current = streaming;
+  }, [streaming, onTurnDone]);
+  // The files the latest reply changed (nothing is applied to the real folder: they are staged in the copy).
+  const lastReply = [...entries].reverse().find((e) => e.role !== "user");
+  const thisPass = lastReply && !streaming
+    ? changes?.turns.find((t) => t.entry === lastReply.id)?.changes ?? []
+    : [];
 
   // Waiting for the first reply of the interview: it is the slow one (the agent starts up and reads the
   // files), so a new person is told, on the "Dialogue between" line. Not repeated for later replies.
@@ -127,6 +149,12 @@ function InterviewThread({
           renderMarkdown
         />
       </Box>
+      {thisPass.length > 0 && (
+        <Box className="cbp-interview-pass" mt={3}>
+          <Text fontSize="xs" fontWeight="600" mb={1}>Changed this pass (staged in the copy; your files are not touched)</Text>
+          <InterviewDiffList changes={thisPass} />
+        </Box>
+      )}
       {choices.length > 0 && (
         <Wrap className="cbp-interview-choices" gap={2} mt={3}>
           {choices.map((choice) => (
@@ -159,7 +187,16 @@ function InterviewThread({
   );
 }
 
-export function CourseInterviewPanel({ groupSlug, courseSlug, interview, loadError, onInterviewChange, onProgress }: Props) {
+export function CourseInterviewPanel({
+  groupSlug,
+  courseSlug,
+  interview,
+  loadError,
+  onInterviewChange,
+  onProgress,
+  changes,
+  onTurnDone,
+}: Props) {
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
   const [switching, setSwitching] = useState(false);
@@ -227,7 +264,13 @@ export function CourseInterviewPanel({ groupSlug, courseSlug, interview, loadErr
       </HStack>
       {(error || loadError) && <Text fontSize="xs" color="red.500" mb={2}>{error ?? loadError}</Text>}
       {interview.dialogue ? (
-        <InterviewThread dialogue={interview.dialogue} kickoff={justOpened} onProgress={onProgress} />
+        <InterviewThread
+          dialogue={interview.dialogue}
+          kickoff={justOpened}
+          onProgress={onProgress}
+          changes={changes}
+          onTurnDone={onTurnDone}
+        />
       ) : (
         <Text fontSize="sm" color="fg.muted">
           An interview with an agent that reads this course&apos;s files and helps you finish them, a round at a time.

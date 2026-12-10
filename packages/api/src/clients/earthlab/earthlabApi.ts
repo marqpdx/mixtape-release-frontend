@@ -439,6 +439,28 @@ export async function setCourseInterviewPhase(groupSlug: string, courseSlug: str
   return response.data;
 }
 
+/** One file the interview agent changed in its own copy (build plan D2). `diff` is a unified diff; `truncated` when it was cut. */
+export interface InterviewFileChange {
+  file: string;
+  status: "changed" | "added" | "removed";
+  diff: string;
+  truncated?: boolean;
+}
+
+/** What the agent changed: in each reply (`turns`, newest last) and staged in all, against the files as the copy was made (`staged`). */
+export interface CourseInterviewChanges {
+  /** false when the interview is read-only (staging is off on the server). */
+  staging: boolean;
+  staged: InterviewFileChange[];
+  turns: { entry: string; changes: InterviewFileChange[] }[];
+}
+
+/** Steward: the changes the interview agent has staged in its copy. Nothing in the real folder has changed. */
+export async function fetchCourseInterviewChanges(groupSlug: string, courseSlug: string): Promise<CourseInterviewChanges> {
+  const response = await axiosInstance.get(`/api/earthlab/${groupSlug}/courses/${courseSlug}/interview/changes`);
+  return response.data;
+}
+
 /** The interview's folder as a tree: what the Course lists (drafted, or only named), what lies unplaced, what is set aside. */
 export interface CourseInterviewOutline {
   enabled: boolean;

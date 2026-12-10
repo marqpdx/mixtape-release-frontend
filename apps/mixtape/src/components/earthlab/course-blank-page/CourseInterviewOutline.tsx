@@ -16,9 +16,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Badge, Box, Button, Heading, HStack, Text, VStack } from "@chakra-ui/react";
 import {
   fetchCourseInterviewOutline,
+  type CourseInterviewChanges,
   type CourseInterviewOutline,
   type CourseInterviewPhase,
 } from "@mixtape/api/clients/earthlab/earthlabApi";
+import { InterviewDiffList } from "./InterviewDiffList";
 import { NO_PROGRESS, type InterviewProgress } from "./interviewChoices";
 
 interface Props {
@@ -27,6 +29,8 @@ interface Props {
   /** null until the interview has been opened; "prep" starts it collapsed. */
   phase?: CourseInterviewPhase | null;
   progress?: InterviewProgress;
+  /** What the agent has staged in its copy; marks the rows it changed and lists them. */
+  changes?: CourseInterviewChanges | null;
 }
 
 // The agent names a piece as "Course", "Modules", or a module's or lesson's title; a leading "Module:" or
@@ -41,12 +45,21 @@ const HERE_PROPS = {
   "aria-current": "step" as const,
 };
 
-export function CourseInterviewOutline({ groupSlug, courseSlug, phase = null, progress = NO_PROGRESS }: Props) {
+export function CourseInterviewOutline({ groupSlug, courseSlug, phase = null, progress = NO_PROGRESS, changes = null }: Props) {
   const [outline, setOutline] = useState<CourseInterviewOutline | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(phase !== "prep");
   // Moving to Prep folds the Outline away; going back to the interview opens it.
   useEffect(() => { setOpen(phase !== "prep"); }, [phase]);
+
+  // Files the agent has changed or added in its copy, by name. The Outline still shows the real folder, so a
+  // changed piece is marked and a new one is listed under "Staged changes" until the author applies them.
+  const staged = changes?.staged ?? [];
+  const stagedStatus = new Map(staged.map((c) => [c.file, c.status]));
+  const marked = (file: string | null | undefined) => {
+    const status = file ? (stagedStatus.get(file) ?? stagedStatus.get(file.split("/").slice(-1)[0])) : undefined;
+    return status ? <Badge size="xs" colorPalette="blue" variant="solid">changed</Badge> : null;
+  };
 
   const here = progress.at ? norm(progress.at) : null;
   const hereCourse = here === "course" || (!!here && !!outline?.course && norm(outline.course.title) === here);
@@ -102,7 +115,10 @@ export function CourseInterviewOutline({ groupSlug, courseSlug, phase = null, pr
               px={hereCourse ? 2 : 0}
               py={hereCourse ? 1 : 0}
             >
-              <Text fontSize="sm" fontWeight="600">{outline.course.title}</Text>
+              <HStack gap={2} align="baseline">
+                <Text fontSize="sm" fontWeight="600">{outline.course.title}</Text>
+                {marked(outline.course.file)}
+              </HStack>
               <Text fontSize="xs" color="fg.muted">{outline.course.file}</Text>
             </Box>
           ) : (
@@ -133,6 +149,7 @@ export function CourseInterviewOutline({ groupSlug, courseSlug, phase = null, pr
                     <Badge size="xs" colorPalette={m.state === "drafted" ? "green" : "yellow"}>
                       {m.state === "drafted" ? "drafted" : "not drafted"}
                     </Badge>
+                    {marked(m.file)}
                   </HStack>
                   {m.lessons.length > 0 && (
                     <VStack align="stretch" gap={0} as="ul" listStyleType="none" m={0} pl={5} mt={1}>
@@ -144,7 +161,7 @@ export function CourseInterviewOutline({ groupSlug, courseSlug, phase = null, pr
                           px={here === norm(l.title) ? 2 : 0}
                           {...(here === norm(l.title) ? HERE_PROPS : {})}
                         >
-                          {l.title}
+                          {l.title} {marked(l.file)}
                         </Text>
                       ))}
                     </VStack>
@@ -152,6 +169,15 @@ export function CourseInterviewOutline({ groupSlug, courseSlug, phase = null, pr
                 </Box>
               ))}
             </VStack>
+          )}
+
+          {staged.length > 0 && (
+            <Box className="cbp-staged">
+              <Text fontSize="xs" fontWeight="600" mb={1}>
+                Staged changes ({staged.length}): in the copy the agent works in; your files are not changed yet
+              </Text>
+              <InterviewDiffList changes={staged} />
+            </Box>
           )}
 
           {progress.settled.length > 0 && (

@@ -38,6 +38,7 @@ import { PacketEditor } from "./PacketEditor";
 import { CourseInterviewPanel } from "./CourseInterviewPanel";
 import { NO_PROGRESS, sameProgress, type InterviewProgress } from "./interviewChoices";
 import { useCourseInterview } from "./useCourseInterview";
+import { useInterviewChanges } from "./useInterviewChanges";
 import { parseCourseCommand } from "./parseCourseCommand";
 
 const LEVEL_COLOR = { red: "red", yellow: "orange", green: "green" } as const;
@@ -120,6 +121,11 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
     [],
   );
   const interviewOnly = !!interview?.enabled && interview.phase === "interview";
+  // What the interview agent has changed in its own copy (build plan D2); reloaded when a reply finishes.
+  const [changesVersion, setChangesVersion] = useState(0);
+  const onInterviewTurnDone = useCallback(() => setChangesVersion((v) => v + 1), []);
+  const interviewChanges = useInterviewChanges(
+    groupSlug, selected?.slug ?? null, !!interview?.enabled && !!interview.dialogue, changesVersion);
   const [draftTitle, setDraftTitle] = useState("");
   const [draftBody, setDraftBody] = useState("");
   const [modules, setModules] = useState<CourseModule[]>([]);
@@ -555,6 +561,8 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
               loadError={interviewError}
               onInterviewChange={setInterview}
               onProgress={onInterviewProgress}
+              changes={interviewChanges}
+              onTurnDone={onInterviewTurnDone}
             />
             <Text fontSize="xs" color="fg.muted">
               Draft · {saved === "saving" ? "saving…" : saved === "saved" ? "saved" : "autosaves as you type"}
@@ -633,6 +641,7 @@ export function CourseBlankPageWorkArea({ groupSlug }: { groupSlug: string }) {
               courseSlug={selected.slug}
               phase={interview?.phase ?? null}
               progress={interviewProgress}
+              changes={interviewChanges}
             />
             {!interviewOnly && (<>
             <HStack justify="space-between">
