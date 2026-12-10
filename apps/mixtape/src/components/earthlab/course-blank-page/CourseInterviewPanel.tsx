@@ -17,7 +17,8 @@ import {
   type CourseInterview,
 } from "@mixtape/api/clients/earthlab/earthlabApi";
 import { useAtriumExchange } from "@mixtape/api/hooks/atrium";
-import type { Dialogue } from "@mixtape/core/types/atriumTypes";
+import { DIALOGUE_PROVIDERS, type Dialogue } from "@mixtape/core/types/atriumTypes";
+import { useAuth } from "@/lib/auth/AuthContext";
 import { AtriumComposeBar } from "@/components/atrium/AtriumComposeBar";
 import { DialogueThread } from "@/components/atrium/DialogueThread";
 
@@ -29,13 +30,20 @@ interface Props {
 /** The thread and composer for one interview Dialogue. Its own component, so the exchange hook is only used with a Dialogue. */
 function InterviewThread({ dialogue }: { dialogue: Dialogue }) {
   const { entries, streaming, error, send } = useAtriumExchange(dialogue);
+  const { user } = useAuth();
+  // Said once, here, so the agent need not use the person's name in its replies.
+  const person = user?.first_name || user?.username || "you";
+  const agent = DIALOGUE_PROVIDERS.find((p) => p.value === dialogue.ai_provider)?.label ?? "the agent";
   return (
     <Box>
+      <Text fontSize="xs" color="fg.muted" mb={2}>
+        Dialogue between {person} and {agent}
+      </Text>
       <Box maxH="420px" minH="120px" display="flex" flexDirection="column" overflow="hidden">
         {entries.length === 0 && !error && (
           <Text fontSize="sm" color="fg.muted" mb={2}>
-            Say hello to begin. The agent reads the course files first, then tells you what it finds and
-            asks a few questions. It can read, not change: it will say what it would change and why.
+            Say anything to begin. The agent reads the course files, then takes them one piece at a time,
+            starting with the Course. It can read but not change them: it says what it would change and why.
           </Text>
         )}
         <DialogueThread
