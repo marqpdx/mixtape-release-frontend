@@ -1,0 +1,116 @@
+// apps/mixtape/src/components/earthlab/course-blank-page/CourseInterviewPanel.tsx
+//
+// The Course interview (build plan unit D1, read-only): a Dialogue in the Course Blank Page's editing
+// pane in which the agent reads a copy of the Course's trial files and asks the questions. It reuses
+// Atrium's Dialogue as it is (DialogueThread, AtriumComposeBar, useAtriumExchange); the Dialogue is the
+// Course's interview, found or opened through the Course's own endpoint. Nothing here writes to a file:
+// the agent only reads, and says what it would change. Shown only when the server turned the interview
+// on for this Course. puddlejump zz/build-plan-course-interview-in-mixtape-2026-12-09.md.
+
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Box, Button, Heading, HStack, Text } from "@chakra-ui/react";
+import {
+  fetchCourseInterview,
+  openCourseInterview,
+  type CourseInterview,
+} from "@mixtape/api/clients/earthlab/earthlabApi";
+import { useAtriumExchange } from "@mixtape/api/hooks/atrium";
+import type { Dialogue } from "@mixtape/core/types/atriumTypes";
+import { AtriumComposeBar } from "@/components/atrium/AtriumComposeBar";
+import { DialogueThread } from "@/components/atrium/DialogueThread";
+
+interface Props {
+  groupSlug: string;
+  courseSlug: string;
+}
+
+/** The thread and composer for one interview Dialogue. Its own component, so the exchange hook is only used with a Dialogue. */
+function InterviewThread({ dialogue }: { dialogue: Dialogue }) {
+  const { entries, streaming, error, send } = useAtriumExchange(dialogue);
+  return (
+    <Box>
+      <Box maxH="420px" minH="120px" display="flex" flexDirection="column" overflow="hidden">
+        {entries.length === 0 && !error && (
+          <Text fontSize="sm" color="fg.muted" mb={2}>
+            Say hello to begin. The agent reads the course files first, then tells you what it finds and
+            asks a few questions. It can read, not change: it will say what it would change and why.
+          </Text>
+        )}
+        <DialogueThread
+          entries={entries}
+          streaming={streaming}
+          error={error}
+          sessionTitle={dialogue.title}
+          dialogueId={dialogue.id}
+          allowSaveDraft={false}
+        />
+      </Box>
+      <Box mt={2}>
+        <AtriumComposeBar
+          onSend={(message) => void send(message)}
+          streaming={streaming}
+          ariaLabel="Message the course interview"
+          placeholder="Answer, or ask a question (Enter to send, Shift+Enter for a new line)"
+        />
+      </Box>
+    </Box>
+  );
+}
+
+export function CourseInterviewPanel({ groupSlug, courseSlug }: Props) {
+  const [interview, setInterview] = useState<CourseInterview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setInterview(null);
+    setError(null);
+    fetchCourseInterview(groupSlug, courseSlug)
+      .then((i) => { if (!cancelled) setInterview(i); })
+      .catch(() => { if (!cancelled) setError("Could not load the interview."); });
+    return () => { cancelled = true; };
+  }, [groupSlug, courseSlug]);
+
+  const open = useCallback(async () => {
+    setOpening(true);
+    try {
+      setInterview(await openCourseInterview(groupSlug, courseSlug));
+      setError(null);
+    } catch {
+      setError("Could not open the interview.");
+    } finally {
+      setOpening(false);
+    }
+  }, [groupSlug, courseSlug]);
+
+  // Not turned on for this Course (or not loaded yet): show nothing, as the Packet does before it is opened.
+  if (!interview?.enabled) {
+    return error ? <Text fontSize="xs" color="red.500" mt={6}>{error}</Text> : null;
+  }
+
+  return (
+    <Box className="cbp-interview" as="section" aria-labelledby="cbp-interview-title" mt={6}>
+      <HStack justify="space-between" mb={2}>
+        <Heading id="cbp-interview-title" size="sm">Interview</Heading>
+        {!interview.dialogue && (
+          <Button size="xs" variant="outline" onClick={() => void open()} loading={opening}>
+            Start the interview
+          </Button>
+        )}
+      </HStack>
+      {error && <Text fontSize="xs" color="red.500" mb={2}>{error}</Text>}
+      {interview.dialogue ? (
+        <InterviewThread dialogue={interview.dialogue} />
+      ) : (
+        <Text fontSize="sm" color="fg.muted">
+          An interview with an agent that reads this course&apos;s files and helps you finish them, a round at a time.
+        </Text>
+      )}
+    </Box>
+  );
+}
+
+export default CourseInterviewPanel;

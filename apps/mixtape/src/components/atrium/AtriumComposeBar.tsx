@@ -9,9 +9,12 @@ interface AtriumComposeBarProps {
   onSend: (message: string) => void;
   disabled?: boolean;
   streaming?: boolean;
+  /** For a surface that is not general Atrium chat (the Course interview), its own label and hint. */
+  ariaLabel?: string;
+  placeholder?: string;
 }
 
-export function AtriumComposeBar({ onSend, disabled, streaming }: AtriumComposeBarProps) {
+export function AtriumComposeBar({ onSend, disabled, streaming, ariaLabel = "Message Atrium", placeholder = "Ask anything… or /find, /add (Enter to send, Shift+Enter for new line)" }: AtriumComposeBarProps) {
   const [value, setValue] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const bgColor = useColorModeValue("white", "gray.800");
@@ -51,8 +54,8 @@ export function AtriumComposeBar({ onSend, disabled, streaming }: AtriumComposeB
           value={value}
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={handleKeyDown}
-          aria-label="Message Atrium"
-          placeholder="Ask anything… or /find, /add (Enter to send, Shift+Enter for new line)"
+          aria-label={ariaLabel}
+          placeholder={placeholder}
           rows={1}
           resize="none"
           border="none"

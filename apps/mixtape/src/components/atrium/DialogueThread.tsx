@@ -18,6 +18,8 @@ interface DialogueThreadProps {
   error: string | null;
   sessionTitle?: string;
   dialogueId?: string;
+  /** Show "Save as draft" on replies (Atrium). Off where a reply is not a note to keep, such as the Course interview. */
+  allowSaveDraft?: boolean;
 }
 
 // Shared markdown body styles — used by AtriumDocCard
@@ -44,7 +46,7 @@ const mdDocCss = {
   "& th": { fontWeight: "600", opacity: 0.85 },
 };
 
-function AtriumDocCard({ entry, sessionTitle }: { entry: ExchangeEntry; sessionTitle?: string }) {
+function AtriumDocCard({ entry, sessionTitle, allowSaveDraft = true }: { entry: ExchangeEntry; sessionTitle?: string; allowSaveDraft?: boolean }) {
   const { user } = useAuth();
   const { mutateAsync: createDraft, isPending } = useCreateMillDraft();
   const [promoted, setPromoted] = useState(false);
@@ -118,17 +120,19 @@ function AtriumDocCard({ entry, sessionTitle }: { entry: ExchangeEntry; sessionT
         >
           {entry.document_title || "Document"}
         </Text>
-        <IconButton
-          aria-label={promoted ? "Saved to drafts" : "Save as draft"}
-          size="2xs"
-          variant="ghost"
-          color={promoted ? "green.500" : actionColor}
-          onClick={handlePromote}
-          loading={isPending}
-          disabled={promoted || !entry.content}
-        >
-          {promoted ? <IconCheck size={12} /> : <IconFileText size={12} />}
-        </IconButton>
+        {allowSaveDraft && (
+          <IconButton
+            aria-label={promoted ? "Saved to drafts" : "Save as draft"}
+            size="2xs"
+            variant="ghost"
+            color={promoted ? "green.500" : actionColor}
+            onClick={handlePromote}
+            loading={isPending}
+            disabled={promoted || !entry.content}
+          >
+            {promoted ? <IconCheck size={12} /> : <IconFileText size={12} />}
+          </IconButton>
+        )}
       </Flex>
 
       {/* Markdown body */}
@@ -210,7 +214,7 @@ function CheckpointCard({ entry, dialogueId }: { entry: ExchangeEntry; dialogueI
   );
 }
 
-function EntryBubble({ entry, sessionTitle }: { entry: ExchangeEntry; sessionTitle?: string }) {
+function EntryBubble({ entry, sessionTitle, allowSaveDraft = true }: { entry: ExchangeEntry; sessionTitle?: string; allowSaveDraft?: boolean }) {
   const isUser = entry.role === "user";
   const userBg = "var(--theme-accent-soft)";
   const assistantBg = useColorModeValue("gray.100", "gray.700");
@@ -278,7 +282,7 @@ function EntryBubble({ entry, sessionTitle }: { entry: ExchangeEntry; sessionTit
           </Text>
         )}
       </Box>
-      {!isUser && entry.content && (
+      {allowSaveDraft && !isUser && entry.content && (
         <IconButton
           aria-label={promoted ? "Saved to drafts" : "Save as draft"}
           size="2xs"
@@ -296,7 +300,7 @@ function EntryBubble({ entry, sessionTitle }: { entry: ExchangeEntry; sessionTit
   );
 }
 
-export function DialogueThread({ entries, streaming, error, sessionTitle, dialogueId }: DialogueThreadProps) {
+export function DialogueThread({ entries, streaming, error, sessionTitle, dialogueId, allowSaveDraft = true }: DialogueThreadProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const errorColor = useColorModeValue("red.500", "red.400");
@@ -339,9 +343,9 @@ export function DialogueThread({ entries, streaming, error, sessionTitle, dialog
             e.entry_type === "checkpoint" ? (
               <CheckpointCard key={e.id ?? i} entry={e} dialogueId={dialogueId} />
             ) : e.role === "assistant" && e.entry_type === "document" ? (
-              <AtriumDocCard key={e.id ?? i} entry={e} sessionTitle={sessionTitle} />
+              <AtriumDocCard key={e.id ?? i} entry={e} sessionTitle={sessionTitle} allowSaveDraft={allowSaveDraft} />
             ) : (
-              <EntryBubble key={e.id ?? i} entry={e} sessionTitle={sessionTitle} />
+              <EntryBubble key={e.id ?? i} entry={e} sessionTitle={sessionTitle} allowSaveDraft={allowSaveDraft} />
             )
           )}
           {/* A stopped reply already says why in its own bubble. */}

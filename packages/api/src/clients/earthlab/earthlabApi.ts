@@ -1,6 +1,7 @@
 // packages/api/src/clients/earthlab/earthlabApi.ts
 
 import { axiosInstance } from "@mixtape/api/lib/axiosInstance";
+import type { Dialogue } from "@mixtape/core/types/atriumTypes";
 
 // ============================================================================
 // Types
@@ -407,6 +408,21 @@ export async function fetchCoursePreviewLearn(groupSlug: string, courseSlug: str
 /** Steward: the Course's Packet collection id (null until opened) and counts. */
 export async function fetchCoursePacket(groupSlug: string, courseSlug: string): Promise<PacketSummary> {
   const response = await axiosInstance.get(`/api/earthlab/${groupSlug}/courses/${courseSlug}/packet`);
+  return response.data;
+}
+
+/** The Course's interview Dialogue (build plan unit D1). `enabled` is false unless the server turned it on for this Course. */
+export interface CourseInterview { enabled: boolean; dialogue_id: string | null; dialogue: Dialogue | null }
+
+/** Steward: the Course's interview Dialogue (null until it is opened). */
+export async function fetchCourseInterview(groupSlug: string, courseSlug: string): Promise<CourseInterview> {
+  const response = await axiosInstance.get(`/api/earthlab/${groupSlug}/courses/${courseSlug}/interview`);
+  return response.data;
+}
+
+/** Steward: open the interview, creating its Dialogue on first use. The turns then run on Atrium's Dialogue endpoints. */
+export async function openCourseInterview(groupSlug: string, courseSlug: string): Promise<CourseInterview> {
+  const response = await axiosInstance.post(`/api/earthlab/${groupSlug}/courses/${courseSlug}/interview`);
   return response.data;
 }
 
