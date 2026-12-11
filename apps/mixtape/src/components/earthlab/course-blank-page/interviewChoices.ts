@@ -102,30 +102,38 @@ export function draftText(content: string): string | null {
 /** Where the interview is, read from the whole Dialogue: the piece the latest question is about, and everything settled so far (a later line with the same name replaces the earlier wording). */
 export interface InterviewProgress {
   at: string | null;
+  /** Every piece the agent has pointed at so far, in the order first named (so the Outline can show what has been touched). */
+  visited: string[];
   settled: SettledItem[];
 }
 
-export const NO_PROGRESS: InterviewProgress = { at: null, settled: [] };
+export const NO_PROGRESS: InterviewProgress = { at: null, visited: [], settled: [] };
 
 export function interviewProgress(entries: { role: string; content?: string | null }[]): InterviewProgress {
   let at: string | null = null;
+  const visited: string[] = [];
   const byLabel = new Map<string, SettledItem>();
   for (const entry of entries) {
     if (entry.role === "user" || !entry.content) continue;
     const reply = splitReply(entry.content);
-    if (reply.at) at = reply.at;
+    if (reply.at) {
+      at = reply.at;
+      if (!visited.includes(reply.at)) visited.push(reply.at);
+    }
     for (const item of reply.settled) {
       const key = item.label.toLowerCase() || `~${byLabel.size}`;
       byLabel.set(key, item); // Map keeps the first-seen position when a key is set again
     }
   }
-  return { at, settled: [...byLabel.values()] };
+  return { at, visited, settled: [...byLabel.values()] };
 }
 
 /** True when two progresses say the same thing (so a streaming reply does not re-render the Outline for nothing). */
 export function sameProgress(a: InterviewProgress, b: InterviewProgress): boolean {
   return (
     a.at === b.at &&
+    a.visited.length === b.visited.length &&
+    a.visited.every((v, i) => v === b.visited[i]) &&
     a.settled.length === b.settled.length &&
     a.settled.every((s, i) => s.label === b.settled[i].label && s.text === b.settled[i].text)
   );

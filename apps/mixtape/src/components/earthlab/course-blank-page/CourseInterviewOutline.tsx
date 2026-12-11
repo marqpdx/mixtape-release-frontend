@@ -8,6 +8,9 @@
 // Phase 1 (Interview): it is the whole middle lane, open, and marks where the agent's question is ("you are
 // here", from its hidden [at:] line) and lists what the author has settled so far (its [settled:] lines).
 // Phase 2 (Prep): it sits collapsed above the Readiness. Build plan §11, P1 and P2.
+// A piece the interview has not reached yet is dimmed; it turns dark once the agent has pointed at it ([at:]),
+// something under its name has been settled, or the agent has changed its file, so the Outline fills in as the
+// interview moves through the Course (CTO, 2026-12-10).
 // puddlejump zz/build-plan-course-interview-in-mixtape-2026-12-09.md (D4a).
 
 "use client";
@@ -61,6 +64,24 @@ export function CourseInterviewOutline({ groupSlug, courseSlug, phase = null, pr
     return status ? <Badge size="xs" colorPalette="blue" variant="solid">changed</Badge> : null;
   };
 
+  // What the interview has reached: pieces the agent has pointed at, named in a settled line, or changed.
+  const visited = new Set(progress.visited.map(norm));
+  const settledNames = progress.settled.map((s) => norm(s.label)).filter(Boolean);
+  const named = (title: string) => {
+    const t = norm(title);
+    return !!t && (visited.has(t) || settledNames.some((n) => n === t || n.includes(t)));
+  };
+  const isStaged = (file: string | null | undefined) =>
+    !!file && (stagedStatus.has(file) || stagedStatus.has(file.split("/").slice(-1)[0]));
+  const lessonTouched = (l: { title: string; file: string }) => named(l.title) || isStaged(l.file);
+  const moduleTouched = (m: { title: string; file: string | null; state: string; lessons: { title: string; file: string }[] }) =>
+    named(m.title) || isStaged(m.file) || m.lessons.some(lessonTouched) ||
+    (visited.has("modules") && m.state === "drafted");
+  const courseTouched = !!outline?.course && (
+    visited.has("course") || named(outline.course.title) || settledNames.some((n) => n.startsWith("course")) ||
+    isStaged(outline.course.file));
+  const DIM = { opacity: 0.5 };
+
   const here = progress.at ? norm(progress.at) : null;
   const hereCourse = here === "course" || (!!here && !!outline?.course && norm(outline.course.title) === here);
   const hereModules = here === "modules";
@@ -105,7 +126,19 @@ export function CourseInterviewOutline({ groupSlug, courseSlug, phase = null, pr
       {error && <Text fontSize="xs" color="red.500" mb={1}>{error}</Text>}
       {open && (
         <VStack align="stretch" gap={3}>
-          <Text fontSize="xs" color="fg.muted">The course files the interview reads, as they are now.</Text>
+          <Text fontSize="xs" color="fg.muted">
+            The course files the interview reads, as they are now. A dimmed piece has not been reached yet.
+          </Text>
+          {outline.folder && (
+            <Text fontSize="xs" color="fg.muted" as="details">
+              <summary style={{ cursor: "pointer" }}>
+                Reading {outline.file_count ?? outline.files?.length ?? 0} files in {outline.folder}
+              </summary>
+              <Box as="ul" listStyleType="none" m={0} pl={3} mt={1}>
+                {(outline.files ?? []).map((f) => <Text as="li" key={f} fontSize="xs">{f}</Text>)}
+              </Box>
+            </Text>
+          )}
           {progress.at && !matched && (
             <Text fontSize="xs" color="blue.600" _dark={{ color: "blue.300" }}>You are here: {progress.at}</Text>
           )}
@@ -114,6 +147,7 @@ export function CourseInterviewOutline({ groupSlug, courseSlug, phase = null, pr
               {...(hereCourse ? HERE_PROPS : {})}
               px={hereCourse ? 2 : 0}
               py={hereCourse ? 1 : 0}
+              {...(courseTouched ? {} : DIM)}
             >
               <HStack gap={2} align="baseline">
                 <Text fontSize="sm" fontWeight="600">{outline.course.title}</Text>
@@ -143,6 +177,7 @@ export function CourseInterviewOutline({ groupSlug, courseSlug, phase = null, pr
                   px={here === norm(m.title) ? 2 : 0}
                   py={here === norm(m.title) ? 1 : 0}
                   {...(here === norm(m.title) ? HERE_PROPS : {})}
+                  {...(moduleTouched(m) ? {} : DIM)}
                 >
                   <HStack gap={2} align="baseline">
                     <Text fontSize="sm" fontWeight="500">{i + 1}. {m.title}</Text>
@@ -160,6 +195,7 @@ export function CourseInterviewOutline({ groupSlug, courseSlug, phase = null, pr
                           fontSize="xs"
                           px={here === norm(l.title) ? 2 : 0}
                           {...(here === norm(l.title) ? HERE_PROPS : {})}
+                          {...(lessonTouched(l) ? {} : DIM)}
                         >
                           {l.title} {marked(l.file)}
                         </Text>

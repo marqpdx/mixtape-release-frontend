@@ -468,6 +468,10 @@ export interface CourseInterviewOutline {
   modules?: { title: string; file: string | null; state: "drafted" | "named"; lessons: { title: string; file: string }[] }[];
   unplaced?: { kind: "module" | "lesson"; title: string; file: string }[];
   set_aside?: { title: string; file: string }[];
+  /** The folder the interview reads (inside Puddlejump) and the files in it. */
+  folder?: string;
+  file_count?: number;
+  files?: string[];
 }
 
 /** Steward: the interview folder as an outline (read-only; `enabled` false when the interview is off for this Course). */
