@@ -38,6 +38,7 @@ import { SpellCorrectionPopup } from "./SpellCorrectionPopup";
 import { SpellScanDialog } from "./SpellScanDialog";
 import { SpellFindings } from "./extensions/SpellFindings";
 import { useBackgroundSpellCheck } from "@/hooks/useBackgroundSpellCheck";
+import { useDocumentSpellSkips } from "@/hooks/useDocumentSpellSkips";
 import { useSpellDictionary } from "@/hooks/useSpellDictionary";
 import { useUsers } from "@mixtape/api/hooks";
 import { SegmentBoundary, SegmentBoundaryAttrs } from "./extensions/SegmentBoundary";
@@ -585,7 +586,12 @@ const TipTapEditor = forwardRef<Editor | null, TipTapEditorProps>(({
   const spellReplacements = useMemo(() => Object.fromEntries(
     spellDictionary.corrections.map(({ wrong, correct }) => [wrong.toLocaleLowerCase("en-US"), correct]),
   ), [spellDictionary.corrections]);
-  const backgroundSpell = useBackgroundSpellCheck(editor, spellDictionary.dictionary.ignores, spellReplacements);
+  const documentSkips = useDocumentSpellSkips(collabConfig?.ydoc);
+  const spellAccepted = useMemo(
+    () => [...spellDictionary.dictionary.ignores, ...documentSkips.words],
+    [spellDictionary.dictionary.ignores, documentSkips.words],
+  );
+  const backgroundSpell = useBackgroundSpellCheck(editor, spellAccepted, spellReplacements);
 
   // Expose editor instance via ref
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -874,6 +880,7 @@ const TipTapEditor = forwardRef<Editor | null, TipTapEditorProps>(({
           addIgnore={spellDictionary.addIgnore}
           findings={backgroundSpell.findings}
           scanStatus={backgroundSpell.status}
+          onSkipDocument={documentSkips.skipDocument}
           onRescan={backgroundSpell.scanNow}
           onClose={() => setSpellScanOpen(false)}
         />

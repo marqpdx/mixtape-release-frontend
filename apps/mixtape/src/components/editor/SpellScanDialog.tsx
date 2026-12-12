@@ -22,17 +22,32 @@ interface SpellScanDialogProps {
   editor: Editor;
   addReplacement: (wrong: string, correct: string) => void;
   addIgnore: (word: string) => void;
+  /** Stop flagging this word anywhere in this document (saved with the document). */
+  onSkipDocument: (word: string) => void;
   findings: SpellFinding[];
   scanStatus: "loading" | "ready" | "error";
   onRescan: () => void;
   onClose: () => void;
 }
 
-export function SpellScanDialog({ editor, addReplacement, addIgnore, findings, scanStatus, onRescan, onClose }: SpellScanDialogProps) {
+export function SpellScanDialog({ editor, addReplacement, addIgnore, onSkipDocument, findings, scanStatus, onRescan, onClose }: SpellScanDialogProps) {
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(() => new Set());
   const [idx, setIdx] = useState(0);
   const [suggestion, setSuggestion] = useState("");
-  const matches = useMemo(() => findings.filter((finding) => !skipped.has(finding.text.toLowerCase())), [findings, skipped]);
+  // "Skip this once" is remembered for the whole session by word + surrounding text,
+  // so it holds across rescans even though positions shift.
+  const [skippedOnce, setSkippedOnce] = useState<ReadonlySet<string>>(() => new Set());
+  const occurrenceKey = useCallback((finding: SpellFinding) => {
+    const doc = editor.state.doc;
+    const size = doc.content.size;
+    const before = doc.textBetween(Math.max(0, finding.from - 20), Math.min(finding.from, size), " ");
+    const after = doc.textBetween(Math.min(finding.to, size), Math.min(size, finding.to + 20), " ");
+    return `${before}\u0000${finding.text}\u0000${after}`;
+  }, [editor]);
+  const matches = useMemo(
+    () => findings.filter((finding) => !skipped.has(finding.text.toLowerCase()) && !skippedOnce.has(occurrenceKey(finding))),
+    [findings, skipped, skippedOnce, occurrenceKey],
+  );
   const isDone = scanStatus === "ready" && idx >= matches.length;
 
   const panelBg = useColorModeValue("white", "gray.800");
@@ -85,22 +100,19 @@ export function SpellScanDialog({ editor, addReplacement, addIgnore, findings, s
     handleFix();
   }, [current, suggestion, addReplacement, handleFix]);
 
-  const handleSkip = useCallback(() => {
+  const handleSkipOnce = useCallback(() => {
     if (!current) return;
-    const next = idx + 1;
-    setIdx(next);
-    if (next >= matches.length) {
-      editor.commands.focus();
-    } else {
-      editor.commands.setTextSelection({ from: matches[next].from, to: matches[next].to });
-    }
-  }, [current, idx, matches, editor]);
+    setSkippedOnce((previous) => new Set(previous).add(occurrenceKey(current)));
+    setIdx(idx >= matches.length - 1 ? matches.length : idx);
+    if (idx >= matches.length - 1) editor.commands.focus();
+  }, [current, idx, matches, editor, occurrenceKey]);
 
-  const handleSkipAll = useCallback(() => {
+  const handleSkipDocument = useCallback(() => {
     if (!current) return;
+    onSkipDocument(current.text);
     setSkipped((previous) => new Set(previous).add(current.text.toLowerCase()));
     setIdx(idx >= matches.length - 1 ? matches.length : idx);
-  }, [current, idx, matches]);
+  }, [current, onSkipDocument, idx, matches]);
 
   const handleAddWord = useCallback(() => {
     if (!current) return;
@@ -195,11 +207,11 @@ export function SpellScanDialog({ editor, addReplacement, addIgnore, findings, s
               </Button>
             </HStack>
             <HStack gap={2}>
-              <Button size="sm" variant="outline" flex={1} onClick={handleSkip}>
-                Skip
+              <Button size="sm" variant="outline" flex={1} onClick={handleSkipOnce}>
+                Skip this once
               </Button>
-              <Button size="sm" variant="outline" flex={1} onClick={handleSkipAll}>
-                Skip All
+              <Button size="sm" variant="outline" flex={1} onClick={handleSkipDocument}>
+                Skip this document
               </Button>
             </HStack>
             <Button size="sm" variant="outline" onClick={handleAddWord}>Add to my dictionary</Button>
