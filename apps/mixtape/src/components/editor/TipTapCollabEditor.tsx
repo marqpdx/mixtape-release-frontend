@@ -30,6 +30,7 @@ import { LbAnchor } from "./extensions/LbAnchor";
 import { CommentMark } from "./extensions/CommentMark";
 import { ConversationBlockquote } from "./extensions/ConversationBlockquote";
 import { ColorCircle, DialogueAside } from "./extensions/WritingExtras";
+import { TableKit } from "@tiptap/extension-table";
 import { dialogueBlockCss } from "@mixtape/content/dialogueBlockCss";
 import { TopologyImage, interactivePageEditorCss } from "./extensions/TopologyImage";
 
@@ -110,6 +111,7 @@ const TipTapCollabEditor = forwardRef<ReturnType<typeof useEditor>, TipTapCollab
         ConversationBlockquote,
         ColorCircle,
         DialogueAside,
+        TableKit.configure({ table: { resizable: false } }),
         TopologyImage,
         CustomParagraph,
         LbAnchor,
@@ -304,6 +306,11 @@ const TipTapCollabEditor = forwardRef<ReturnType<typeof useEditor>, TipTapCollab
                   paddingY: "1em",
                   color: textColor,
                   lineHeight: 1.7,
+                  "& table": { borderCollapse: "collapse", width: "100%", tableLayout: "fixed", margin: "1em 0", fontSize: "0.9em" },
+                  "& th, & td": { border: "1px solid rgba(128,128,128,0.45)", padding: "0.4em 0.6em", verticalAlign: "top", position: "relative", minWidth: "3em" },
+                  "& th": { background: "rgba(128,128,128,0.12)", fontWeight: 600, textAlign: "left" },
+                  "& td > p, & th > p": { margin: 0 },
+                  "& .selectedCell::after": { content: '""', position: "absolute", inset: 0, background: "rgba(66,153,225,0.2)", pointerEvents: "none" },
                   "& strong, & b": {
                     fontWeight: 700,
                   },

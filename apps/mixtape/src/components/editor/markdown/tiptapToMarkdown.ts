@@ -84,11 +84,28 @@ function renderBlock(node: Node): string {
       return '---'
     case 'image':
       return renderImage(node)
+    case 'table':
+      return renderTable(node)
     default:
       // Unknown blocks: keep whatever text they hold.
       if (node.content?.some(child => child.type === 'text')) return renderInline(node.content)
       return renderBlocks(node.content ?? [])
   }
+}
+
+/** GFM pipe table. Cells flatten to one line (blocks joined by a space, breaks to <br>); spans are not representable. */
+function renderTable(table: Node): string {
+  const rows = (table.content ?? []).map(row =>
+    ((row as Node).content ?? []).map(cell => {
+      const text = renderBlocks((cell as Node).content ?? []).replace(/\\\n/g, '<br>').replace(/\n+/g, ' ').trim()
+      return text.replace(/\|/g, '\\|')
+    }),
+  ).filter(cells => cells.length > 0)
+  if (rows.length === 0) return ''
+  const width = Math.max(...rows.map(cells => cells.length))
+  const line = (cells: string[]) => `| ${Array.from({ length: width }, (_, i) => cells[i] ?? '').join(' | ')} |`
+  const [head, ...body] = rows
+  return [line(head), `|${' --- |'.repeat(width)}`, ...body.map(line)].join('\n')
 }
 
 function renderList(list: Node, marker: (index: number) => string): string {

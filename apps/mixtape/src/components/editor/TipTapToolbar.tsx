@@ -34,6 +34,7 @@ import type { ConversationRole } from "./extensions/ConversationBlockquote";
 import { AtticControls, type AtticContext } from "./AtticControls";
 import { InsertInteractivePageControl } from "./InsertTopologyControl";
 import { InsertImageControl, type ImagePick } from './InsertImageControl';
+import { InsertTableControl } from './InsertTableControl';
 import { ExportMarkdownControl } from './ExportMarkdownControl';
 import { InsertCodeBlockControl } from './InsertCodeBlockControl';
 import { ColorCircleControl } from './ColorCircleControl';
@@ -356,6 +357,7 @@ export default function TipTapToolbar({
           size="xs"
         />
         <InsertImageControl editor={editor} onImagePick={onImagePick} />
+        <InsertTableControl editor={editor} />
         <Box w="1px" h="16px" bg="gray.300" mx={0.5} />
         <ExportMarkdownControl editor={editor} />
         <Button
