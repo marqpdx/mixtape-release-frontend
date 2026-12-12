@@ -13,6 +13,7 @@ import { IconTextSpellcheck, IconX } from "@tabler/icons-react";
 import { Editor } from "@tiptap/react";
 import { useColorModeValue } from "@components/ui/color-mode";
 import type { SpellFinding } from "@/lib/spell/scan";
+import { SpellBulkDialog } from "./SpellBulkDialog";
 
 // ─── scan utilities ──────────────────────────────────────────────────────────
 
@@ -36,6 +37,7 @@ export function SpellScanDialog({ editor, addReplacement, addIgnore, onSkipDocum
   const [suggestion, setSuggestion] = useState("");
   // "Skip this once" is remembered for the whole session by word + surrounding text,
   // so it holds across rescans even though positions shift.
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [skippedOnce, setSkippedOnce] = useState<ReadonlySet<string>>(() => new Set());
   const occurrenceKey = useCallback((finding: SpellFinding) => {
     const doc = editor.state.doc;
@@ -100,12 +102,16 @@ export function SpellScanDialog({ editor, addReplacement, addIgnore, onSkipDocum
     handleFix();
   }, [current, suggestion, addReplacement, handleFix]);
 
+  const skipOnceFinding = useCallback((finding: SpellFinding) => {
+    setSkippedOnce((previous) => new Set(previous).add(occurrenceKey(finding)));
+  }, [occurrenceKey]);
+
   const handleSkipOnce = useCallback(() => {
     if (!current) return;
-    setSkippedOnce((previous) => new Set(previous).add(occurrenceKey(current)));
+    skipOnceFinding(current);
     setIdx(idx >= matches.length - 1 ? matches.length : idx);
     if (idx >= matches.length - 1) editor.commands.focus();
-  }, [current, idx, matches, editor, occurrenceKey]);
+  }, [current, idx, matches, editor, skipOnceFinding]);
 
   const handleSkipDocument = useCallback(() => {
     if (!current) return;
@@ -215,11 +221,27 @@ export function SpellScanDialog({ editor, addReplacement, addIgnore, onSkipDocum
               </Button>
             </HStack>
             <Button size="sm" variant="outline" onClick={handleAddWord}>Add to my dictionary</Button>
+            {matches.length > 1 && (
+              <Button size="sm" variant="outline" onClick={() => setBulkOpen(true)}>Review all {matches.length} in a table</Button>
+            )}
             <Button size="sm" variant="ghost" onClick={handleDone} color={mutedColor}>
               Done
             </Button>
           </VStack>
         </VStack>
+      )}
+      {bulkOpen && (
+        <SpellBulkDialog
+          editor={editor}
+          findings={matches}
+          addReplacement={addReplacement}
+          onSkipOnce={skipOnceFinding}
+          onSkipDocument={(word) => {
+            onSkipDocument(word);
+            setSkipped((previous) => new Set(previous).add(word.toLowerCase()));
+          }}
+          onClose={() => { setBulkOpen(false); onRescan(); }}
+        />
       )}
     </Box>
   );
