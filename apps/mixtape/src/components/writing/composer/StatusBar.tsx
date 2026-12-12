@@ -49,7 +49,7 @@ export function StatusBar({
                 w="100%"
               >
                 <IconDeviceFloppy size={14} style={{ marginRight: '4px' }} />
-                {status === 'saving' ? 'Saving...' : 'Save'}
+                Save
               </Button>
             )}
             {status === 'error' && (
@@ -80,7 +80,7 @@ export function StatusBar({
               w="100%"
             >
               <IconDeviceFloppy size={14} style={{ marginRight: '4px' }} />
-              {status === 'saving' ? 'Saving...' : 'Save'}
+              Save
             </Button>
           )}
           {status === 'error' && (
