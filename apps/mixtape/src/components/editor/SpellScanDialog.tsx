@@ -7,8 +7,8 @@
 
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Box, Button, HStack, IconButton, Input, Text, VStack } from "@chakra-ui/react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Box, Button, HStack, IconButton, Input, Spinner, Text, VStack } from "@chakra-ui/react";
 import { IconTextSpellcheck, IconX } from "@tabler/icons-react";
 import { Editor } from "@tiptap/react";
 import { useColorModeValue } from "@components/ui/color-mode";
@@ -46,17 +46,28 @@ export function SpellScanDialog({ editor, addReplacement, addIgnore, findings, s
 
   const current = scanStatus === "ready" && !isDone ? matches[idx] : null;
   useEffect(() => {
-    setSuggestion(current?.suggestions[0] ?? "");
-    if (current) editor.commands.setTextSelection({ from: current.from, to: current.to });
+    if (!current) return; // searching: leave the box as it was
+    setSuggestion(current.suggestions[0] ?? "");
+    editor.commands.setTextSelection({ from: current.from, to: current.to });
   }, [current, editor]);
 
+  // While a rescan runs, keep showing the last word (controls off) so the panel
+  // never changes size; a small spinner in the header says we are searching.
+  const lastShown = useRef<SpellFinding | null>(null);
+  if (current) lastShown.current = current;
+  if (scanStatus === "ready" && isDone) lastShown.current = null;
+  const searching = scanStatus === "loading";
+  const shown = current ?? (searching ? lastShown.current : null);
+
   const context = useMemo(() => {
-    if (!current) return null;
+    if (!shown) return null;
     const doc = editor.state.doc;
-    const before = doc.textBetween(Math.max(0, current.from - 50), current.from, " ").trimStart();
-    const after = doc.textBetween(current.to, Math.min(doc.content.size, current.to + 50), " ").trimEnd();
+    const from = Math.min(shown.from, doc.content.size);
+    const to = Math.min(shown.to, doc.content.size);
+    const before = doc.textBetween(Math.max(0, from - 50), from, " ").trimStart();
+    const after = doc.textBetween(to, Math.min(doc.content.size, to + 50), " ").trimEnd();
     return { before, after };
-  }, [current, editor]);
+  }, [shown, editor]);
 
   const handleFix = useCallback(() => {
     if (!current || !suggestion.trim()) return;
@@ -125,21 +136,22 @@ export function SpellScanDialog({ editor, addReplacement, addIgnore, findings, s
           {scanStatus === "ready" && !isDone && matches.length > 0 && (
             <Text fontSize="xs" color={mutedColor}>{idx + 1} of {matches.length}</Text>
           )}
+          {searching && <Spinner size="xs" color={mutedColor} aria-label="Searching" />}
         </HStack>
         <IconButton aria-label="Close spell check" size="xs" variant="ghost" onClick={handleDone}>
           <IconX size={14} />
         </IconButton>
       </HStack>
 
-      {scanStatus !== "ready" || isDone || !current ? (
+      {!shown ? (
         <VStack gap={3} align="stretch">
           <Text fontSize="sm" color={mutedColor} textAlign="center" py={2}>
-            {scanStatus === "loading" ? "Checking spelling..." : scanStatus === "error" ? "Spell check unavailable. Try again later." : matches.length === 0 ? "No spelling findings." : "Spell check complete."}
+            {searching ? "Checking spelling..." : scanStatus === "error" ? "Spell check unavailable. Try again later." : matches.length === 0 ? "No spelling findings." : "Spell check complete."}
           </Text>
           <Button size="sm" variant="outline" onClick={handleDone}>Close</Button>
         </VStack>
       ) : (
-        <VStack gap={3} align="stretch">
+        <VStack gap={3} align="stretch" opacity={searching ? 0.6 : 1} pointerEvents={searching ? "none" : "auto"} aria-busy={searching}>
           {/* Context strip */}
           <Box bg={contextBg} px={3} py={2} borderRadius="md" fontSize="sm" lineHeight="1.7">
             <Text as="span" color={mutedColor}>{context?.before}</Text>
@@ -153,7 +165,7 @@ export function SpellScanDialog({ editor, addReplacement, addIgnore, findings, s
               fontWeight="semibold"
               _dark={{ bg: "yellow.700", color: "yellow.100" }}
             >
-              {current.text}
+              {shown.text}
             </Text>
             {context?.after && " "}
             <Text as="span" color={mutedColor}>{context?.after}</Text>
@@ -163,7 +175,7 @@ export function SpellScanDialog({ editor, addReplacement, addIgnore, findings, s
           <HStack gap={4} px={1}>
             <VStack align="start" gap={0} flex={1}>
               <Text fontSize="10px" color={mutedColor} fontWeight="medium" letterSpacing="wide" textTransform="uppercase">Found</Text>
-              <Text fontFamily="mono" fontSize="sm" color="red.500">{current.text}</Text>
+              <Text fontFamily="mono" fontSize="sm" color="red.500">{shown.text}</Text>
             </VStack>
             <Text color={mutedColor} fontSize="sm">→</Text>
             <VStack align="start" gap={0} flex={1}>

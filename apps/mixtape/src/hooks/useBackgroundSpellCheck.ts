@@ -5,6 +5,10 @@ import { collectSpellTokens, type SpellFinding } from "@/lib/spell/scan";
 
 type ScanResponse = { id: number; findings?: SpellFinding[]; error?: string };
 
+function sameFindings(a: SpellFinding[], b: SpellFinding[]) {
+  return a.length === b.length && a.every((item, i) => item.from === b[i].from && item.to === b[i].to && item.text === b[i].text);
+}
+
 export function useBackgroundSpellCheck(editor: Editor | null, accepted: string[], replacements: Record<string, string>) {
   const [findings, setFindings] = useState<SpellFinding[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -16,10 +20,12 @@ export function useBackgroundSpellCheck(editor: Editor | null, accepted: string[
   const rulesRef = useRef(rules);
   rulesRef.current = rules;
 
-  const scanNow = useCallback(() => {
+  // quiet: a rules-only rescan (the dictionary changed, the text did not) keeps the
+  // current findings on screen instead of flashing back to "loading".
+  const scanNow = useCallback((quiet = false) => {
     if (!editor || !workerRef.current) return;
     const id = ++requestId.current;
-    setStatus("loading");
+    if (!quiet) setStatus("loading");
     workerRef.current.postMessage({ id, tokens: collectSpellTokens(editor), ...rulesRef.current });
   }, [editor]);
 
@@ -34,7 +40,8 @@ export function useBackgroundSpellCheck(editor: Editor | null, accepted: string[
         setStatus("error");
         return;
       }
-      setFindings(next);
+      // Same findings as before: keep the old array so nothing downstream resets.
+      setFindings((previous) => sameFindings(previous, next) ? previous : next);
       setStatus("ready");
       if (!editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta(spellFindingsKey, next));
     };
@@ -45,7 +52,7 @@ export function useBackgroundSpellCheck(editor: Editor | null, accepted: string[
       setFindings([]);
       setStatus("loading");
       if (timerRef.current) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(scanNow, 450);
+      timerRef.current = setTimeout(() => scanNow(), 450);
     };
     editor.on("update", onUpdate);
     const ids = requestId;
@@ -59,8 +66,9 @@ export function useBackgroundSpellCheck(editor: Editor | null, accepted: string[
   }, [editor, scanNow]);
 
   useEffect(() => {
-    if (editor && workerRef.current) scanNow();
+    if (editor && workerRef.current) scanNow(true);
   }, [editor, rules, scanNow]);
 
-  return { findings, status, scanNow };
+  const rescan = useCallback(() => scanNow(), [scanNow]);
+  return { findings, status, scanNow: rescan };
 }
