@@ -27,7 +27,7 @@ function AuthenticatedLayoutInner({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { user, isLoading: identityLoading, isAuthenticated, can, canInGroup, assumeUser, exitAssumeUser } = useAuth();
+  const { user, isLoading: identityLoading, authError, refreshUser, isAuthenticated, can, canInGroup, assumeUser, exitAssumeUser } = useAuth();
   const { isAdmin } = usePermissions({ user, can, canInGroup });
   const [socketInitialized, setSocketInitialized] = useState(false);
   const [assumeHintActive, setAssumeHintActive] = useState(false);
@@ -41,7 +41,7 @@ function AuthenticatedLayoutInner({ children }: { children: React.ReactNode }) {
       userEmail: user?.email
     });
 
-    if (identityLoading) return;
+    if (identityLoading || authError) return;
 
     if (!isAuthenticated || !user) {
       console.log('[AuthenticatedLayout] Not authenticated, redirecting to login');
@@ -49,7 +49,7 @@ function AuthenticatedLayoutInner({ children }: { children: React.ReactNode }) {
       const redirectTarget = query ? `${pathname}?${query}` : pathname;
       router.replace(`/login?redirect=${encodeURIComponent(redirectTarget)}`);
     }
-  }, [user, isAuthenticated, identityLoading, router, pathname, searchParams]);  
+  }, [user, isAuthenticated, identityLoading, authError, router, pathname, searchParams]);
 
   // ✅ Initialize Socket.IO connection when authenticated
   useEffect(() => {
@@ -146,6 +146,15 @@ function AuthenticatedLayoutInner({ children }: { children: React.ReactNode }) {
       >
         <Spinner size="xl" mb={4} />
         <Text fontSize="lg">Loading...</Text>
+      </Box>
+    );
+  }
+
+  if (authError && !user) {
+    return (
+      <Box className="aul-session-retry" display="flex" flexDirection="column" gap={4} alignItems="center" justifyContent="center" height="100vh">
+        <Text role="alert">{authError}</Text>
+        <Button onClick={() => void refreshUser()}>Try again</Button>
       </Box>
     );
   }

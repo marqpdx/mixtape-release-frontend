@@ -1,6 +1,6 @@
 // packages/api/src/lib/axiosInstance.ts
 
-import { getAccessToken, setAccessToken, clearAccessToken } from "@mixtape/auth/tokenStorage";
+import { getAccessToken, hasAuthenticatedSession } from "@mixtape/auth/tokenStorage";
 import { refreshAccessToken } from "../clients/auth/api";
 import axios, { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from "axios";
 
@@ -30,8 +30,14 @@ export const axiosInstance = axios.create({
 
 // Request interceptor to include the access token
 axiosInstance.interceptors.request.use(
-  (config: InternalAxiosRequestConfig): InternalAxiosRequestConfig => {
-    const token = getAccessToken();
+  async (config: InternalAxiosRequestConfig): Promise<InternalAxiosRequestConfig> => {
+    // A known session can outlive its in-memory token, especially after sleep.
+    // Recover before protected requests are sent anonymously.
+    let token = getAccessToken();
+    if (!token && hasAuthenticatedSession()) {
+      token = await refreshAccessToken();
+      if (!token) throw new Error('Your session has ended. Please sign in again.');
+    }
 
     // Make sure headers exists
     config.headers = config.headers || {};
@@ -86,7 +92,12 @@ axiosInstance.interceptors.response.use(
 
       originalRequest._retry = true;
 
-      const newToken = await refreshAccessToken();
+      const currentToken = getAccessToken();
+      const sentAuthorization = originalRequest.headers?.Authorization;
+      // A delayed 401 may belong to the token another request already replaced.
+      const newToken = currentToken && sentAuthorization !== `Bearer ${currentToken}`
+        ? currentToken
+        : await refreshAccessToken();
 
       if (newToken) {
         console.log("[Axios Interceptor] Token refreshed. Retrying request.");
@@ -100,8 +111,7 @@ axiosInstance.interceptors.response.use(
 
         return axiosInstance(originalRequest);
       } else {
-        console.error("[Axios Interceptor] Token refresh failed. Clearing auth.");
-        clearAccessToken();
+        console.warn("[Axios Interceptor] Session ended.");
         delete axiosInstance.defaults.headers.common["Authorization"];
         return Promise.reject(error);
       }

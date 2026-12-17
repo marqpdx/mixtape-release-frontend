@@ -26,7 +26,8 @@ const deferred = () => { let resolve; const promise = new Promise(r => { resolve
   let paused = false;
   const completions = [];
   const api = load('packages/api/src/clients/auth/api.ts', {
-    '@mixtape/auth/tokenStorage': { getAccessToken: () => access, setAccessToken: token => { access = token; }, clearAccessToken: () => { access = null; } },
+    '@mixtape/auth/tokenStorage': { getAccessToken: () => access, setAccessToken: token => { access = token; }, clearAccessToken: () => { access = null; }, expireSession: () => { access = null; } },
+    '@mixtape/auth/sessionLock': { acquireAuthCookieLock: async () => () => {} },
     '@mixtape/auth/rateLimiter': { checkRateLimit: () => ({isAllowed:true}), recordSuccess: () => {} },
     '@mixtape/api/lib/axiosInstance': { axiosInstance: { defaults: { headers: { common: {} } } } },
     '../../lib/socket': { pauseSocketForIdentityChange: () => { assert(!paused); paused = true; }, resumeSocketAfterIdentityChange: async () => { paused = false; } },

@@ -321,7 +321,7 @@ export default function UniversalDataTable<T extends BaseItem>({
   // Loading state
   if (isLoading) {
     return (
-      <Box>
+      <Box className="udt-loading" role="status">
         {title && (
           <HStack justify="space-between" align="center" mb={6}>
             <Heading size="lg" color="green.600">
@@ -348,10 +348,10 @@ export default function UniversalDataTable<T extends BaseItem>({
           bg={emptyStateBg}
         >
           <Text fontSize="lg" fontWeight="medium" color={textSecondary} mb={2}>
-            {emptyStateMessage || "Loading..."}
+            Loading...
           </Text>
           <Text color="gray.500">
-            {emptyStateSubtitle || "Please wait while we fetch your data"}
+            Please wait while we fetch your data
           </Text>
         </Box>
       </Box>
@@ -361,7 +361,7 @@ export default function UniversalDataTable<T extends BaseItem>({
   // Error state
   if (error) {
     return (
-      <Box>
+      <Box className="udt-error" role="alert">
         {title && (
           <HStack justify="space-between" align="center" mb={6}>
             <Heading size="lg" color="green.600">
@@ -388,10 +388,10 @@ export default function UniversalDataTable<T extends BaseItem>({
           bg={emptyStateBg}
         >
           <Text fontSize="lg" fontWeight="medium" color="red.500" mb={2}>
-            {emptyStateMessage || "Error loading data"}
+            Could not load data
           </Text>
           <Text color="gray.500">
-            {emptyStateSubtitle || error}
+            {error}
           </Text>
         </Box>
       </Box>

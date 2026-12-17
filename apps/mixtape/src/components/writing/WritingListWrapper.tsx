@@ -1501,17 +1501,19 @@ export default function WritingListWrapper({
         </Tabs.Content>
 
         <Tabs.Content value="drafts" className="wrl-drafts-content">
-          {draftsError && (
-            <Text role="alert" color="red.500" mb={3}>
-              Failed to load drafts. Please try again.
-            </Text>
-          )}
-          {groupingMode === "by-list" ? (
+          {draftsLoading ? (
+            <Text role="status" color={textSecondary}>Loading drafts...</Text>
+          ) : draftsError ? (
+            <Box className="wlw-drafts-error" role="alert">
+              <Text color="red.500" mb={3}>Could not load drafts. Please try again.</Text>
+              <Button onClick={refetch}>Try again</Button>
+            </Box>
+          ) : groupingMode === "by-list" ? (
             <UniversalDataTable<WorkingDocument>
               data={listDrafts}
               title=""
               isLoading={draftsLoading}
-              error={null}
+              error={draftsError ? "Could not load drafts. Please try again." : null}
               showAvatar={true}
               renderAvatar={(draft: WorkingDocument) => (
                 <Avatar.Root size="lg" bg={draft.is_collaborative ? "purple.100" : "gray.100"}>
@@ -1639,7 +1641,7 @@ export default function WritingListWrapper({
                           data={group.items}
                           title=""
                           isLoading={draftsLoading}
-                          error={null}
+                          error={draftsError ? "Could not load drafts. Please try again." : null}
                           showAvatar={true}
                           renderAvatar={(draft: WorkingDocument) => (
                             <Avatar.Root size="lg" bg={draft.is_collaborative ? "purple.100" : "gray.100"}>
@@ -1690,7 +1692,7 @@ export default function WritingListWrapper({
                     data={draftTagGroups.untagged}
                     title="Untagged"
                     isLoading={draftsLoading}
-                    error={null}
+                    error={draftsError ? "Could not load drafts. Please try again." : null}
                     showAvatar={true}
                     renderAvatar={(draft: WorkingDocument) => (
                       <Avatar.Root size="lg" bg={draft.is_collaborative ? "purple.100" : "gray.100"}>
@@ -1766,7 +1768,7 @@ export default function WritingListWrapper({
                           data={group.items}
                           title=""
                           isLoading={draftsLoading}
-                          error={null}
+                          error={draftsError ? "Could not load drafts. Please try again." : null}
                           showAvatar={true}
                           renderAvatar={(draft: WorkingDocument) => (
                             <Avatar.Root size="lg" bg={draft.is_collaborative ? "purple.100" : "gray.100"}>

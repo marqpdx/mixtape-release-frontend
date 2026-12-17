@@ -13,6 +13,23 @@
 
 let accessTokenCache: string | null = null;
 let accessTokenExpiry: number | null = null;
+// Expiring an access token does not end the cookie-backed session.
+let authenticatedSession = false;
+const expiryListeners = new Set<() => void>();
+
+export const hasAuthenticatedSession = (): boolean => authenticatedSession;
+
+export const onSessionExpired = (listener: () => void): (() => void) => {
+  expiryListeners.add(listener);
+  return () => { expiryListeners.delete(listener); };
+};
+
+/** Only call after explicit logout or a definitive refresh rejection. */
+export const expireSession = (): void => {
+  clearAccessToken();
+  authenticatedSession = false;
+  expiryListeners.forEach(listener => listener());
+};
 
 /**
  * Store access token in memory (NOT localStorage)
@@ -20,6 +37,7 @@ let accessTokenExpiry: number | null = null;
  * @param expiryTimestamp - Expiry time in milliseconds (NOT seconds)
  */
 export const setAccessToken = (token: string, expiryTimestamp: number) => {
+  authenticatedSession = true;
   accessTokenCache = token;
   accessTokenExpiry = expiryTimestamp;
 };

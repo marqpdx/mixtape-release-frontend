@@ -10,7 +10,8 @@
  */
 
 import { AuthResponse, LoginCredentials, RegisterData, UserIdentity, PermissionsData, TwoFactorChallenge, LoginStartResult, AuthCompletion, EnrollmentSetup } from '@mixtape/core/types/auth';
-import { getAccessToken, setAccessToken, clearAccessToken } from '@mixtape/auth/tokenStorage';
+import { getAccessToken, setAccessToken, clearAccessToken, expireSession } from '@mixtape/auth/tokenStorage';
+import { acquireAuthCookieLock } from '@mixtape/auth/sessionLock';
 import { checkRateLimit, recordSuccess } from '@mixtape/auth/rateLimiter';
 import { axiosInstance } from "@mixtape/api/lib/axiosInstance";
 
@@ -43,8 +44,10 @@ async function beginIdentitySwitch(): Promise<() => Promise<void>> {
   const pendingRefresh = refreshPromise;
   let releaseRefresh!: () => void;
   identityTransition = new Promise<void>((resolve) => { releaseRefresh = resolve; });
+  let releaseCookieLock = () => {};
   try {
     if (pendingRefresh) await pendingRefresh.catch(() => null);
+    releaseCookieLock = await acquireAuthCookieLock();
     identityGeneration += 1;
     const realtime = await import('../../lib/socket');
     realtime.pauseSocketForIdentityChange();
@@ -53,12 +56,14 @@ async function beginIdentitySwitch(): Promise<() => Promise<void>> {
     return async () => {
       // A reconnect may need an access refresh. Release that gate first, while
       // retaining the queue turn until this identity has finished reconnecting.
+      releaseCookieLock();
       identityTransition = null;
       releaseRefresh();
       try { await realtime.resumeSocketAfterIdentityChange(); }
       finally { releaseQueue(); }
     };
   } catch (error) {
+    releaseCookieLock();
     identityTransition = null;
     releaseRefresh();
     releaseQueue();
@@ -128,6 +133,7 @@ async function clearRefreshCookieBestEffort(): Promise<void> {
       method: "POST",
       headers: getHeaders(),
       credentials: "include",
+      signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(15_000) : undefined,
     });
     logAuthDebug('Refresh cookie clear completed', {
       url: LOGOUT_URL,
@@ -392,10 +398,15 @@ export async function register(data: RegisterData): Promise<void> {
  */
 let refreshPromise: Promise<string | null> | null = null;
 
-/**
- * Refresh access token using httpOnly refresh cookie
- * Uses singleton pattern to prevent concurrent refresh requests
- */
+/** A transport/server failure is retryable and does not prove the session ended. */
+export class AuthRecoveryError extends Error {
+  constructor(message = 'Could not restore your session. Check your connection and try again.') {
+    super(message);
+    this.name = 'AuthRecoveryError';
+  }
+}
+
+/** Recover with the HttpOnly cookie, once per tab and serially across tabs. */
 export async function refreshAccessToken(): Promise<string | null> {
   if (identityTransition) {
     await identityTransition;
@@ -405,67 +416,45 @@ export async function refreshAccessToken(): Promise<string | null> {
 
   const generation = identityGeneration;
   refreshPromise = (async () => {
+    const releaseCookieLock = await acquireAuthCookieLock();
     try {
-
-      const headers = getHeaders();
-      delete (headers as any)["Authorization"];
-
       const response = await fetch(REFRESH_URL, {
-        method: "POST",
-        headers: headers,
-        credentials: "include",
+        method: 'POST', headers: getHeaders(), credentials: 'include',
+        signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(15_000) : undefined,
       });
 
-      let data: AuthResponse | null = null;
-
-      try {
-        data = await response.json();
-      } catch {
-        // Non-JSON response; treat as failure
-        console.warn("Token refresh returned non-JSON response");
-      }
-
-      // Normalize null → {} so we can safely access fields
-      const safeData: AuthResponse & { code?: string } = (data || {}) as any;
-
-      if (!response.ok || !safeData.success) {
-        const code = safeData.code || "unknown";
-
-        if (code !== "no_refresh_cookie") {
-          console.warn("Token refresh failed:", code);
-        }
-
-        // An explicit authentication rejection includes revoked/expired durable sessions.
-        if (response.status === 401 || response.status === 403) {
-          clearAccessToken();
-          await clearRefreshCookieBestEffort();
-        }
-
+      if (response.status === 401 || response.status === 403) {
+        // Keep cleanup inside the cookie lock so it cannot erase another tab's
+        // successful rotation or login. Tell React that its cached identity ended.
+        await clearRefreshCookieBestEffort();
+        expireSession();
         return null;
       }
+      if (!response.ok) throw new AuthRecoveryError();
 
-      if (!safeData.access || !safeData.access_expires) {
-        console.warn("Token refresh response missing access or access_expires");
-        clearAccessToken();
-        return null;
+      const data: AuthResponse = await response.json();
+      if (!data.success || !data.access || !Number.isFinite(data.access_expires)) {
+        throw new AuthRecoveryError();
       }
-
-      const expiresAt = safeData.access_expires * 1000;
       if (generation !== identityGeneration) return null;
-      setAccessToken(safeData.access, expiresAt);
-
-      return safeData.access;
+      setAccessToken(data.access, data.access_expires * 1000);
+      return data.access;
     } catch (error) {
-      console.error("Network error during token refresh:", error);
-      // On pure network errors, it’s reasonable NOT to clear tokens:
-      // user might just be offline.
-      return null;
+      // Do not erase the cookie or cached identity on offline/5xx/malformed replies.
+      if (error instanceof AuthRecoveryError) throw error;
+      throw new AuthRecoveryError();
     } finally {
-      refreshPromise = null;
+      releaseCookieLock();
     }
   })();
+  try { return await refreshPromise; }
+  finally { refreshPromise = null; }
+}
 
-  return refreshPromise;
+class IdentityRequestError extends Error {
+  constructor(readonly status: number) {
+    super(`Failed to fetch user identity: ${status}`);
+  }
 }
 
 /**
@@ -499,7 +488,7 @@ export async function fetchUserIdentity(token?: string): Promise<UserIdentity> {
     if (response.status === 401) {
       clearAccessToken();
     }
-    throw new Error(`Failed to fetch user identity: ${response.status}`);
+    throw new IdentityRequestError(response.status);
   }
 
   const userData: UserIdentity = await response.json();
@@ -528,7 +517,7 @@ export async function logout(): Promise<void> {
   } catch (error) {
     console.error('Error calling logout endpoint:', error);
   } finally {
-    clearAccessToken();
+    expireSession();
     delete axiosInstance.defaults.headers.common["Authorization"];
     csrfToken = null;
     await finishSwitch();
@@ -540,25 +529,23 @@ export async function logout(): Promise<void> {
  * Attempts token refresh if access token is missing
  */
 export async function checkAuth(): Promise<UserIdentity | null> {
+  let accessToken = getAccessToken() || await refreshAccessToken();
+  if (!accessToken) return null;
   try {
-    // Check if we have an access token in memory
-    let accessToken = getAccessToken();
-
-    // If no token, try to refresh from httpOnly cookie
-    if (!accessToken) {
-      accessToken = await refreshAccessToken();
-
-      if (!accessToken) {
+    return await fetchUserIdentity(accessToken);
+  } catch (error) {
+    if (!(error instanceof IdentityRequestError) || error.status !== 401) throw error;
+    // The server can reject a locally unexpired token (revocation or clock skew).
+    accessToken = await refreshAccessToken();
+    if (!accessToken) return null;
+    try { return await fetchUserIdentity(accessToken); }
+    catch (retryError) {
+      if (retryError instanceof IdentityRequestError && retryError.status === 401) {
+        expireSession();
         return null;
       }
+      throw retryError;
     }
-
-    // Fetch user identity with valid token
-    return await fetchUserIdentity(accessToken);
-
-  } catch (error) {
-    console.error('Auth check failed:', error);
-    return null;
   }
 }
 

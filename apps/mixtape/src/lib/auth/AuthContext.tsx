@@ -2,15 +2,17 @@
 
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback, useRef } from 'react';
 import { UserIdentity, LoginCredentials, RegisterData, AuthCompletion } from '@mixtape/core/types/auth';
 import * as authApi from '@mixtape/api/clients/auth/api';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
+import { getAccessToken, onSessionExpired } from '@mixtape/auth/tokenStorage';
 
 interface AuthContextType {
   user: UserIdentity | null;
   isLoading: boolean;
+  authError?: string | null;
   isAuthenticated: boolean;
   login: (credentials: LoginCredentials) => Promise<UserIdentity>;
   verifyLogin: (challenge: string, code: string, method?: 'totp' | 'recovery') => Promise<AuthCompletion>;
@@ -47,48 +49,75 @@ export const safeRedirect = (value: string | null, fallback = "/dashboard") => {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserIdentity | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const pendingCheck = useRef<Promise<void> | null>(null);
+  const identityVersion = useRef(0);
   const router = useRouter();
   const queryClient = useQueryClient();
 
-  // Initialize CSRF and check authentication status on mount
-  useEffect(() => {
-    // Initialize CSRF protection
-    authApi.initializeCsrf();
-
-    // Skip auth check if this is a logout redirect (cookies being deleted)
-    // Check both current URL and window.location for the logout flag
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('logout') === 'true') {
-        console.log('[AuthContext] Skipping auth check - logout in progress');
+  const checkAuthStatus = useCallback((): Promise<void> => {
+    if (pendingCheck.current) return pendingCheck.current;
+    const version = identityVersion.current;
+    const check = (async () => {
+      try {
+        const userData = await authApi.checkAuth();
+        if (version !== identityVersion.current) return;
+        setUser(userData);
+        setAuthError(null);
+      } catch {
+        if (version !== identityVersion.current) return;
+        // Keep the identity and mounted editor on transient failures.
+        setAuthError('Could not check your session. Check your connection and try again.');
+      } finally {
         setIsLoading(false);
-        return;
       }
-    }
-
-    // Check auth status
-    checkAuthStatus();
+    })();
+    pendingCheck.current = check;
+    void check.finally(() => { pendingCheck.current = null; });
+    return check;
   }, []);
 
-  const checkAuthStatus = async () => {
-    try {
-      setIsLoading(true);
-      const userData = await authApi.checkAuth();
-      setUser(userData);
-    } catch {
-      // Silent fail - user just not authenticated
-      setUser(null);
-    } finally {
+  useEffect(() => onSessionExpired(() => {
+    identityVersion.current += 1;
+    setUser(null);
+    setAuthError(null);
+    setIsLoading(false);
+    queryClient.clear();
+  }), [queryClient]);
+
+  useEffect(() => {
+    void authApi.initializeCsrf();
+    if (new URLSearchParams(window.location.search).get('logout') === 'true') {
       setIsLoading(false);
+      return;
     }
-  };
+    void checkAuthStatus();
+  }, [checkAuthStatus]);
+
+  useEffect(() => {
+    const recover = () => {
+      if (document.visibilityState === 'visible' && !getAccessToken() && (user || authError)) {
+        void checkAuthStatus();
+      }
+    };
+    window.addEventListener('focus', recover);
+    window.addEventListener('online', recover);
+    document.addEventListener('visibilitychange', recover);
+    return () => {
+      window.removeEventListener('focus', recover);
+      window.removeEventListener('online', recover);
+      document.removeEventListener('visibilitychange', recover);
+    };
+  }, [checkAuthStatus, user, authError]);
 
   const login = useCallback(async (credentials: LoginCredentials) => {
+    identityVersion.current += 1;
     try {
       console.log('[AuthContext] Login started');
       const userData = await authApi.login(credentials);
       console.log('[AuthContext] Login successful, setting user:', userData.email);
       setUser(userData);
+      setAuthError(null);
       console.log('[AuthContext] User state updated');
       // Note: Redirect is handled by the calling component
       return userData;
@@ -99,8 +128,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const verifyLogin = useCallback(async (challenge: string, code: string, method: 'totp' | 'recovery' = 'totp') => {
+    identityVersion.current += 1;
     const result = await authApi.completeLoginChallenge(challenge, code, method);
     setUser(result.user);
+    setAuthError(null);
     return result;
   }, []);
 
@@ -115,6 +146,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [router]);
 
   const logout = useCallback(async () => {
+    identityVersion.current += 1;
     try {
       await authApi.logout();
       setUser(null);
@@ -128,14 +160,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [router]);
 
-  const refreshUser = useCallback(async () => {
-    try {
-      const userData = await authApi.fetchUserIdentity();
-      setUser(userData);
-    } catch {
-      setUser(null);
-    }
-  }, []);
+  const refreshUser = checkAuthStatus;
 
   const refreshPermissions = useCallback(async () => {
     try {
@@ -154,6 +179,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const assumeUser = useCallback(async (username: string) => {
+    identityVersion.current += 1;
     await queryClient.cancelQueries();
     queryClient.clear();
     const identity = await authApi.assumeUser(username);
@@ -163,6 +189,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   const exitAssumeUser = useCallback(async () => {
+    identityVersion.current += 1;
     await queryClient.cancelQueries();
     queryClient.clear();
     const identity = await authApi.exitAssumeUser();
@@ -192,6 +219,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value: AuthContextType = {
     user,
     isLoading,
+    authError,
     isAuthenticated: !!user,
     login,
     verifyLogin,
