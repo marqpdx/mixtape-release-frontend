@@ -105,3 +105,24 @@ ul.work .w{display:block;color:var(--soft);font-size:13px}
 .member{display:flex;flex-direction:column;gap:8px}
 .who{font-size:15px;color:var(--ink)}
 .frame:hover .tools,.frame:hover .resize{opacity:.9}
+/* Tabs and the Projects tab (CTO, 2026-12-19) */
+.tabs{display:flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:99px;font-size:13px}
+.tabs a{padding:2px 12px;border-radius:99px;text-decoration:none;color:var(--soft)}
+.tabs a.on{background:var(--ink);color:var(--bg)}
+.pspace{min-height:100vh;display:flex;flex-direction:column}
+.pmain{padding:18px clamp(12px,2vw,28px);display:flex;flex-direction:column;gap:28px}
+.project{display:flex;flex-direction:column;gap:14px}
+.phead h2{font-size:24px}
+.intent{margin:4px 0;font-size:16px;max-width:70ch}
+.plane{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))}
+.needs,.gates{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.needs h4,.gates h4{margin-bottom:8px}
+.needs .askline p{margin:0 0 2px}
+.lanes{display:grid;gap:10px;grid-template-columns:repeat(5,minmax(180px,1fr));overflow-x:auto}
+.lane{background:var(--col);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:80px}
+.lane h4 .n{font-variant-numeric:tabular-nums;opacity:.7;margin-left:4px}
+.lane-done .unit{opacity:.75}
+.unit{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px}
+.unit .uid{font-family:var(--font-head),sans-serif;font-weight:600;font-size:14px}
+.unit .utext{font-size:13px;line-height:1.35}
+.unit .meta{font-size:12px}

@@ -310,6 +310,7 @@ export default function Field({ board }: { board: Board }) {
     <div className="space">
       <header className="bar">
         <strong>Puddlejump board</strong>
+        <nav className="tabs"><a href="/" className="on">Agents</a><a href="/projects">Projects</a></nav>
         <label className="meta">
           Density {density}%
           <input type="range" min={20} max={80} step={5} value={density} onChange={(e) => setDensity(Number(e.target.value))} />
