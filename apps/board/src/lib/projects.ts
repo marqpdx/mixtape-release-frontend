@@ -71,7 +71,8 @@ export function loadProjects(): Project[] {
     const gates: Gate[] = table(md, /Gates/i).map((r) => ({
       gate: plain(r.gate ?? ""), signs: plain(r["who signs"] ?? ""), target: plain(r.target ?? ""), state: plain(r.state ?? ""),
     }));
-    const waiting = plain(md.match(/\*\*Waiting on the CTO now:\*\*([^\n]*)/)?.[1] ?? "").split(/\s\*?\*?Waiting on L|\sSettled/)[0];
+    // "**Waiting on the CTO now:**" or "**Waiting on the CTO now (date):**"; only the current part
+    const waiting = plain(md.match(/\*\*Waiting on the CTO now[^*]*\*\*:?([^\n]*)/)?.[1] ?? "").split(/\s\*?\*?Waiting on L|\sSettled|\sEarlier:/)[0];
     return [{
       slug: String(data.slug ?? slug), title: String(data.title ?? slug), intent: String(data.intent ?? data.goal ?? ""),
       client: String(data.client ?? ""), orchestrator: String(data.orchestrator ?? "Puddlejump"),

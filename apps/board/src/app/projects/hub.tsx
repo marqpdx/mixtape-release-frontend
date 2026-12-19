@@ -86,6 +86,19 @@ function Reply({ text, id, marks, mark, letsDo, hold }: {
   );
 }
 
+// Unit families: the letters after the prefix (P-B1 → B). Named by the tracker's legend when it
+// has one, else by the first unit's opening words.
+function families(units: Unit[]) {
+  const m = new Map<string, { key: string; title: string; done: number; total: number }>();
+  for (const u of units) {
+    const k = u.id.match(/^[A-Z]+-([A-Z]+|\d+)/)?.[1] ?? u.id;
+    const f = m.get(k) ?? { key: k, title: u.unit.split(/[:(;]/)[0].slice(0, 60), done: 0, total: 0 };
+    f.total++; if (u.mark === "✅") f.done++;
+    m.set(k, f);
+  }
+  return [...m.values()];
+}
+
 function Chat({ p, d, resetWidth, draft, setDraft, letsDo, hold, box }: {
   p: Project; d: ReturnType<typeof useDialogue>; resetWidth: () => void;
   draft: string; setDraft: (s: string) => void; letsDo: (k: Kind, t: string) => void;
@@ -166,6 +179,9 @@ export default function Hub({ p }: { p: Project }) {
   const saveHolds = (h: Held[]) => { setHolds(h); localStorage.setItem(holdKey, JSON.stringify(h)); };
   const hold = (key: string, kind: Kind, text: string) => { if (!holds.some((h) => h.key === key)) saveHolds([...holds, { key, kind, text, at: new Date().toISOString().slice(0, 16).replace("T", " ") }]); };
   const [unit, setUnit] = useState<Unit | null>(null);
+  const [fold, setFoldS] = useState(false);
+  useEffect(() => { setFoldS(localStorage.getItem("board.panelsFolded") === "1"); }, []);
+  const setFold = (v: boolean) => { setFoldS(v); localStorage.setItem("board.panelsFolded", v ? "1" : "0"); };
   // the divider between board and chat drags left and right; the width stays in this browser
   const [dockW, setDockW] = useState(420);
   useEffect(() => { const w = Number(localStorage.getItem("board.dockWidth")); if (w) setDockW(w); }, []);
@@ -197,37 +213,55 @@ export default function Hub({ p }: { p: Project }) {
           </p>
         </header>
 
-        <div className="plane">
-          <div className="needs">
-            <h4>Needs you</h4>
-            {needs.length ? needs.map((n, i) => (
+        {(() => {
+          // Panels (CTO, 2026-12-19): a box with nothing in it recedes to a pill; the rest fill.
+          const open = p.units.filter((u) => u.mark !== "✅");
+          const done = p.units.length - open.length;
+          const gatesDone = p.gates.filter((g) => g.state.includes("✅")).length;
+          const span = p.starts && p.ends ? (Date.parse(p.ends) - Date.parse(p.starts)) / 864e5 : 0;
+          const gone = p.starts ? Math.max(0, (Date.now() - Date.parse(p.starts)) / 864e5) : 0;
+          const team = Array.from(new Set([...p.team, ...open.map((u) => u.agent.split(/[\s(→,]/)[0]).filter((n) => /^[A-Z][a-z]+$/.test(n))]));
+          const agents = team.map((name) => ({ name, units: open.filter((u) => u.agent.toLowerCase().includes(name.toLowerCase())) }));
+          const boxes = [
+            { key: "needs", label: "Needs you", n: needs.length, body: needs.map((n, i) => (
               <div className="askline" key={i}>
                 <p>{n.title}</p><code>{n.where}</code>
                 <div className="acts"><button className="btn" disabled={d.busy} onClick={() => d.send(`Needs you: ${n.title}\n(from ${n.where})`)}>Discuss with {p.orchestrator}</button></div>
-              </div>
-            )) : <p className="empty">Nothing waiting on you.</p>}
-          </div>
-          {p.gates.length > 0 && (
-            <div className="gates">
-              <h4>Gates</h4>
-              <ul className="work">
-                {p.gates.map((g) => <li key={g.gate}><span className="d">{g.target}</span><span>{g.gate}<span className="w">{g.signs} · {g.state}</span></span></li>)}
-              </ul>
-            </div>
-          )}
-          <div className="holds">
-            <h4>On hold <span className="n">{holds.length}</span></h4>
-            {holds.length ? holds.map((h) => (
+              </div>)) },
+            { key: "agents", label: "Assigned agents", n: agents.filter((a) => a.units.length).length, body: agents.filter((a) => a.units.length).map((a) => (
+              <div className="agentline" key={a.name}>
+                <strong>{a.name}</strong>
+                <span>{a.units.map((u) => <button className="uchip" key={u.id} onClick={() => setUnit(u)} title={u.unit}>{u.mark} {u.id}</button>)}</span>
+              </div>)) },
+            { key: "holds", label: "On hold", n: holds.length, body: holds.map((h) => (
               <div className={`hline ${h.kind}`} key={h.key}>
                 <p><span className="hk">{KINDS.find((x) => x.kind === h.kind)?.label}</span> {h.text}</p>
                 <div className="acts">
                   <button className="ib do" onClick={() => letsDo(h.kind, h.text)}>Let&apos;s do</button>
                   <button className="ib" onClick={() => saveHolds(holds.filter((x) => x.key !== h.key))} title="Done with it: take it off the list">Clear</button>
                 </div>
-              </div>
-            )) : <p className="empty">Nothing held. Hold an item in {p.orchestrator}&apos;s reply to keep it here.</p>}
-          </div>
-        </div>
+              </div>)) },
+            { key: "gates", label: "Gates", n: p.gates.length, body: [
+              <ul className="work" key="g">{p.gates.map((g) => <li key={g.gate}><span className="d">{g.target}</span><span>{g.gate}<span className="w">{g.signs} · {g.state}</span></span></li>)}</ul>] },
+            { key: "stats", label: "Stats", n: p.units.length, body: [
+              <div className="stats" key="s">
+                <div className="stat"><span className="big2">{done}/{p.units.length}</span><span className="meta">units done (today&apos;s list; it grows)</span></div>
+                <div className="stat"><span className="big2">{gatesDone}/{p.gates.length}</span><span className="meta">gates passed</span></div>
+                {span > 0 && <div className="stat"><span className="big2">{Math.round(gone)}/{Math.round(span)}</span><span className="meta">days of the plan</span></div>}
+                <div className="bar2">{STATES.map((st) => { const c = p.units.filter((u) => u.mark === st.mark).length; return c ? <span key={st.mark} style={{ flex: c }} className={`seg s${STATES.indexOf(st)}`} title={`${st.name}: ${c}`}>{st.mark}{c}</span> : null; })}</div>
+                <div className="fams">{families(p.units).map((f) => <span className="fam" key={f.key} title={f.title}><b>{f.key}</b> {f.done}/{f.total}</span>)}</div>
+              </div>] },
+          ];
+          const full = boxes.filter((b) => b.n > 0), empty = boxes.filter((b) => b.n === 0);
+          return (<>
+            <div className="pillbar">
+              {empty.map((b) => <span className="pill" key={b.key}>{b.label} · 0</span>)}
+              <span className="grow" />
+              <button className="btn" onClick={() => setFold(!fold)}>{fold ? `Show panels (${full.length})` : "Hide panels"}</button>
+            </div>
+            {!fold && <div className="plane">{full.map((b) => <div className={`panel ${b.key}`} key={b.key}><h4>{b.label} <span className="n">{b.n}</span></h4>{b.body}</div>)}</div>}
+          </>);
+        })()}
 
         <div className="lanes">
           {STATES.map((s) => {
