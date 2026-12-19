@@ -89,8 +89,19 @@ ul.work .w{display:block;color:var(--soft);font-size:13px}
 .tile:hover .resize{opacity:.8}
 .tools{right:20px}
 .field.unmeasured .tile{transition:none;visibility:hidden}
-/* Bundles: one tile for a relay pair */
-.tile .relay{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;opacity:.8;margin-top:2px}
+/* Bundles: a labelled frame holding its members' own tiles (CTO, 2026-12-19) */
+.frame{position:absolute;border:1.5px dashed var(--soft);border-radius:14px;background:color-mix(in oklch,transparent 94%,var(--ink));
+  cursor:grab;user-select:none;touch-action:none;transition:left .35s ease,top .35s ease,width .35s ease,height .35s ease,opacity .2s}
+.frame.dragging{transition:none;cursor:grabbing;z-index:2}
+.frame.target{border-style:solid;border-color:var(--orch);background:color-mix(in oklch,transparent 88%,var(--orch))}
+.frame.hidden{opacity:0;pointer-events:none}
+.frame .legend{position:absolute;left:12px;top:-11px;padding:0 6px;background:var(--bg);color:var(--soft);font-size:13px;font-weight:600;line-height:20px;
+  border-radius:6px;max-width:calc(100% - 24px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frame input.legend{font:inherit;font-size:13px;font-weight:600;border:1px solid var(--line);color:var(--ink);outline:none}
+.frame .drop{position:absolute;inset:0;display:grid;place-items:center;margin:0;pointer-events:none}
+.tile{z-index:1}
+.tile.inframe{transition:left .35s ease,top .35s ease,width .35s ease,height .35s ease,background-color 1s}
+.frame.dragging~.tile.inframe{transition:none}
 .member{display:flex;flex-direction:column;gap:8px}
-.member+.member{border-top:1px solid var(--line);padding-top:12px}
 .who{font-size:15px;color:var(--ink)}
+.frame:hover .tools,.frame:hover .resize{opacity:.9}
