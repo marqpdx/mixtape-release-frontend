@@ -88,3 +88,4 @@ ul.work .w{display:block;color:var(--soft);font-size:13px}
   background:linear-gradient(135deg,transparent 50%,currentColor 50% 60%,transparent 60% 70%,currentColor 70% 80%,transparent 80%);opacity:.35}
 .tile:hover .resize{opacity:.8}
 .tools{right:20px}
+.field.unmeasured .tile{transition:none;visibility:hidden}

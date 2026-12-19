@@ -9,7 +9,8 @@
 // - Density: how much of the field the tiles may fill (default 45%).
 // - Light / dark / auto.
 // - Double-click opens an agent to ~90% of the field; the others shrink to their
-//   nearest inner edge (top, left or right). Click one to switch; Esc returns.
+//   nearest of the left, bottom and right edges, and the panel takes the top. Click one
+//   to switch; Esc returns.
 // Heat and role colours (phase 2) are held back until the CTO sets colours.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { DndContext, PointerSensor, useDraggable, useSensor, useSensors, type DragEndEvent, type DragMoveEvent } from "@dnd-kit/core";
@@ -115,6 +116,7 @@ export default function Field({ board }: { board: Board }) {
   const inactive = agents.filter((a) => a.status !== "active").length;
   const fieldRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ W: 1200, H: 700 });
+  const [measured, setMeasured] = useState(false);
   const [density, setDensity] = useStored("board.coverage", 45);
   const [places, setPlaces] = useStored<Places>("board.places", {});
   const [looks, setLooks] = useStored<Record<string, Look>>("board.looks", {});
@@ -126,7 +128,7 @@ export default function Field({ board }: { board: Board }) {
   useEffect(() => {
     const el = fieldRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setSize({ W: el.clientWidth, H: el.clientHeight }));
+    const ro = new ResizeObserver(() => { setSize({ W: el.clientWidth, H: el.clientHeight }); requestAnimationFrame(() => setMeasured(true)); });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -163,29 +165,31 @@ export default function Field({ board }: { board: Board }) {
     rest.set(keyOf(a), p ? { x: clamp(p.fx * W, 0, W - w), y: clamp(p.fy * H, 0, H - h), w, h } : slots[i]);
   });
 
-  // expanded: panel at ~90%; the others to their nearest inner edge
-  const panel: Rect = { x: W * 0.07, y: H * 0.08, w: W * 0.86, h: H * 0.9 };
+  // expanded: the panel takes the top of the field; the others shrink to their
+  // nearest of the left, bottom and right edges (CTO, 2026-12-19)
+  const side = Math.max(70, W * 0.07), foot = Math.max(44, H * 0.08);
+  const panel: Rect = { x: side, y: 8, w: W - 2 * side, h: H - foot - 16 };
   const minis = new Map<string, Rect>();
   if (open) {
-    const edges: Record<"top" | "left" | "right", { k: string; along: number }[]> = { top: [], left: [], right: [] };
+    const edges: Record<"left" | "bottom" | "right", { k: string; along: number }[]> = { left: [], bottom: [], right: [] };
     for (const a of agents) {
       const k = keyOf(a);
       if (k === open) continue;
       const r = rest.get(k)!;
       const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
-      const d = { top: cy, left: cx, right: W - cx };
-      const e = (Object.keys(d) as (keyof typeof d)[]).reduce((m, k2) => (d[k2] < d[m] ? k2 : m), "top");
-      edges[e].push({ k, along: e === "top" ? cx : cy });
+      const d = { left: cx, bottom: H - cy, right: W - cx };
+      const e = (Object.keys(d) as (keyof typeof d)[]).reduce((m, k2) => (d[k2] < d[m] ? k2 : m), "left");
+      edges[e].push({ k, along: e === "bottom" ? cx : cy });
     }
-    const topH = panel.y - 10, sideW = panel.x - 10;
-    edges.top.sort((p, q) => p.along - q.along).forEach(({ k }, i, arr) => {
-      const span = (W - 2 * panel.x) / Math.max(1, arr.length);
-      minis.set(k, { x: panel.x + i * span + 3, y: 5, w: Math.min(span - 6, 170), h: topH });
+    const footY = panel.y + panel.h + 6, footH = H - footY - 6;
+    edges.bottom.sort((p, q) => p.along - q.along).forEach(({ k }, i, arr) => {
+      const span = panel.w / Math.max(1, arr.length);
+      minis.set(k, { x: panel.x + i * span + 3, y: footY, w: Math.min(span - 6, 170), h: footH });
     });
-    for (const side of ["left", "right"] as const) {
-      edges[side].sort((p, q) => p.along - q.along).forEach(({ k }, i, arr) => {
-        const span = (H - panel.y) / Math.max(1, arr.length);
-        minis.set(k, { x: side === "left" ? 5 : W - 5 - sideW, y: panel.y + i * span + 3, w: sideW, h: Math.min(span - 6, 90) });
+    for (const s2 of ["left", "right"] as const) {
+      edges[s2].sort((p, q) => p.along - q.along).forEach(({ k }, i, arr) => {
+        const span = (H - 16) / Math.max(1, arr.length);
+        minis.set(k, { x: s2 === "left" ? 5 : W - side + 5, y: 8 + i * span, w: side - 10, h: Math.min(span - 6, 90) });
       });
     }
   }
@@ -238,7 +242,7 @@ export default function Field({ board }: { board: Board }) {
       </header>
 
       <DndContext sensors={sensors} onDragMove={onDragMove} onDragEnd={onDragEnd} onDragCancel={() => setLive(null)} autoScroll={false}>
-      <div className={`field ${open ? "opened" : ""}`} ref={fieldRef}>
+      <div className={`field ${open ? "opened" : ""} ${measured ? "measured" : "unmeasured"}`} ref={fieldRef}>
         {!open && <p className="hint">Drag to place · hover for size and colour · double-click to open · Esc returns</p>}
         {agents.map((a) => {
           const k = keyOf(a);
