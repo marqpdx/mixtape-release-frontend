@@ -126,3 +126,15 @@ ul.work .w{display:block;color:var(--soft);font-size:13px}
 .unit .uid{font-family:var(--font-head),sans-serif;font-weight:600;font-size:14px}
 .unit .utext{font-size:13px;line-height:1.35}
 .unit .meta{font-size:12px}
+/* New Project Dialogue (local runner) */
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);align-self:flex-start}
+.dlg{border:1px solid var(--line);background:var(--card);border-radius:12px;display:flex;flex-direction:column;max-width:860px;max-height:70vh}
+.dlg-head{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.dlg-body{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.say{white-space:pre-wrap;font-size:15px;line-height:1.45;padding:8px 12px;border-radius:10px;max-width:92%}
+.say.you{align-self:flex-end;background:var(--ink);color:var(--bg)}
+.say.pj{align-self:flex-start;background:var(--col)}
+.say.thinking{color:var(--soft);font-style:italic}
+.say.err{color:var(--red);border:1px solid var(--red)}
+.dlg-send{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--line);align-items:flex-end}
+.dlg-send textarea{flex:1;font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px;resize:vertical}
