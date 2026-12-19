@@ -39,6 +39,7 @@ export type Agent = {
   model: string;
   remit: string;
   tile?: TileDefaults;
+  pair?: string;
   status: string;
   current: string | null;
   flow: string;

@@ -89,3 +89,8 @@ ul.work .w{display:block;color:var(--soft);font-size:13px}
 .tile:hover .resize{opacity:.8}
 .tools{right:20px}
 .field.unmeasured .tile{transition:none;visibility:hidden}
+/* Bundles: one tile for a relay pair */
+.tile .relay{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;opacity:.8;margin-top:2px}
+.member{display:flex;flex-direction:column;gap:8px}
+.member+.member{border-top:1px solid var(--line);padding-top:12px}
+.who{font-size:15px;color:var(--ink)}

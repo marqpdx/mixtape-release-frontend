@@ -11,6 +11,8 @@
 // - Double-click opens an agent to ~90% of the field; the others shrink to their
 //   nearest of the left, bottom and right edges, and the panel takes the top. Click one
 //   to switch; Esc returns.
+// - Bundles: agents with the same roster `pair` share one tile (first case: Max2 and Max,
+//   a Claude Code / Codex relay pair on server hardening; CTO, 2026-12-19).
 // Heat and role colours (phase 2) are held back until the CTO sets colours.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { DndContext, PointerSensor, useDraggable, useSensor, useSensors, type DragEndEvent, type DragMoveEvent } from "@dnd-kit/core";
@@ -21,6 +23,8 @@ type Rect = { x: number; y: number; w: number; h: number };
 type Places = Record<string, { fx: number; fy: number }>;
 type Look = { bg?: string; fg?: string; scale?: number; aspect?: number };
 type Theme = "auto" | "light" | "dark";
+// A unit on the board: one agent, or a bundle of agents sharing roster `pair` (one tile).
+type Unit = { key: string; lead: AgentView; members: AgentView[] };
 
 const GAP = 16; // 14 + 15% (CTO, 2026-12-18)
 const ASPECT = 2.4;
@@ -114,6 +118,12 @@ function Lines({ rows, empty }: { rows: (Work | Upcoming)[]; empty: string }) {
 export default function Field({ board }: { board: Board }) {
   const agents = board.agents;
   const inactive = agents.filter((a) => a.status !== "active").length;
+  const units: Unit[] = [];
+  for (const a of agents) {
+    const u = a.pair ? units.find((x) => x.key === `pair:${a.pair}`) : undefined;
+    if (u) u.members.push(a);
+    else units.push({ key: a.pair ? `pair:${a.pair}` : keyOf(a), lead: a, members: [a] });
+  }
   const fieldRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ W: 1200, H: 700 });
   const [measured, setMeasured] = useState(false);
@@ -137,13 +147,13 @@ export default function Field({ board }: { board: Board }) {
   }, [theme]);
 
   // each tile's look: roster defaults, then this browser's changes
-  const lookOf = (a: AgentView) => {
-    const d = a.tile ?? {};
-    const l = looks[keyOf(a)] ?? {};
+  const lookOf = (u: Unit) => {
+    const d = u.lead.tile ?? {};
+    const l = looks[u.key] ?? {};
     return { bg: l.bg ?? d.bg, fg: l.fg ?? d.fg, scale: l.scale ?? d.scale ?? 1, aspect: l.aspect ?? ASPECT };
   };
-  const setLook = (a: AgentView, patch: Look | null) => {
-    const k = keyOf(a);
+  const setLook = (u: Unit, patch: Look | null) => {
+    const k = u.key;
     const next = { ...looks };
     if (patch === null) delete next[k]; else next[k] = { ...next[k], ...patch };
     setLooks(next);
@@ -151,18 +161,18 @@ export default function Field({ board }: { board: Board }) {
 
   // sizes from density: the tiles together fill `density`% of the field
   const { W, H } = size;
-  const units = agents.reduce((n, a) => n + lookOf(a).scale ** 2, 0) || 1;
-  const baseW = clamp(Math.sqrt(((W * H * density) / 100 / units) * ASPECT), 120, 460);
-  const sized = agents.map((a) => {
-    const { scale: s, aspect } = lookOf(a);
-    return { w: Math.min(baseW * s, W - 2 * GAP), h: Math.min((baseW * s) / aspect, H - 2 * GAP), anchored: a.tile?.anchor === "top-right" };
+  const area = units.reduce((n, u) => n + lookOf(u).scale ** 2, 0) || 1;
+  const baseW = clamp(Math.sqrt(((W * H * density) / 100 / area) * ASPECT), 120, 460);
+  const sized = units.map((u) => {
+    const { scale: s, aspect } = lookOf(u);
+    return { w: Math.min(baseW * s, W - 2 * GAP), h: Math.min((baseW * s) / aspect, H - 2 * GAP), anchored: u.lead.tile?.anchor === "top-right" };
   });
   const slots = layout(sized, W, H);
   const rest = new Map<string, Rect>();
-  agents.forEach((a, i) => {
-    const p = places[keyOf(a)];
+  units.forEach((u, i) => {
+    const p = places[u.key];
     const { w, h } = sized[i];
-    rest.set(keyOf(a), p ? { x: clamp(p.fx * W, 0, W - w), y: clamp(p.fy * H, 0, H - h), w, h } : slots[i]);
+    rest.set(u.key, p ? { x: clamp(p.fx * W, 0, W - w), y: clamp(p.fy * H, 0, H - h), w, h } : slots[i]);
   });
 
   // expanded: the panel takes the top of the field; the others shrink to their
@@ -172,8 +182,8 @@ export default function Field({ board }: { board: Board }) {
   const minis = new Map<string, Rect>();
   if (open) {
     const edges: Record<"left" | "bottom" | "right", { k: string; along: number }[]> = { left: [], bottom: [], right: [] };
-    for (const a of agents) {
-      const k = keyOf(a);
+    for (const u of units) {
+      const k = u.key;
       if (k === open) continue;
       const r = rest.get(k)!;
       const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
@@ -208,7 +218,7 @@ export default function Field({ board }: { board: Board }) {
     const isResize = id.startsWith("resize:");
     const k = isResize ? id.slice(7) : id;
     const r = rest.get(k);
-    const a = agents.find((x) => keyOf(x) === k);
+    const a = units.find((x) => x.key === k);
     if (!r || !a) return;
     if (isResize) {
       const w = clamp(r.w + e.delta.x, 100, W - r.x), h = clamp(r.h + e.delta.y, 44, H - r.y);
@@ -244,9 +254,11 @@ export default function Field({ board }: { board: Board }) {
       <DndContext sensors={sensors} onDragMove={onDragMove} onDragEnd={onDragEnd} onDragCancel={() => setLive(null)} autoScroll={false}>
       <div className={`field ${open ? "opened" : ""} ${measured ? "measured" : "unmeasured"}`} ref={fieldRef}>
         {!open && <p className="hint">Drag to place · hover for size and colour · double-click to open · Esc returns</p>}
-        {agents.map((a) => {
-          const k = keyOf(a);
-          const look = lookOf(a);
+        {units.map((u) => {
+          const a = u.lead;
+          const k = u.key;
+          const bundled = u.members.length > 1;
+          const look = lookOf(u);
           const isOpen = k === open;
           const moving = live?.id === k, resizing = live?.id === `resize:${k}`;
           const dragging = moving || resizing;
@@ -257,58 +269,69 @@ export default function Field({ board }: { board: Board }) {
             : base;
           const mini = !!open && !isOpen;
           const Emblem = a.tile?.emblem ? EMBLEMS[a.tile.emblem] : undefined;
-          const items = board.needsYou.filter((i) => i.from === a.name);
+          
           const colour = isOpen ? {} : { background: look.bg, color: look.fg };
           return (
             <Tile
               key={k}
               id={k}
               disabled={!!open}
-              className={`tile ${isOpen ? "open" : ""} ${mini ? "mini" : ""} ${dragging ? "dragging" : ""} ${a.status !== "active" ? "inactive" : ""} ${look.fg ? "inked" : ""}`}
+              className={`tile ${isOpen ? "open" : ""} ${mini ? "mini" : ""} ${dragging ? "dragging" : ""} ${u.members.every((m) => m.status !== "active") ? "inactive" : ""} ${bundled ? "bundle" : ""} ${look.fg ? "inked" : ""}`}
               style={{ left: r.x, top: r.y, width: r.w, height: r.h, ...colour }}
               onDoubleClick={() => { if (!open) { setLive(null); setOpen(k); } }}
               onClick={() => mini && setOpen(k)}
-              title={mini ? `${a.name}: click to switch` : undefined}
+              title={mini ? `${u.members.map((m) => m.name).join(" · ")}: click to switch` : undefined}
             >
               <h3 className="name">
                 {Emblem && <Emblem size={mini ? 14 : 18} stroke={1.75} aria-label={a.tile?.emblem} />}
-                {a.name}
+                {u.members.map((m) => m.name).join(" · ")}
               </h3>
               {!mini && <div className="remit">{a.remit}</div>}
+              {!mini && !isOpen && bundled && (
+                <div className="relay">{u.members.map((m) => <span key={m.name}>{m.name}: {m.harness}</span>)}</div>
+              )}
 
               {!open && (
                 <div className="tools" onPointerDown={stop} onDoubleClick={stop}>
-                  <button onClick={() => setLook(a, { scale: round1(clamp(look.scale - 0.1, 0.5, 3)) })} title="Smaller by 10%">−</button>
+                  <button onClick={() => setLook(u, { scale: round1(clamp(look.scale - 0.1, 0.5, 3)) })} title="Smaller by 10%">−</button>
                   <span>{Math.round(look.scale * 100)}%</span>
-                  <button onClick={() => setLook(a, { scale: round1(clamp(look.scale + 0.1, 0.5, 3)) })} title="Larger by 10%">+</button>
-                  <label title="Background colour">bg<input type="color" value={look.bg ?? "#ffffff"} onChange={(e) => setLook(a, { bg: e.target.value })} /></label>
-                  <label title="Text colour">Aa<input type="color" value={look.fg ?? "#1b2324"} onChange={(e) => setLook(a, { fg: e.target.value })} /></label>
-                  {looks[k] && <button onClick={() => setLook(a, null)} title="Back to the roster's look">↺</button>}
+                  <button onClick={() => setLook(u, { scale: round1(clamp(look.scale + 0.1, 0.5, 3)) })} title="Larger by 10%">+</button>
+                  <label title="Background colour">bg<input type="color" value={look.bg ?? "#ffffff"} onChange={(e) => setLook(u, { bg: e.target.value })} /></label>
+                  <label title="Text colour">Aa<input type="color" value={look.fg ?? "#1b2324"} onChange={(e) => setLook(u, { fg: e.target.value })} /></label>
+                  {looks[k] && <button onClick={() => setLook(u, null)} title="Back to the roster's look">↺</button>}
                 </div>
               )}
               {!open && <ResizeHandle id={k} />}
 
               {isOpen && (
                 <div className="detail">
-                  <div className="meta">{a.model} · {a.harness} · {a.host} · <code>{a.cwd}</code></div>
-                  <div className="cols3">
-                    <div>
-                      <h4>Waiting on you</h4>
-                      {items.length ? items.map((i) => (
-                        <div className="askline" key={i.id}>
-                          <strong>{i.title}</strong> <span className="chip">{i.kind}</span>
-                          <p>{i.body}</p>
-                          <code>{i.re}</code>
+                  {u.members.map((m) => {
+                    const items = board.needsYou.filter((i) => i.from === m.name);
+                    return (
+                      <div className="member" key={m.name}>
+                        {bundled && <h4 className="who">{m.name}</h4>}
+                        <div className="meta">{m.model} · {m.harness} · {m.host} · <code>{m.cwd}</code></div>
+                        <div className="cols3">
+                          <div>
+                            <h4>Waiting on you</h4>
+                            {items.length ? items.map((i) => (
+                              <div className="askline" key={i.id}>
+                                <strong>{i.title}</strong> <span className="chip">{i.kind}</span>
+                                <p>{i.body}</p>
+                                <code>{i.re}</code>
+                              </div>
+                            )) : <p className="empty">Nothing.</p>}
+                          </div>
+                          <div><h4>Upcoming</h4><Lines rows={m.upcoming} empty="Nothing queued in the files." /></div>
+                          <div><h4>Recent</h4><Lines rows={m.recent} empty="No updates or trailed commits in 21 days." /></div>
                         </div>
-                      )) : <p className="empty">Nothing.</p>}
-                    </div>
-                    <div><h4>Upcoming</h4><Lines rows={a.upcoming} empty="Nothing queued in the files." /></div>
-                    <div><h4>Recent</h4><Lines rows={a.recent} empty="No updates or trailed commits in 21 days." /></div>
-                  </div>
+                      </div>
+                    );
+                  })}
                   <div className="dialogue">
                     <h4>Dialogue</h4>
                     <p className="empty">Not wired yet. Dialogue threads come after spike 1 (the runner on Cass); until then, answer in the agent&apos;s own session.</p>
-                    <textarea disabled placeholder={`Speak with ${a.name}…`} />
+                    <textarea disabled placeholder={`Speak with ${u.members.map((m) => m.name).join(" or ")}…`} />
                   </div>
                   <button className="btn close" onClick={close}>Back to the board (Esc)</button>
                 </div>
