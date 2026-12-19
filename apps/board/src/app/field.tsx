@@ -3,20 +3,22 @@
 // - Every roster agent is a tile: name and remit. Tiles sit along the inner edges
 //   (top from the top left, then left, right, bottom); an agent whose roster `tile`
 //   says `anchor: top-right` (Puddlejump, our Hildegard) holds the top right corner.
-// - Drag to place; per tile: − / + resize in 10% steps, background and text colour.
+// - Drag to place, drag the corner to resize (both through @dnd-kit/core, already used by
+//   apps/crossroads and apps/mixtape); per tile: − / + in 10% steps, background and text colour.
 //   These stay in this browser (localStorage) over the roster's `tile` defaults.
 // - Density: how much of the field the tiles may fill (default 45%).
 // - Light / dark / auto.
 // - Double-click opens an agent to ~90% of the field; the others shrink to their
 //   nearest inner edge (top, left or right). Click one to switch; Esc returns.
 // Heat and role colours (phase 2) are held back until the CTO sets colours.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { DndContext, PointerSensor, useDraggable, useSensor, useSensors, type DragEndEvent, type DragMoveEvent } from "@dnd-kit/core";
 import { IconGlobe } from "@tabler/icons-react";
 import type { AgentView, Board, Upcoming, Work } from "@/lib/sources";
 
 type Rect = { x: number; y: number; w: number; h: number };
 type Places = Record<string, { fx: number; fy: number }>;
-type Look = { bg?: string; fg?: string; scale?: number };
+type Look = { bg?: string; fg?: string; scale?: number; aspect?: number };
 type Theme = "auto" | "light" | "dark";
 
 const GAP = 16; // 14 + 15% (CTO, 2026-12-18)
@@ -72,6 +74,28 @@ function layout(sizes: { w: number; h: number; anchored: boolean }[], W: number,
   return out;
 }
 
+// A tile moves with its body and resizes with its corner handle; both are dnd-kit draggables.
+function Tile({ id, disabled, className, style, children, onDoubleClick, onClick, title }: {
+  id: string; disabled: boolean; className: string; style: React.CSSProperties; children: ReactNode;
+  onDoubleClick: () => void; onClick: () => void; title?: string;
+}) {
+  const { setNodeRef, listeners, attributes } = useDraggable({ id, disabled });
+  return (
+    <section ref={setNodeRef} {...listeners} {...attributes} role="group" tabIndex={-1}
+      className={className} style={style} onDoubleClick={onDoubleClick} onClick={onClick} title={title}>
+      {children}
+    </section>
+  );
+}
+function ResizeHandle({ id }: { id: string }) {
+  const { setNodeRef, listeners } = useDraggable({ id: `resize:${id}` });
+  return (
+    <span ref={setNodeRef} className="resize" title="Drag to resize"
+      onPointerDown={(e) => { listeners?.onPointerDown?.(e); e.stopPropagation(); }}
+      onDoubleClick={(e) => e.stopPropagation()} />
+  );
+}
+
 function Lines({ rows, empty }: { rows: (Work | Upcoming)[]; empty: string }) {
   if (!rows.length) return <p className="empty">{empty}</p>;
   return (
@@ -96,7 +120,8 @@ export default function Field({ board }: { board: Board }) {
   const [looks, setLooks] = useStored<Record<string, Look>>("board.looks", {});
   const [theme, setTheme] = useStored<Theme>("board.theme", "auto");
   const [open, setOpen] = useState<string | null>(null);
-  const [drag, setDrag] = useState<{ key: string; dx: number; dy: number; x: number; y: number; moved: boolean } | null>(null);
+  const [live, setLive] = useState<{ id: string; dx: number; dy: number } | null>(null);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
   useEffect(() => {
     const el = fieldRef.current;
@@ -113,7 +138,7 @@ export default function Field({ board }: { board: Board }) {
   const lookOf = (a: AgentView) => {
     const d = a.tile ?? {};
     const l = looks[keyOf(a)] ?? {};
-    return { bg: l.bg ?? d.bg, fg: l.fg ?? d.fg, scale: l.scale ?? d.scale ?? 1 };
+    return { bg: l.bg ?? d.bg, fg: l.fg ?? d.fg, scale: l.scale ?? d.scale ?? 1, aspect: l.aspect ?? ASPECT };
   };
   const setLook = (a: AgentView, patch: Look | null) => {
     const k = keyOf(a);
@@ -126,10 +151,9 @@ export default function Field({ board }: { board: Board }) {
   const { W, H } = size;
   const units = agents.reduce((n, a) => n + lookOf(a).scale ** 2, 0) || 1;
   const baseW = clamp(Math.sqrt(((W * H * density) / 100 / units) * ASPECT), 120, 460);
-  const baseH = baseW / ASPECT;
   const sized = agents.map((a) => {
-    const s = lookOf(a).scale;
-    return { w: Math.min(baseW * s, W - 2 * GAP), h: Math.min(baseH * s, H - 2 * GAP), anchored: a.tile?.anchor === "top-right" };
+    const { scale: s, aspect } = lookOf(a);
+    return { w: Math.min(baseW * s, W - 2 * GAP), h: Math.min((baseW * s) / aspect, H - 2 * GAP), anchored: a.tile?.anchor === "top-right" };
   });
   const slots = layout(sized, W, H);
   const rest = new Map<string, Rect>();
@@ -173,22 +197,22 @@ export default function Field({ board }: { board: Board }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [close]);
 
-  const onDown = (e: React.PointerEvent, a: AgentView) => {
-    if (open || e.button !== 0) return;
-    const r = rest.get(keyOf(a))!;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    setDrag({ key: keyOf(a), dx: e.clientX - r.x, dy: e.clientY - r.y, x: r.x, y: r.y, moved: false });
-  };
-  const onMove = (e: React.PointerEvent) => {
-    if (!drag) return;
-    if (open || e.buttons === 0) { setDrag(null); return; } // no stuck drags
-    const r = rest.get(drag.key)!;
-    const x = clamp(e.clientX - drag.dx, 0, W - r.w), y = clamp(e.clientY - drag.dy, 0, H - r.h);
-    setDrag({ ...drag, x, y, moved: drag.moved || Math.hypot(x - drag.x, y - drag.y) > 4 });
-  };
-  const onUp = () => {
-    if (drag?.moved) setPlaces({ ...places, [drag.key]: { fx: drag.x / W, fy: drag.y / H } });
-    setDrag(null);
+  const onDragMove = (e: DragMoveEvent) => setLive({ id: String(e.active.id), dx: e.delta.x, dy: e.delta.y });
+  const onDragEnd = (e: DragEndEvent) => {
+    setLive(null);
+    const id = String(e.active.id);
+    const isResize = id.startsWith("resize:");
+    const k = isResize ? id.slice(7) : id;
+    const r = rest.get(k);
+    const a = agents.find((x) => keyOf(x) === k);
+    if (!r || !a) return;
+    if (isResize) {
+      const w = clamp(r.w + e.delta.x, 100, W - r.x), h = clamp(r.h + e.delta.y, 44, H - r.y);
+      setLook(a, { scale: Math.round((w / baseW) * 100) / 100, aspect: w / h });
+    } else if (Math.hypot(e.delta.x, e.delta.y) > 0) {
+      const x = clamp(r.x + e.delta.x, 0, W - r.w), y = clamp(r.y + e.delta.y, 0, H - r.h);
+      setPlaces({ ...places, [k]: { fx: x / W, fy: y / H } });
+    }
   };
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
@@ -213,26 +237,32 @@ export default function Field({ board }: { board: Board }) {
         <a className="meta" href="/list">List view</a>
       </header>
 
-      <div className={`field ${open ? "opened" : ""}`} ref={fieldRef} onPointerMove={onMove} onPointerUp={onUp}>
+      <DndContext sensors={sensors} onDragMove={onDragMove} onDragEnd={onDragEnd} onDragCancel={() => setLive(null)} autoScroll={false}>
+      <div className={`field ${open ? "opened" : ""}`} ref={fieldRef}>
         {!open && <p className="hint">Drag to place · hover for size and colour · double-click to open · Esc returns</p>}
         {agents.map((a) => {
           const k = keyOf(a);
           const look = lookOf(a);
           const isOpen = k === open;
-          const dragging = drag?.key === k;
+          const moving = live?.id === k, resizing = live?.id === `resize:${k}`;
+          const dragging = moving || resizing;
           const base = rest.get(k)!;
-          const r = isOpen ? panel : open ? minis.get(k)! : dragging ? { ...base, x: drag.x, y: drag.y } : base;
+          const r = isOpen ? panel : open ? minis.get(k)!
+            : moving ? { ...base, x: clamp(base.x + live.dx, 0, W - base.w), y: clamp(base.y + live.dy, 0, H - base.h) }
+            : resizing ? { ...base, w: clamp(base.w + live.dx, 100, W - base.x), h: clamp(base.h + live.dy, 44, H - base.y) }
+            : base;
           const mini = !!open && !isOpen;
           const Emblem = a.tile?.emblem ? EMBLEMS[a.tile.emblem] : undefined;
           const items = board.needsYou.filter((i) => i.from === a.name);
           const colour = isOpen ? {} : { background: look.bg, color: look.fg };
           return (
-            <section
+            <Tile
               key={k}
+              id={k}
+              disabled={!!open}
               className={`tile ${isOpen ? "open" : ""} ${mini ? "mini" : ""} ${dragging ? "dragging" : ""} ${a.status !== "active" ? "inactive" : ""} ${look.fg ? "inked" : ""}`}
               style={{ left: r.x, top: r.y, width: r.w, height: r.h, ...colour }}
-              onPointerDown={(e) => onDown(e, a)}
-              onDoubleClick={() => { if (!open) { setDrag(null); setOpen(k); } }}
+              onDoubleClick={() => { if (!open) { setLive(null); setOpen(k); } }}
               onClick={() => mini && setOpen(k)}
               title={mini ? `${a.name}: click to switch` : undefined}
             >
@@ -252,6 +282,7 @@ export default function Field({ board }: { board: Board }) {
                   {looks[k] && <button onClick={() => setLook(a, null)} title="Back to the roster's look">↺</button>}
                 </div>
               )}
+              {!open && <ResizeHandle id={k} />}
 
               {isOpen && (
                 <div className="detail">
@@ -278,10 +309,11 @@ export default function Field({ board }: { board: Board }) {
                   <button className="btn close" onClick={close}>Back to the board (Esc)</button>
                 </div>
               )}
-            </section>
+            </Tile>
           );
         })}
       </div>
+      </DndContext>
     </div>
   );
 }
