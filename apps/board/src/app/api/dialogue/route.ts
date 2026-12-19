@@ -12,7 +12,7 @@
 //   else is refused in print mode (there is no one to ask).
 // - A per-turn spending cap (BOARD_TURN_BUDGET_USD, default 2).
 // On Cass this becomes the runner spike's job (see the build notes for BA2/BA3).
-import { execFile } from "node:child_process";
+import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { PUDDLEJUMP, RELEASE_ROOT } from "@/lib/sources";
@@ -59,18 +59,28 @@ function logTurn(p: Profile, session: string, you: string, out: Out) {
 }
 const NEW_PROJECT: Profile = { cwd: PUDDLEJUMP, tools: TOOLS, primer: PRIMER, model: "claude-opus-5-5" };
 
+// The message goes in on stdin, never as an argument: a message starting with "---" (the
+// board's Let's do blocks) was read by the CLI as an option (CTO's first reply, 2026-12-19).
 function turn(p: Profile, message: string, session?: string): Promise<Out> {
   const args = [
-    "-p", message, "--output-format", "json", "--model", p.model,
+    "-p", "--output-format", "json", "--model", p.model,
     "--max-budget-usd", BUDGET, "--permission-mode", "default",
     "--allowedTools", ...p.tools, "--append-system-prompt", p.primer,
     ...(session ? ["--resume", session] : []),
   ];
   return new Promise((resolve, reject) => {
-    execFile(CLAUDE, args, { cwd: p.cwd, timeout: 5 * 60_000, maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
+    const child = spawn(CLAUDE, args, { cwd: p.cwd, stdio: ["pipe", "pipe", "pipe"] });
+    let stdout = "", stderr = "";
+    const timer = setTimeout(() => child.kill("SIGTERM"), 5 * 60_000);
+    child.stdout.on("data", (b) => { stdout += b; });
+    child.stderr.on("data", (b) => { stderr += b; });
+    child.on("error", (e) => { clearTimeout(timer); reject(e); });
+    child.on("close", (code) => {
+      clearTimeout(timer);
       try { resolve(JSON.parse(stdout) as Out); }
-      catch { reject(new Error(err ? `${err.message}\n${stderr}`.slice(0, 2000) : "No reply from the runner.")); }
+      catch { reject(new Error(`The runner stopped (exit ${code}). ${stderr}`.slice(0, 2000))); }
     });
+    child.stdin.end(message);
   });
 }
 

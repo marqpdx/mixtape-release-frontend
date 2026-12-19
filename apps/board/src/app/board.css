@@ -182,3 +182,18 @@ body.resizing{cursor:col-resize;user-select:none}
 .ib.got.on{background:var(--green);border-color:var(--green);color:#fff}
 .item.acked .itext{opacity:.6}
 .ib.do:hover{border-color:var(--orch);color:var(--orch)}
+/* Lanes stack when the board side is narrow (the chat dragged wide); Got it folds; Hold (CTO, 2026-12-19) */
+.hub>.project{container-type:inline-size}
+@container (max-width: 768px){.lanes{grid-template-columns:1fr;overflow-x:visible}.lane{min-height:0}.plane{grid-template-columns:1fr}}
+.item.folded .itext{max-height:1.45em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer}
+.item.folded .itext>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
+.item.acked:not(.folded) .itext{cursor:pointer}
+.ib.do.on{background:var(--orch);border-color:var(--orch);color:#fff}
+.ib.hold.on{background:var(--orange);border-color:var(--orange);color:#fff}
+.holds{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.holds h4{margin-bottom:8px}.holds .n{opacity:.7;margin-left:4px}
+.hline{border-left:3px solid var(--orange);padding-left:10px;margin-bottom:10px;font-size:14px}
+.hline.blocker{border-left-color:var(--red)}.hline.letsdo{border-left-color:var(--orch)}
+.hline p{margin:0 0 4px}
+.hline .hk{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--soft);margin-right:4px}
+.hline .acts{display:flex;gap:4px}

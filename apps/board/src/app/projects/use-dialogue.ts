@@ -22,7 +22,8 @@ export function useDialogue(key: string, project?: string) {
   }, [key]);
   const save = (l: Line[], s?: string) => localStorage.setItem(`board.dialogue.${key}`, JSON.stringify({ lines: l, session: s }));
 
-  const send = async (text: string) => {
+  const send = async (text: string): Promise<boolean> => {
+    let ok = false;
     setBusy(true); setErr(null);
     const at = new Date().toTimeString().slice(0, 5);
     let next = [...lines, { who: "you" as const, text, at }];
@@ -31,13 +32,16 @@ export function useDialogue(key: string, project?: string) {
       const r = await fetch("/api/dialogue", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message: text, session, project }) });
       const j = await r.json();
       if (!r.ok || j.error) setErr(j.error ?? `HTTP ${r.status}`);
+      ok = r.ok && !!j.reply;
       const s = j.session ?? session;
       if (j.session) setSession(j.session);
       if (j.reply) next = [...next, { who: "agent", text: j.reply, cost: j.cost, at: new Date().toTimeString().slice(0, 5) }];
-      setLines(next); save(next, s);
+      if (ok) { setLines(next); save(next, s); }
       router.refresh(); // a commit shows up without a reload
     } catch (e) { setErr((e as Error).message); }
+    if (!ok) { setLines(lines); } // the failed message returns to the box, not the transcript
     setBusy(false);
+    return ok;
   };
   const reset = () => { setLines([]); setSession(undefined); setErr(null); localStorage.removeItem(`board.dialogue.${key}`); };
   const cost = lines.reduce((n, l) => n + (l.cost ?? 0), 0);

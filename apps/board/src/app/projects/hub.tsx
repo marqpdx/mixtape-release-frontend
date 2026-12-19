@@ -49,7 +49,14 @@ const LETS_DO: Record<Kind, (t: string) => string> = {
 };
 const md = (t: string) => <Markdown remarkPlugins={[remarkGfm]}>{t}</Markdown>;
 
-function Reply({ text, id, acks, ack, letsDo }: { text: string; id: string; acks: Record<string, boolean>; ack: (k: string) => void; letsDo: (k: Kind, t: string) => void }) {
+type Mark = { got?: boolean; did?: boolean; held?: boolean };
+export type Held = { key: string; kind: Kind; text: string; at: string };
+
+function Reply({ text, id, marks, mark, letsDo, hold }: {
+  text: string; id: string; marks: Record<string, Mark>; mark: (k: string, m: Mark) => void;
+  letsDo: (k: Kind, t: string) => void; hold: (key: string, k: Kind, t: string) => void;
+}) {
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
   const secs = sections(text);
   if (!secs.some((s) => s.kind)) return <div className="say pj md">{md(text)}</div>;
   return (
@@ -60,12 +67,15 @@ function Reply({ text, id, acks, ack, letsDo }: { text: string; id: string; acks
           {s.intro.join("\n").trim() && md(s.intro.join("\n"))}
           {s.items.map((it, j) => {
             const k = `${id}:${i}:${j}`;
+            const m = marks[k] ?? {};
+            const folded = m.got && !opened[k];
             return (
-              <div className={`item ${acks[k] ? "acked" : ""}`} key={j}>
-                <div className="itext">{md(it)}</div>
+              <div className={`item ${m.got ? "acked" : ""} ${folded ? "folded" : ""} ${m.did ? "did" : ""} ${m.held ? "held" : ""}`} key={j}>
+                <div className="itext" onClick={() => m.got && setOpened({ ...opened, [k]: !opened[k] })} title={m.got ? (folded ? "Click to expand" : "Click to fold") : undefined}>{md(it)}</div>
                 <div className="ibtns">
-                  <button className={`ib got ${acks[k] ? "on" : ""}`} onClick={() => ack(k)} title="Got it: I've read this">✓</button>
-                  <button className="ib do" onClick={() => letsDo(s.kind!, plainText(it))} title="Let's do: add this to my message">Let&apos;s do</button>
+                  <button className={`ib got ${m.got ? "on" : ""}`} onClick={() => { mark(k, { got: !m.got }); setOpened({ ...opened, [k]: false }); }} title="Got it: I've read this">✓</button>
+                  <button className={`ib do ${m.did ? "on" : ""}`} onClick={() => { letsDo(s.kind!, plainText(it)); mark(k, { did: true }); }} title="Let's do: add this to my message">{m.did ? "Added" : "Let's do"}</button>
+                  <button className={`ib hold ${m.held ? "on" : ""}`} onClick={() => { if (!m.held) { hold(k, s.kind!, plainText(it)); mark(k, { held: true }); } }} title="Hold: keep it on the near-term list">{m.held ? "Held" : "Hold"}</button>
                 </div>
               </div>
             );
@@ -76,20 +86,19 @@ function Reply({ text, id, acks, ack, letsDo }: { text: string; id: string; acks
   );
 }
 
-function Chat({ p, d, resetWidth }: { p: Project; d: ReturnType<typeof useDialogue>; resetWidth: () => void }) {
-  const [draft, setDraft] = useState("");
+function Chat({ p, d, resetWidth, draft, setDraft, letsDo, hold, box }: {
+  p: Project; d: ReturnType<typeof useDialogue>; resetWidth: () => void;
+  draft: string; setDraft: (s: string) => void; letsDo: (k: Kind, t: string) => void;
+  hold: (key: string, k: Kind, t: string) => void; box: React.RefObject<HTMLTextAreaElement | null>;
+}) {
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => end.current?.scrollIntoView({ behavior: "smooth" }), [d.lines, d.busy]);
-  const [acks, setAcks] = useState<Record<string, boolean>>({});
-  const ackKey = `board.acks.${p.slug}.${d.session ?? "new"}`;
-  useEffect(() => { try { setAcks(JSON.parse(localStorage.getItem(ackKey) ?? "{}")); } catch { setAcks({}); } }, [ackKey]);
-  const ack = (k: string) => { const n = { ...acks, [k]: !acks[k] }; setAcks(n); localStorage.setItem(ackKey, JSON.stringify(n)); };
-  const box = useRef<HTMLTextAreaElement>(null);
-  const letsDo = (k: Kind, t: string) => {
-    setDraft((cur) => `${cur.replace(/\s+$/, "")}${cur.trim() ? "\n\n" : ""}---\n\n${LETS_DO[k](t)}\n\n`);
-    requestAnimationFrame(() => { const el = box.current; if (el) { el.focus(); el.selectionStart = el.selectionEnd = el.value.length; el.scrollTop = el.scrollHeight; } });
-  };
-  const go = () => { const t = draft.trim(); if (t && !d.busy) { setDraft(""); d.send(t); } };
+  const [marks, setMarks] = useState<Record<string, Mark>>({});
+  const markKey = `board.marks.${p.slug}.${d.session ?? "new"}`;
+  useEffect(() => { try { setMarks(JSON.parse(localStorage.getItem(markKey) ?? "{}")); } catch { setMarks({}); } }, [markKey]);
+  const mark = (k: string, m: Mark) => { const n = { ...marks, [k]: { ...marks[k], ...m } }; setMarks(n); localStorage.setItem(markKey, JSON.stringify(n)); };
+  // a failed send gives the message back, so nothing typed or added is lost
+  const go = async () => { const t = draft.trim(); if (t && !d.busy) { setDraft(""); if (!(await d.send(t))) setDraft(t); } };
   return (
     <aside className="dock">
       <div className="dlg-head">
@@ -106,7 +115,7 @@ function Chat({ p, d, resetWidth }: { p: Project; d: ReturnType<typeof useDialog
         )}
         {d.lines.map((l, i) => l.who === "you"
           ? <div key={i} className="say you">{l.text}</div>
-          : <Reply key={i} id={String(i)} text={l.text} acks={acks} ack={ack} letsDo={letsDo} />)}
+          : <Reply key={i} id={String(i)} text={l.text} marks={marks} mark={mark} letsDo={letsDo} hold={hold} />)}
         {d.busy && <div className="say pj thinking">{p.orchestrator} is working…</div>}
         {d.err && <div className="say err">{d.err}</div>}
         <div ref={end} />
@@ -143,7 +152,19 @@ function Drawer({ u, p, onClose, discuss }: { u: Unit; p: Project; onClose: () =
 }
 
 export default function Hub({ p }: { p: Project }) {
-  const d = useDialogue(`project.${p.slug}.v2`, p.slug); // v2: fresh start with sorted replies (CTO, 2026-12-19)
+  const d = useDialogue(`project.${p.slug}.v3`, p.slug); // v3: fresh start (CTO, 2026-12-19)
+  const [draft, setDraft] = useState("");
+  const box = useRef<HTMLTextAreaElement>(null);
+  const letsDo = (k: Kind, t: string) => {
+    setDraft((cur) => `${cur.replace(/\s+$/, "")}${cur.trim() ? "\n\n" : ""}---\n\n${LETS_DO[k](t)}\n\n`);
+    requestAnimationFrame(() => { const el = box.current; if (el) { el.focus(); el.selectionStart = el.selectionEnd = el.value.length; el.scrollTop = el.scrollHeight; } });
+  };
+  // Hold: a near-term list so items don't scroll away (CTO, 2026-12-19); kept in this browser
+  const [holds, setHolds] = useState<Held[]>([]);
+  const holdKey = `board.holds.${p.slug}`;
+  useEffect(() => { try { setHolds(JSON.parse(localStorage.getItem(holdKey) ?? "[]")); } catch {} }, [holdKey]);
+  const saveHolds = (h: Held[]) => { setHolds(h); localStorage.setItem(holdKey, JSON.stringify(h)); };
+  const hold = (key: string, kind: Kind, text: string) => { if (!holds.some((h) => h.key === key)) saveHolds([...holds, { key, kind, text, at: new Date().toISOString().slice(0, 16).replace("T", " ") }]); };
   const [unit, setUnit] = useState<Unit | null>(null);
   // the divider between board and chat drags left and right; the width stays in this browser
   const [dockW, setDockW] = useState(420);
@@ -194,6 +215,18 @@ export default function Hub({ p }: { p: Project }) {
               </ul>
             </div>
           )}
+          <div className="holds">
+            <h4>On hold <span className="n">{holds.length}</span></h4>
+            {holds.length ? holds.map((h) => (
+              <div className={`hline ${h.kind}`} key={h.key}>
+                <p><span className="hk">{KINDS.find((x) => x.kind === h.kind)?.label}</span> {h.text}</p>
+                <div className="acts">
+                  <button className="ib do" onClick={() => letsDo(h.kind, h.text)}>Let&apos;s do</button>
+                  <button className="ib" onClick={() => saveHolds(holds.filter((x) => x.key !== h.key))} title="Done with it: take it off the list">Clear</button>
+                </div>
+              </div>
+            )) : <p className="empty">Nothing held. Hold an item in {p.orchestrator}&apos;s reply to keep it here.</p>}
+          </div>
         </div>
 
         <div className="lanes">
@@ -216,7 +249,7 @@ export default function Hub({ p }: { p: Project }) {
         </div>
       </section>
       <div className="split" onPointerDown={drag} onDoubleClick={() => { setDockW(420); localStorage.removeItem("board.dockWidth"); }} title="Drag to resize the chat; double-click to reset" role="separator" aria-orientation="vertical" />
-      <Chat p={p} d={d} resetWidth={() => { setDockW(420); localStorage.removeItem("board.dockWidth"); }} />
+      <Chat p={p} d={d} draft={draft} setDraft={setDraft} letsDo={letsDo} hold={hold} box={box} resetWidth={() => { setDockW(420); localStorage.removeItem("board.dockWidth"); }} />
       {unit && <Drawer u={unit} p={p} onClose={() => setUnit(null)} discuss={d.send} />}
     </div>
   );
