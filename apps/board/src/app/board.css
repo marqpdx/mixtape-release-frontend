@@ -138,3 +138,20 @@ ul.work .w{display:block;color:var(--soft);font-size:13px}
 .say.err{color:var(--red);border:1px solid var(--red)}
 .dlg-send{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--line);align-items:flex-end}
 .dlg-send textarea{flex:1;font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px;resize:vertical}
+/* The Project hub: board and docked orchestrator chat (CTO, 2026-12-19) */
+.hub{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,420px);gap:18px;align-items:start}
+.dock{position:sticky;top:12px;height:calc(100vh - 90px);border:1px solid var(--line);background:var(--card);border-radius:12px;display:flex;flex-direction:column}
+.dock .dlg-body .start{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.lanes{grid-template-columns:repeat(5,minmax(150px,1fr))}
+button.unit{font:inherit;text-align:left;color:inherit;cursor:pointer}
+button.unit:hover{border-color:var(--ink)}
+.askline .acts{margin-top:6px}
+.drawer{position:fixed;inset:0;background:#0005;display:flex;justify-content:flex-end;z-index:10}
+.drawer-in{width:min(560px,100%);height:100%;background:var(--card);display:flex;flex-direction:column;box-shadow:-8px 0 30px #0003}
+.drawer-body{padding:14px 16px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.drawer-body p{margin:0}
+.drawer dl{display:grid;grid-template-columns:9em 1fr;gap:6px 12px;margin:0;font-size:14px}
+.drawer dt{color:var(--soft)}
+.drawer dd{margin:0}
+.statetext{white-space:pre-wrap}
+@media (max-width:1000px){.hub{grid-template-columns:1fr}.dock{position:static;height:70vh}}

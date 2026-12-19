@@ -1,0 +1,45 @@
+"use client";
+// A Dialogue with an agent through the local runner (/api/dialogue). `project` set: the
+// Project's orchestrator; unset: Puddlejump opening a Project. The transcript and session
+// id persist in this browser per key, so a reload carries on the same Dialogue.
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+
+export type Line = { who: "you" | "agent"; text: string; cost?: number; at?: string };
+
+export function useDialogue(key: string, project?: string) {
+  const router = useRouter();
+  const [lines, setLines] = useState<Line[]>([]);
+  const [session, setSession] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const s = JSON.parse(localStorage.getItem(`board.dialogue.${key}`) ?? "null");
+      if (s) { setLines(s.lines ?? []); setSession(s.session); }
+    } catch {}
+  }, [key]);
+  const save = (l: Line[], s?: string) => localStorage.setItem(`board.dialogue.${key}`, JSON.stringify({ lines: l, session: s }));
+
+  const send = async (text: string) => {
+    setBusy(true); setErr(null);
+    const at = new Date().toTimeString().slice(0, 5);
+    let next = [...lines, { who: "you" as const, text, at }];
+    setLines(next);
+    try {
+      const r = await fetch("/api/dialogue", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message: text, session, project }) });
+      const j = await r.json();
+      if (!r.ok || j.error) setErr(j.error ?? `HTTP ${r.status}`);
+      const s = j.session ?? session;
+      if (j.session) setSession(j.session);
+      if (j.reply) next = [...next, { who: "agent", text: j.reply, cost: j.cost, at: new Date().toTimeString().slice(0, 5) }];
+      setLines(next); save(next, s);
+      router.refresh(); // a commit shows up without a reload
+    } catch (e) { setErr((e as Error).message); }
+    setBusy(false);
+  };
+  const reset = () => { setLines([]); setSession(undefined); setErr(null); localStorage.removeItem(`board.dialogue.${key}`); };
+  const cost = lines.reduce((n, l) => n + (l.cost ?? 0), 0);
+  return { lines, session, busy, err, send, reset, cost };
+}

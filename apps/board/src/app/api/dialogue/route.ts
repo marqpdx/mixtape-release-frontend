@@ -13,7 +13,8 @@
 // - A per-turn spending cap (BOARD_TURN_BUDGET_USD, default 2).
 // On Cass this becomes the runner spike's job (see the build notes for BA2/BA3).
 import { execFile } from "node:child_process";
-import { PUDDLEJUMP } from "@/lib/sources";
+import { PUDDLEJUMP, RELEASE_ROOT } from "@/lib/sources";
+import { orchestratorProfile } from "@/lib/runner";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -40,15 +41,18 @@ Purpose of this Dialogue: opening a new Project (zz/design-note-projects.md, §4
 
 type Out = { result?: string; session_id?: string; total_cost_usd?: number; is_error?: boolean; num_turns?: number };
 
-function turn(message: string, session?: string): Promise<Out> {
+type Profile = { cwd: string; tools: string[]; primer: string; model: string };
+const NEW_PROJECT: Profile = { cwd: PUDDLEJUMP, tools: TOOLS, primer: PRIMER, model: "claude-opus-5-5" };
+
+function turn(p: Profile, message: string, session?: string): Promise<Out> {
   const args = [
-    "-p", message, "--output-format", "json", "--model", "claude-opus-5-5",
+    "-p", message, "--output-format", "json", "--model", p.model,
     "--max-budget-usd", BUDGET, "--permission-mode", "default",
-    "--allowedTools", ...TOOLS, "--append-system-prompt", PRIMER,
+    "--allowedTools", ...p.tools, "--append-system-prompt", p.primer,
     ...(session ? ["--resume", session] : []),
   ];
   return new Promise((resolve, reject) => {
-    execFile(CLAUDE, args, { cwd: PUDDLEJUMP, timeout: 5 * 60_000, maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
+    execFile(CLAUDE, args, { cwd: p.cwd, timeout: 5 * 60_000, maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
       try { resolve(JSON.parse(stdout) as Out); }
       catch { reject(new Error(err ? `${err.message}\n${stderr}`.slice(0, 2000) : "No reply from the runner.")); }
     });
@@ -61,12 +65,18 @@ export async function POST(req: Request) {
   if (!LOOPBACK.test(host) || !origin || new URL(origin).host !== host) {
     return Response.json({ error: "The runner answers only the board on this machine." }, { status: 403 });
   }
-  const body = (await req.json().catch(() => ({}))) as { message?: string; session?: string };
+  const body = (await req.json().catch(() => ({}))) as { message?: string; session?: string; project?: string };
   const message = String(body.message ?? "").trim();
   if (!message || message.length > 8000) return Response.json({ error: "Say something (under 8000 characters)." }, { status: 400 });
   const session = body.session && /^[0-9a-f-]{36}$/.test(body.session) ? body.session : undefined;
   try {
-    const out = await turn(message, session);
+    let profile = NEW_PROJECT;
+    if (body.project) {
+      const op = orchestratorProfile(String(body.project), RELEASE_ROOT);
+      if ("error" in op) return Response.json({ error: op.error }, { status: 400 });
+      profile = op;
+    }
+    const out = await turn(profile, message, session);
     return Response.json({ reply: out.result ?? "", session: out.session_id, cost: out.total_cost_usd, error: out.is_error ? out.result : undefined });
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 502 });
