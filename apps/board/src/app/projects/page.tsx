@@ -15,9 +15,9 @@ export default function Page() {
         <strong>Puddlejump board</strong>
         <nav className="tabs"><a href="/">Agents</a><a href="/projects" className="on">Projects</a></nav>
         <span className="meta grow">{projects.length} Project{projects.length === 1 ? "" : "s"} · chat runs on this machine</span>
+        <NewProject />
       </header>
       <main className="pmain">
-        <NewProject />
         {projects.length ? projects.map((p) => <Hub p={p} key={p.slug} />)
           : <p className="empty">No Projects yet. A Project is <code>zz/projects/&lt;slug&gt;/project.md</code>.</p>}
       </main>

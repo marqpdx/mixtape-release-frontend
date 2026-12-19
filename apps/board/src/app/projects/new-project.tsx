@@ -4,6 +4,8 @@
 // header, and writes and commits the Project's files on the CTO's yes. The tab then reloads.
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 type Line = { who: "you" | "pj"; text: string; cost?: number };
 const OPENER = "I'd like to open a new Project.";
@@ -36,8 +38,9 @@ export default function NewProject() {
   const total = lines.reduce((n, l) => n + (l.cost ?? 0), 0);
 
   if (!open) return <button className="btn primary" onClick={start}>New Project</button>;
-  return (
-    <div className="dlg">
+  return (<>
+    <button className="btn primary" disabled>New Project</button>
+    <div className="dlg floating">
       <div className="dlg-head">
         <strong>New Project · with Puddlejump</strong>
         <span className="meta grow">{session ? "Dialogue open" : "starting…"}{total ? ` · $${total.toFixed(2)} so far` : ""}</span>
@@ -45,7 +48,8 @@ export default function NewProject() {
       </div>
       <div className="dlg-body">
         {lines.map((l, i) => (
-          <div key={i} className={`say ${l.who}`}>{l.text}</div>
+          l.who === "you" ? <div key={i} className="say you">{l.text}</div>
+            : <div key={i} className="say pj md"><Markdown remarkPlugins={[remarkGfm]}>{l.text}</Markdown></div>
         ))}
         {busy && <div className="say pj thinking">Puddlejump is thinking…</div>}
         {err && <div className="say err">{err}</div>}
@@ -57,5 +61,5 @@ export default function NewProject() {
         <button className="btn primary" disabled={busy || !draft.trim()}>Send (⌘↵)</button>
       </form>
     </div>
-  );
+  </>);
 }

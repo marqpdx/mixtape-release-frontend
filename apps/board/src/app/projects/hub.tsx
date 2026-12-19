@@ -3,6 +3,8 @@
 // overview, Needs you with dispatch, units by state you can click into, and a chat with the
 // Project's orchestrator docked beside it. Dispatch sends the item's text to the chat.
 import { useEffect, useRef, useState } from "react";
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import type { Project, Unit } from "@/lib/projects";
 import { useDialogue } from "./use-dialogue";
 
@@ -32,7 +34,9 @@ function Chat({ p, d }: { p: Project; d: ReturnType<typeof useDialogue> }) {
             <button className="btn primary" onClick={() => d.send("Start here: read your newest checkpoint and the tracker, then tell me in a few lines where the Project stands and what you'd take up first.")}>Start with {p.orchestrator}</button>
           </div>
         )}
-        {d.lines.map((l, i) => <div key={i} className={`say ${l.who === "you" ? "you" : "pj"}`}>{l.text}</div>)}
+        {d.lines.map((l, i) => l.who === "you"
+          ? <div key={i} className="say you">{l.text}</div>
+          : <div key={i} className="say pj md"><Markdown remarkPlugins={[remarkGfm]}>{l.text}</Markdown></div>)}
         {d.busy && <div className="say pj thinking">{p.orchestrator} is working…</div>}
         {d.err && <div className="say err">{d.err}</div>}
         <div ref={end} />
@@ -71,12 +75,24 @@ function Drawer({ u, p, onClose, discuss }: { u: Unit; p: Project; onClose: () =
 export default function Hub({ p }: { p: Project }) {
   const d = useDialogue(`project.${p.slug}`, p.slug);
   const [unit, setUnit] = useState<Unit | null>(null);
+  // the divider between board and chat drags left and right; the width stays in this browser
+  const [dockW, setDockW] = useState(420);
+  useEffect(() => { const w = Number(localStorage.getItem("board.dockWidth")); if (w) setDockW(w); }, []);
+  const drag = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const x0 = e.clientX, w0 = dockW;
+    let w = w0;
+    const move = (ev: PointerEvent) => { w = Math.min(Math.max(300, w0 + (x0 - ev.clientX)), window.innerWidth - 360); setDockW(w); };
+    const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); document.body.classList.remove("resizing"); localStorage.setItem("board.dockWidth", String(Math.round(w))); };
+    document.body.classList.add("resizing");
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+  };
   const needs = [
     ...(p.waiting ? [{ title: p.waiting, where: `${p.tracker} (Waiting on the CTO now)` }] : []),
     ...p.pendingHandoffs.map((h) => ({ title: `Handoff awaiting your approval: ${h.title}`, where: h.where })),
   ];
   return (
-    <div className="hub">
+    <div className="hub" style={{ gridTemplateColumns: `minmax(0,1fr) 10px ${dockW}px` }}>
       <section className="project">
         <header className="phead">
           <h2>{p.title}</h2>
@@ -129,6 +145,7 @@ export default function Hub({ p }: { p: Project }) {
           })}
         </div>
       </section>
+      <div className="split" onPointerDown={drag} onDoubleClick={() => { setDockW(420); localStorage.removeItem("board.dockWidth"); }} title="Drag to resize the chat; double-click to reset" role="separator" aria-orientation="vertical" />
       <Chat p={p} d={d} />
       {unit && <Drawer u={unit} p={p} onClose={() => setUnit(null)} discuss={d.send} />}
     </div>

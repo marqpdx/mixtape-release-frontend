@@ -155,3 +155,19 @@ button.unit:hover{border-color:var(--ink)}
 .drawer dd{margin:0}
 .statetext{white-space:pre-wrap}
 @media (max-width:1000px){.hub{grid-template-columns:1fr}.dock{position:static;height:70vh}}
+/* Divider, markdown replies, New Project in the nav (CTO, 2026-12-19) */
+.split{align-self:stretch;cursor:col-resize;position:relative;touch-action:none}
+.split::after{content:"";position:absolute;left:4px;top:0;bottom:0;width:2px;border-radius:2px;background:var(--line)}
+.split:hover::after{background:var(--soft)}
+body.resizing{cursor:col-resize;user-select:none}
+.hub{gap:8px}
+.say.md{white-space:normal}
+.say.md>:first-child{margin-top:0}.say.md>:last-child{margin-bottom:0}
+.say.md p,.say.md ul,.say.md ol{margin:0 0 8px}
+.say.md ul,.say.md ol{padding-left:20px}
+.say.md li{margin:2px 0}
+.say.md code{font-size:12.5px;background:color-mix(in oklch,transparent 88%,var(--ink));padding:0 4px;border-radius:4px}
+.say.md h1,.say.md h2,.say.md h3{font-size:15px;margin:8px 0 4px}
+.say.md table{border-collapse:collapse;font-size:13px}.say.md td,.say.md th{border:1px solid var(--line);padding:2px 6px}
+.dlg.floating{position:fixed;right:16px;top:52px;width:min(560px,calc(100vw - 32px));z-index:20;box-shadow:0 12px 40px #0004}
+@media (max-width:1000px){.split{display:none}.hub{grid-template-columns:1fr!important}}
