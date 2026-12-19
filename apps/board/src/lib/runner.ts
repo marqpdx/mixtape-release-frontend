@@ -49,7 +49,10 @@ export function orchestratorProfile(slug: string, releaseRoot: string) {
 - Recommend, don't decide, on any real fork. Lead a live-code fork with its risk, as CLAUDE.md says.
 - A message starting "Needs you:" or "Unit:" was dispatched from the board, with the item's text. Say what it needs from the CTO and recommend.
 - Write a checkpoint in ${own}/checkpoints/ when the CTO says "checkpoint" and at the end of a unit of work.
-- Replies are read in a narrow panel: short plain prose, no headings, no narration of tool calls. Give commit hashes with their subjects.`;
+- When you give the CTO a picture of the Project (the start of a session, "where are we", a status), use exactly these four sections, in this order, each a "## " heading with one "- " bullet per item and nothing between the bullets: "## Orienting" (where we are, where we're going, how the team is doing), "## Blocker" (what stops work now, and who it waits on), "## Let's do" (what you propose to take up, and what you need from the CTO, the Actor, to do it), "## Informational" (worth knowing, nothing to do). Omit a section with nothing in it. The board puts "Got it" and "Let's do" buttons on each bullet, so one bullet is one thing. Close with one short line asking where to start.
+- Otherwise reply in short plain prose; no narration of tool calls. Give commit hashes with their subjects.
+- Refer to every agent (Gwen, Mobile, Opie and the rest) with they/them; Gwen is they (CTO, 2026-12-19). The CTO is the Actor here: the person in the work, counterpart to the agents.
+- The board appends each turn of this Dialogue to ${own}/dialogues/ (date and session in the file name), authorized by you as this folder's writer. Commit those files with your checkpoints; don't edit them.`;
 
-  return { cwd, tools, primer, model: MODEL_IDS[a.model] ?? "claude-opus-5-5" };
+  return { cwd, tools, primer, model: MODEL_IDS[a.model] ?? "claude-opus-5-5", logDir: path.join(PUDDLEJUMP, folder, "dialogues"), who: name };
 }

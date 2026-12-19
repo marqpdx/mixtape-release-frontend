@@ -171,3 +171,14 @@ body.resizing{cursor:col-resize;user-select:none}
 .say.md table{border-collapse:collapse;font-size:13px}.say.md td,.say.md th{border:1px solid var(--line);padding:2px 6px}
 .dlg.floating{position:fixed;right:16px;top:52px;width:min(560px,calc(100vw - 32px));z-index:20;box-shadow:0 12px 40px #0004}
 @media (max-width:1000px){.split{display:none}.hub{grid-template-columns:1fr!important}}
+/* Sorted replies: Orienting, Blocker, Let's do, Informational (CTO, 2026-12-19) */
+.say.sorted{display:flex;flex-direction:column;gap:10px;max-width:100%}
+.sec h5{margin:0 0 4px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}
+.sec.blocker h5{color:var(--red)}.sec.letsdo h5{color:var(--orch)}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;padding:4px 0;border-top:1px solid var(--line)}
+.item .itext>:last-child{margin-bottom:0}
+.ibtns{display:flex;gap:4px;padding-top:1px}
+.ib{font:inherit;font-size:12px;line-height:1;padding:4px 7px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;white-space:nowrap}
+.ib.got.on{background:var(--green);border-color:var(--green);color:#fff}
+.item.acked .itext{opacity:.6}
+.ib.do:hover{border-color:var(--orch);color:var(--orch)}

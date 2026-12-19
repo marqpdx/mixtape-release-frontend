@@ -13,6 +13,8 @@
 // - A per-turn spending cap (BOARD_TURN_BUDGET_USD, default 2).
 // On Cass this becomes the runner spike's job (see the build notes for BA2/BA3).
 import { execFile } from "node:child_process";
+import { appendFileSync, existsSync, mkdirSync } from "node:fs";
+import path from "node:path";
 import { PUDDLEJUMP, RELEASE_ROOT } from "@/lib/sources";
 import { orchestratorProfile } from "@/lib/runner";
 
@@ -41,7 +43,20 @@ Purpose of this Dialogue: opening a new Project (zz/design-note-projects.md, §4
 
 type Out = { result?: string; session_id?: string; total_cost_usd?: number; is_error?: boolean; num_turns?: number };
 
-type Profile = { cwd: string; tools: string[]; primer: string; model: string };
+type Profile = { cwd: string; tools: string[]; primer: string; model: string; logDir?: string; who?: string };
+
+// The Dialogue log (CTO, 2026-12-19): each turn appended, both sides, in the orchestrator's
+// folder; the orchestrator authorizes it and commits it with its checkpoints.
+function logTurn(p: Profile, session: string, you: string, out: Out) {
+  if (!p.logDir || !session) return;
+  const day = new Date().toISOString().slice(0, 10);
+  const file = path.join(p.logDir, `${day}-${session.slice(0, 8)}.md`);
+  if (!existsSync(p.logDir)) mkdirSync(p.logDir, { recursive: true });
+  const t = new Date().toTimeString().slice(0, 5);
+  const head = existsSync(file) ? "" : `# Dialogue ${day}, the CTO and ${p.who} (session ${session})\n\nAppended by the board after each turn; ${p.who} commits it with their checkpoints.\n`;
+  const cost = out.total_cost_usd != null ? ` · $${out.total_cost_usd.toFixed(2)}` : "";
+  appendFileSync(file, `${head}\n## ${t} · CTO\n\n${you}\n\n## ${t} · ${p.who}${cost}\n\n${out.result ?? "(no reply)"}\n`);
+}
 const NEW_PROJECT: Profile = { cwd: PUDDLEJUMP, tools: TOOLS, primer: PRIMER, model: "claude-opus-5-5" };
 
 function turn(p: Profile, message: string, session?: string): Promise<Out> {
@@ -77,6 +92,7 @@ export async function POST(req: Request) {
       profile = op;
     }
     const out = await turn(profile, message, session);
+    try { logTurn(profile, out.session_id ?? session ?? "", message, out); } catch {}
     return Response.json({ reply: out.result ?? "", session: out.session_id, cost: out.total_cost_usd, error: out.is_error ? out.result : undefined });
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 502 });
