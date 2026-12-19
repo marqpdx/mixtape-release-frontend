@@ -155,7 +155,7 @@ function items(): Item[] {
       return {
         ...(data as Omit<Item, "title" | "body" | "path">),
         asks: Number(data.asks ?? 0),
-        created: String(data.created ?? ""),
+        created: data.created instanceof Date ? data.created.toISOString().slice(0, 10) : dateOf(String(data.created ?? "")),
         title,
         body: content.replace(/^\s*# .+\n+/, "").trim(),
         path: `zz/board-prototype/items/${f}`,
