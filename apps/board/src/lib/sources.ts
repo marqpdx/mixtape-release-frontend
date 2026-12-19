@@ -37,6 +37,7 @@ export type Agent = {
   harness: string;
   model: string;
   focus: string;
+  remit?: string;
   status: string;
   current: string | null;
   flow: string;

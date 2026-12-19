@@ -54,8 +54,9 @@ function Lines({ rows, empty }: { rows: (Work | Upcoming)[]; empty: string }) {
 }
 
 export default function Field({ board }: { board: Board }) {
-  const agents = useMemo(() => board.agents.filter((a) => a.status === "active"), [board]);
-  const inactive = board.agents.length - agents.length;
+  // Blank board forward (CTO, 2026-12-18): every agent on the roster, read-only.
+  const agents = board.agents;
+  const inactive = agents.filter((a) => a.status !== "active").length;
   const fieldRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ W: 1200, H: 700 });
   const [now, setNow] = useState(() => Date.parse(board.asOf));
@@ -98,8 +99,8 @@ export default function Field({ board }: { board: Board }) {
   // tile size from coverage, and each agent's resting rect
   const { W, H } = size;
   const area = (W * H * coverage) / 100 / Math.max(1, agents.length);
-  const tw = clamp(Math.sqrt(area * 1.5), 150, 440);
-  const th = tw / 1.5;
+  const tw = clamp(Math.sqrt(area * 2.4), 140, 460);
+  const th = tw / 2.4;
   const order = useMemo(
     () => [...agents].sort((a, b) => heat(b) - heat(a) || (waiting.get(keyOf(b))!.asks - waiting.get(keyOf(a))!.asks) || String(b.lastSeen).localeCompare(String(a.lastSeen))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -171,20 +172,19 @@ export default function Field({ board }: { board: Board }) {
       <header className="bar">
         <strong>Puddlejump board</strong>
         <label className="meta">
-          Coverage {coverage}%
+          Density {coverage}%
           <input type="range" min={20} max={80} step={5} value={coverage} onChange={(e) => setCoverage(Number(e.target.value))} />
         </label>
         <button className="btn" onClick={() => savePlaces({})} disabled={!Object.keys(places).length}>Reset places</button>
         <span className="meta">
-          {agents.length} agents{inactive ? ` · ${inactive} inactive` : ""} · {board.needsYou.length} items need you
-          {orphanAsks.length ? ` (${orphanAsks.length} from outside the roster)` : ""}
+          {agents.length} agents{inactive ? ` (${inactive} inactive)` : ""}
         </span>
         <span className="meta grow">read-only · built {board.asOf.slice(11, 16)} UTC</span>
         <a className="meta" href="/list">List view</a>
       </header>
 
       <div className={`field ${open ? "opened" : ""}`} ref={fieldRef} onPointerMove={onMove} onPointerUp={onUp}>
-        {!open && <p className="hint">Double-click an agent to open it · drag to move · Esc returns</p>}
+        {!open && <p className="hint">Drag to place · double-click to open · Esc returns</p>}
         {order.map((a) => {
           const k = keyOf(a);
           const w = waiting.get(k)!;
@@ -197,18 +197,20 @@ export default function Field({ board }: { board: Board }) {
           return (
             <section
               key={k}
-              className={`tile ${orch ? "orch" : ""} ${isOpen ? "open" : ""} ${mini ? "mini" : ""} ${dragging ? "dragging" : ""} ${h > 0.55 ? "hot" : ""}`}
-              style={{ left: r.x, top: r.y, width: r.w, height: r.h, ["--heat" as string]: `${Math.round(h * 85)}%` }}
+              className={`tile ${isOpen ? "open" : ""} ${mini ? "mini" : ""} ${dragging ? "dragging" : ""} ${a.status !== "active" ? "inactive" : ""}`}
+              style={{ left: r.x, top: r.y, width: r.w, height: r.h }}
+              data-heat={h.toFixed(2)} data-orch={orch || undefined}
               onPointerDown={(e) => onDown(e, a)}
               onDoubleClick={() => { if (!open) { setDrag(null); setOpen(k); } }}
               onClick={() => mini && setOpen(k)}
               title={mini ? `${a.name}: click to switch` : undefined}
             >
               <div className="row between">
-                <h3>{orch && <span className="emblem" title="orchestrator">◆ </span>}{a.name}</h3>
-                {w.asks > 0 && <span className="asks" title={`${w.items.length} items, waiting since ${w.since}`}>{w.asks}</span>}
+                <h3>{a.name}</h3>
+                {isOpen && w.asks > 0 && <span className="asks">{w.asks}</span>}
               </div>
-              {!mini && (
+              {!mini && !isOpen && <div className="remit">{a.remit || a.focus}</div>}
+              {isOpen && (
                 <>
                   <div className="meta">{a.focus}</div>
                   <div className="dials">
@@ -217,11 +219,6 @@ export default function Field({ board }: { board: Board }) {
                     <span className="chip">{a.velocity}</span>
                     <span className="meta">{a.host}</span>
                   </div>
-                  {!isOpen && (
-                    <div className="meta small">
-                      {w.asks ? `Waiting on you since ${w.since?.slice(5)} · ${w.items[0]?.title ?? ""}` : a.lastSeen ? `Last seen ${a.lastSeen.slice(5)}` : "No recent work"}
-                    </div>
-                  )}
                 </>
               )}
               {isOpen && current && (
