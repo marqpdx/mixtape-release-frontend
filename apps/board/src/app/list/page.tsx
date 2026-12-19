@@ -96,7 +96,7 @@ export default function Page() {
                   <div className="meta">
                     {a.model} · {a.harness} · {a.host} · <code>{a.cwd}</code>
                   </div>
-                  <div>{a.focus}</div>
+                  <div>{a.remit}</div>
                   <div className="dials">
                     <span className="chip on">{a.flow}</span>
                     <span className="chip">bundle {a.bundle}</span>

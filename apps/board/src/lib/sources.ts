@@ -30,14 +30,15 @@ const REPOS = [
 ];
 const RECENT_DAYS = Number(process.env.BOARD_RECENT_DAYS ?? 21);
 
+export type TileDefaults = { anchor?: "top-right"; scale?: number; bg?: string; fg?: string; emblem?: string };
 export type Agent = {
   name: string;
   host: string;
   cwd: string;
   harness: string;
   model: string;
-  focus: string;
-  remit?: string;
+  remit: string;
+  tile?: TileDefaults;
   status: string;
   current: string | null;
   flow: string;

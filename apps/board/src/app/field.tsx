@@ -1,41 +1,74 @@
 "use client";
-// apps/board/src/app/field.tsx — the board as a space (design note §1a).
-// - Agents sit along the inner edges by default (top, from the top left; then
-//   down the left side; then the right; then the bottom). Any agent can be
-//   dragged anywhere; places are kept in this browser (localStorage).
-// - Heat: an agent waiting on the CTO warms over time, faster with velocity and
-//   with more asks waiting. Full red after about rate hours × 3 / asks-factor.
-// - Orchestrators carry a purple hue and the ◆ emblem.
-// - Coverage: how much of the field the tiles may fill (default 45%).
+// apps/board/src/app/field.tsx — the board as a space (design note §1a), blank board forward.
+// - Every roster agent is a tile: name and remit. Tiles sit along the inner edges
+//   (top from the top left, then left, right, bottom); an agent whose roster `tile`
+//   says `anchor: top-right` (Puddlejump, our Hildegard) holds the top right corner.
+// - Drag to place; per tile: − / + resize in 10% steps, background and text colour.
+//   These stay in this browser (localStorage) over the roster's `tile` defaults.
+// - Density: how much of the field the tiles may fill (default 45%).
+// - Light / dark / auto.
 // - Double-click opens an agent to ~90% of the field; the others shrink to their
 //   nearest inner edge (top, left or right). Click one to switch; Esc returns.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { AgentView, Board, Item, Upcoming, Work } from "@/lib/sources";
+// Heat and role colours (phase 2) are held back until the CTO sets colours.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { IconGlobe } from "@tabler/icons-react";
+import type { AgentView, Board, Upcoming, Work } from "@/lib/sources";
 
 type Rect = { x: number; y: number; w: number; h: number };
 type Places = Record<string, { fx: number; fy: number }>;
+type Look = { bg?: string; fg?: string; scale?: number };
+type Theme = "auto" | "light" | "dark";
 
-const GAP = 14;
-const RATE_HOURS: Record<string, number> = { fast: 8, medium: 24, slow: 72 };
+const GAP = 16; // 14 + 15% (CTO, 2026-12-18)
+const ASPECT = 2.4;
+const EMBLEMS: Record<string, typeof IconGlobe> = { globe: IconGlobe };
 const keyOf = (a: AgentView) => `${a.name}@${a.host}`;
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+const round1 = (n: number) => Math.round(n * 10) / 10;
 
-function heatOf(asks: number, since: string | null, velocity: string, now: number) {
-  if (!asks || !since) return 0;
-  const hours = Math.max(0, (now - Date.parse(`${since}T12:00:00`)) / 36e5);
-  const rate = RATE_HOURS[velocity] ?? RATE_HOURS.medium;
-  return clamp(((hours / rate) * Math.max(1, asks / 2)) / 3, 0, 1);
+function useStored<T>(key: string, initial: T) {
+  const [v, setV] = useState<T>(initial);
+  useEffect(() => {
+    try { const s = localStorage.getItem(key); if (s !== null) setV(JSON.parse(s)); } catch {}
+  }, [key]);
+  const set = (n: T) => { setV(n); localStorage.setItem(key, JSON.stringify(n)); };
+  return [v, set] as const;
 }
 
-function defaultSlots(n: number, W: number, H: number, w: number, h: number): Rect[] {
-  const out: Rect[] = [];
-  const push = (x: number, y: number) => out.length < n && out.push({ x, y, w, h });
-  for (let x = GAP; x + w <= W - GAP; x += w + GAP) push(x, GAP); // top
-  for (let y = 2 * GAP + h; y + h <= H - GAP; y += h + GAP) push(GAP, y); // left
-  for (let y = 2 * GAP + h; y + h <= H - GAP; y += h + GAP) push(W - GAP - w, y); // right
-  for (let x = 2 * GAP + w; x + 2 * w + GAP <= W - GAP; x += w + GAP) push(x, H - GAP - h); // bottom
-  let i = 0; // fallback: stack in the middle
-  while (out.length < n) { push(W / 2 - w / 2 + (i % 5) * 18, H / 2 - h / 2 + (i % 5) * 18); i++; }
+// Walk the inner edges, top → left → right → bottom, skipping the anchored corner.
+function layout(sizes: { w: number; h: number; anchored: boolean }[], W: number, H: number): Rect[] {
+  const out: Rect[] = new Array(sizes.length);
+  let anchorW = 0, anchorH = 0;
+  sizes.forEach((s, i) => {
+    if (!s.anchored) return;
+    out[i] = { x: W - GAP - s.w, y: GAP, w: s.w, h: s.h };
+    anchorW = s.w; anchorH = s.h;
+  });
+  const topLimit = W - GAP - (anchorW ? anchorW + GAP : 0);
+  let edge = 0, tx = GAP, topH = 0, ly = 0, lw = 0, ry = 0, bx = 0, mid = 0;
+  sizes.forEach((s, i) => {
+    if (s.anchored) return;
+    const { w, h } = s;
+    for (;;) {
+      if (edge === 0) {
+        if (tx + w <= topLimit) { out[i] = { x: tx, y: GAP, w, h }; tx += w + GAP; topH = Math.max(topH, h); break; }
+        edge = 1; ly = GAP + (topH ? topH + GAP : 0); continue;
+      }
+      if (edge === 1) {
+        if (ly + h <= H - GAP) { out[i] = { x: GAP, y: ly, w, h }; ly += h + GAP; lw = Math.max(lw, w); break; }
+        edge = 2; ry = GAP + Math.max(topH, anchorH) + GAP; continue;
+      }
+      if (edge === 2) {
+        if (ry + h <= H - GAP) { out[i] = { x: W - GAP - w, y: ry, w, h }; ry += h + GAP; break; }
+        edge = 3; bx = GAP + lw + GAP; continue;
+      }
+      if (edge === 3) {
+        if (bx + w <= W - 2 * GAP - w) { out[i] = { x: bx, y: H - GAP - h, w, h }; bx += w + GAP; break; }
+        edge = 4; continue;
+      }
+      out[i] = { x: W / 2 - w / 2 + (mid % 5) * 18, y: H / 2 - h / 2 + (mid % 5) * 18, w, h }; mid++; break;
+    }
+  });
   return out;
 }
 
@@ -54,71 +87,64 @@ function Lines({ rows, empty }: { rows: (Work | Upcoming)[]; empty: string }) {
 }
 
 export default function Field({ board }: { board: Board }) {
-  // Blank board forward (CTO, 2026-12-18): every agent on the roster, read-only.
   const agents = board.agents;
   const inactive = agents.filter((a) => a.status !== "active").length;
   const fieldRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ W: 1200, H: 700 });
-  const [now, setNow] = useState(() => Date.parse(board.asOf));
-  const [coverage, setCoverage] = useState(45);
-  const [places, setPlaces] = useState<Places>({});
+  const [density, setDensity] = useStored("board.coverage", 45);
+  const [places, setPlaces] = useStored<Places>("board.places", {});
+  const [looks, setLooks] = useStored<Record<string, Look>>("board.looks", {});
+  const [theme, setTheme] = useStored<Theme>("board.theme", "auto");
   const [open, setOpen] = useState<string | null>(null);
   const [drag, setDrag] = useState<{ key: string; dx: number; dy: number; x: number; y: number; moved: boolean } | null>(null);
 
-  // measure, tick, restore settings
   useEffect(() => {
     const el = fieldRef.current;
     if (!el) return;
     const ro = new ResizeObserver(() => setSize({ W: el.clientWidth, H: el.clientHeight }));
     ro.observe(el);
-    const t = setInterval(() => setNow(Date.now()), 60_000);
-    setNow(Date.now());
-    try {
-      setPlaces(JSON.parse(localStorage.getItem("board.places") ?? "{}"));
-      const c = Number(localStorage.getItem("board.coverage"));
-      if (c) setCoverage(c);
-    } catch {}
-    return () => { ro.disconnect(); clearInterval(t); };
+    return () => ro.disconnect();
   }, []);
-  useEffect(() => { localStorage.setItem("board.coverage", String(coverage)); }, [coverage]);
-  const savePlaces = (p: Places) => { setPlaces(p); localStorage.setItem("board.places", JSON.stringify(p)); };
+  useEffect(() => {
+    document.documentElement.style.colorScheme = theme === "auto" ? "light dark" : theme;
+  }, [theme]);
 
-  // asks and heat per agent
-  const waiting = useMemo(() => {
-    const m = new Map<string, { items: Item[]; asks: number; since: string | null }>();
-    for (const a of agents) {
-      const items = board.needsYou.filter((i) => i.from === a.name);
-      const since = items.map((i) => i.created).filter(Boolean).sort()[0] ?? null;
-      m.set(keyOf(a), { items, asks: items.reduce((n, i) => n + i.asks, 0), since });
-    }
-    return m;
-  }, [agents, board]);
-  const heat = (a: AgentView) => { const w = waiting.get(keyOf(a))!; return heatOf(w.asks, w.since, a.velocity, now); };
-  const orphanAsks = board.needsYou.filter((i) => !agents.some((a) => a.name === i.from));
+  // each tile's look: roster defaults, then this browser's changes
+  const lookOf = (a: AgentView) => {
+    const d = a.tile ?? {};
+    const l = looks[keyOf(a)] ?? {};
+    return { bg: l.bg ?? d.bg, fg: l.fg ?? d.fg, scale: l.scale ?? d.scale ?? 1 };
+  };
+  const setLook = (a: AgentView, patch: Look | null) => {
+    const k = keyOf(a);
+    const next = { ...looks };
+    if (patch === null) delete next[k]; else next[k] = { ...next[k], ...patch };
+    setLooks(next);
+  };
 
-  // tile size from coverage, and each agent's resting rect
+  // sizes from density: the tiles together fill `density`% of the field
   const { W, H } = size;
-  const area = (W * H * coverage) / 100 / Math.max(1, agents.length);
-  const tw = clamp(Math.sqrt(area * 2.4), 140, 460);
-  const th = tw / 2.4;
-  const order = useMemo(
-    () => [...agents].sort((a, b) => heat(b) - heat(a) || (waiting.get(keyOf(b))!.asks - waiting.get(keyOf(a))!.asks) || String(b.lastSeen).localeCompare(String(a.lastSeen))),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [agents, waiting, now],
-  );
-  const slots = defaultSlots(order.length, W, H, tw, th);
+  const units = agents.reduce((n, a) => n + lookOf(a).scale ** 2, 0) || 1;
+  const baseW = clamp(Math.sqrt(((W * H * density) / 100 / units) * ASPECT), 120, 460);
+  const baseH = baseW / ASPECT;
+  const sized = agents.map((a) => {
+    const s = lookOf(a).scale;
+    return { w: Math.min(baseW * s, W - 2 * GAP), h: Math.min(baseH * s, H - 2 * GAP), anchored: a.tile?.anchor === "top-right" };
+  });
+  const slots = layout(sized, W, H);
   const rest = new Map<string, Rect>();
-  order.forEach((a, i) => {
+  agents.forEach((a, i) => {
     const p = places[keyOf(a)];
-    rest.set(keyOf(a), p ? { x: clamp(p.fx * W, 0, W - tw), y: clamp(p.fy * H, 0, H - th), w: tw, h: th } : slots[i]);
+    const { w, h } = sized[i];
+    rest.set(keyOf(a), p ? { x: clamp(p.fx * W, 0, W - w), y: clamp(p.fy * H, 0, H - h), w, h } : slots[i]);
   });
 
-  // expanded layout: panel at ~90%; the others to their nearest inner edge
+  // expanded: panel at ~90%; the others to their nearest inner edge
   const panel: Rect = { x: W * 0.07, y: H * 0.08, w: W * 0.86, h: H * 0.9 };
   const minis = new Map<string, Rect>();
   if (open) {
     const edges: Record<"top" | "left" | "right", { k: string; along: number }[]> = { top: [], left: [], right: [] };
-    for (const a of order) {
+    for (const a of agents) {
       const k = keyOf(a);
       if (k === open) continue;
       const r = rest.get(k)!;
@@ -147,7 +173,6 @@ export default function Field({ board }: { board: Board }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [close]);
 
-  // dragging (only on the resting field)
   const onDown = (e: React.PointerEvent, a: AgentView) => {
     if (open || e.button !== 0) return;
     const r = rest.get(keyOf(a))!;
@@ -157,76 +182,84 @@ export default function Field({ board }: { board: Board }) {
   const onMove = (e: React.PointerEvent) => {
     if (!drag) return;
     if (open || e.buttons === 0) { setDrag(null); return; } // no stuck drags
-    const x = clamp(e.clientX - drag.dx, 0, W - tw), y = clamp(e.clientY - drag.dy, 0, H - th);
+    const r = rest.get(drag.key)!;
+    const x = clamp(e.clientX - drag.dx, 0, W - r.w), y = clamp(e.clientY - drag.dy, 0, H - r.h);
     setDrag({ ...drag, x, y, moved: drag.moved || Math.hypot(x - drag.x, y - drag.y) > 4 });
   };
   const onUp = () => {
-    if (drag?.moved) savePlaces({ ...places, [drag.key]: { fx: drag.x / W, fy: drag.y / H } });
+    if (drag?.moved) setPlaces({ ...places, [drag.key]: { fx: drag.x / W, fy: drag.y / H } });
     setDrag(null);
   };
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
-  const current = open ? agents.find((a) => keyOf(a) === open) : undefined;
+  const nextTheme: Record<Theme, Theme> = { auto: "light", light: "dark", dark: "auto" };
+  const changed = Object.keys(places).length + Object.keys(looks).length > 0;
 
   return (
     <div className="space">
       <header className="bar">
         <strong>Puddlejump board</strong>
         <label className="meta">
-          Density {coverage}%
-          <input type="range" min={20} max={80} step={5} value={coverage} onChange={(e) => setCoverage(Number(e.target.value))} />
+          Density {density}%
+          <input type="range" min={20} max={80} step={5} value={density} onChange={(e) => setDensity(Number(e.target.value))} />
         </label>
-        <button className="btn" onClick={() => savePlaces({})} disabled={!Object.keys(places).length}>Reset places</button>
-        <span className="meta">
-          {agents.length} agents{inactive ? ` (${inactive} inactive)` : ""}
-        </span>
-        <span className="meta grow">read-only · built {board.asOf.slice(11, 16)} UTC</span>
+        <button className="btn" onClick={() => setTheme(nextTheme[theme])} title="Light, dark, or follow the system">
+          {theme === "auto" ? "Auto" : theme === "light" ? "Light" : "Dark"}
+        </button>
+        <button className="btn" onClick={() => { setPlaces({}); setLooks({}); }} disabled={!changed} title="Put every tile back to its roster defaults">
+          Reset tiles
+        </button>
+        <span className="meta grow">{agents.length} agents{inactive ? ` (${inactive} inactive)` : ""} · read-only</span>
         <a className="meta" href="/list">List view</a>
       </header>
 
       <div className={`field ${open ? "opened" : ""}`} ref={fieldRef} onPointerMove={onMove} onPointerUp={onUp}>
-        {!open && <p className="hint">Drag to place · double-click to open · Esc returns</p>}
-        {order.map((a) => {
+        {!open && <p className="hint">Drag to place · hover for size and colour · double-click to open · Esc returns</p>}
+        {agents.map((a) => {
           const k = keyOf(a);
-          const w = waiting.get(k)!;
-          const h = heat(a);
+          const look = lookOf(a);
           const isOpen = k === open;
           const dragging = drag?.key === k;
-          const r = isOpen ? panel : open ? minis.get(k)! : dragging ? { x: drag.x, y: drag.y, w: tw, h: th } : rest.get(k)!;
-          const orch = a.roles.includes("orchestrator");
+          const base = rest.get(k)!;
+          const r = isOpen ? panel : open ? minis.get(k)! : dragging ? { ...base, x: drag.x, y: drag.y } : base;
           const mini = !!open && !isOpen;
+          const Emblem = a.tile?.emblem ? EMBLEMS[a.tile.emblem] : undefined;
+          const items = board.needsYou.filter((i) => i.from === a.name);
+          const colour = isOpen ? {} : { background: look.bg, color: look.fg };
           return (
             <section
               key={k}
-              className={`tile ${isOpen ? "open" : ""} ${mini ? "mini" : ""} ${dragging ? "dragging" : ""} ${a.status !== "active" ? "inactive" : ""}`}
-              style={{ left: r.x, top: r.y, width: r.w, height: r.h }}
-              data-heat={h.toFixed(2)} data-orch={orch || undefined}
+              className={`tile ${isOpen ? "open" : ""} ${mini ? "mini" : ""} ${dragging ? "dragging" : ""} ${a.status !== "active" ? "inactive" : ""} ${look.fg ? "inked" : ""}`}
+              style={{ left: r.x, top: r.y, width: r.w, height: r.h, ...colour }}
               onPointerDown={(e) => onDown(e, a)}
               onDoubleClick={() => { if (!open) { setDrag(null); setOpen(k); } }}
               onClick={() => mini && setOpen(k)}
               title={mini ? `${a.name}: click to switch` : undefined}
             >
-              <div className="row between">
-                <h3>{a.name}</h3>
-                {isOpen && w.asks > 0 && <span className="asks">{w.asks}</span>}
-              </div>
-              {!mini && !isOpen && <div className="remit">{a.remit || a.focus}</div>}
-              {isOpen && (
-                <>
-                  <div className="meta">{a.focus}</div>
-                  <div className="dials">
-                    <span className="chip">{a.flow}</span>
-                    <span className="chip">bundle {a.bundle}</span>
-                    <span className="chip">{a.velocity}</span>
-                    <span className="meta">{a.host}</span>
-                  </div>
-                </>
+              <h3 className="name">
+                {Emblem && <Emblem size={mini ? 14 : 18} stroke={1.75} aria-label={a.tile?.emblem} />}
+                {a.name}
+              </h3>
+              {!mini && <div className="remit">{a.remit}</div>}
+
+              {!open && (
+                <div className="tools" onPointerDown={stop} onDoubleClick={stop}>
+                  <button onClick={() => setLook(a, { scale: round1(clamp(look.scale - 0.1, 0.5, 3)) })} title="Smaller by 10%">−</button>
+                  <span>{Math.round(look.scale * 100)}%</span>
+                  <button onClick={() => setLook(a, { scale: round1(clamp(look.scale + 0.1, 0.5, 3)) })} title="Larger by 10%">+</button>
+                  <label title="Background colour">bg<input type="color" value={look.bg ?? "#ffffff"} onChange={(e) => setLook(a, { bg: e.target.value })} /></label>
+                  <label title="Text colour">Aa<input type="color" value={look.fg ?? "#1b2324"} onChange={(e) => setLook(a, { fg: e.target.value })} /></label>
+                  {looks[k] && <button onClick={() => setLook(a, null)} title="Back to the roster's look">↺</button>}
+                </div>
               )}
-              {isOpen && current && (
+
+              {isOpen && (
                 <div className="detail">
+                  <div className="meta">{a.model} · {a.harness} · {a.host} · <code>{a.cwd}</code></div>
                   <div className="cols3">
                     <div>
                       <h4>Waiting on you</h4>
-                      {w.items.length ? w.items.map((i) => (
+                      {items.length ? items.map((i) => (
                         <div className="askline" key={i.id}>
                           <strong>{i.title}</strong> <span className="chip">{i.kind}</span>
                           <p>{i.body}</p>
@@ -239,9 +272,7 @@ export default function Field({ board }: { board: Board }) {
                   </div>
                   <div className="dialogue">
                     <h4>Dialogue</h4>
-                    <p className="empty">
-                      Not wired yet. Dialogue threads come after spike 1 (the runner on Cass); until then, answer in the agent&apos;s own session.
-                    </p>
+                    <p className="empty">Not wired yet. Dialogue threads come after spike 1 (the runner on Cass); until then, answer in the agent&apos;s own session.</p>
                     <textarea disabled placeholder={`Speak with ${a.name}…`} />
                   </div>
                   <button className="btn close" onClick={close}>Back to the board (Esc)</button>
