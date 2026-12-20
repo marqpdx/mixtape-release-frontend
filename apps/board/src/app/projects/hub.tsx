@@ -3,9 +3,10 @@
 // overview, Needs you with dispatch, units by state you can click into, and a chat with the
 // Project's orchestrator docked beside it. Dispatch sends the item's text to the chat.
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { IconCheck, IconClipboard, IconClipboardCheck, IconCopy, IconScriptPlus, IconX } from "@tabler/icons-react";
+import { IconCheck, IconClipboard, IconClipboardCheck, IconCopy, IconRefresh, IconScriptPlus, IconX } from "@tabler/icons-react";
 import type { Project, Unit } from "@/lib/projects";
 import { useDialogue } from "./use-dialogue";
 
@@ -86,7 +87,24 @@ function Reply({ text, id, marks, mark, letsDo, hold }: {
 }) {
   const [opened, setOpened] = useState<Record<string, boolean>>({});
   const secs = sections(text);
-  if (!secs.some((s) => s.kind)) return <div className="say pj md">{md(text)}</div>;
+  if (!secs.some((s) => s.kind)) {
+    // A plain reply gets one set of buttons for the whole message (CTO, 2026-12-20)
+    const k = `${id}:all`;
+    const m = marks[k] ?? {};
+    const folded = m.got && !opened[k];
+    return (
+      <div className="say pj md sorted">
+        <div className={`item ${m.got ? "acked" : ""} ${folded ? "folded" : ""} ${m.did ? "did" : ""} ${m.held ? "held" : ""}`}>
+          <div className="itext" onClick={() => m.got && setOpened({ ...opened, [k]: !opened[k] })} title={m.got ? (folded ? "Click to expand" : "Click to fold") : undefined}>{md(text)}</div>
+          <div className="ibtns">
+            <button className={`ib got ${m.got ? "on" : ""}`} onClick={() => { mark(k, { got: !m.got }); setOpened({ ...opened, [k]: false }); }} title="Got it" aria-label="Got it"><IconCheck size={16} /></button>
+            <button className={`ib do ${m.did ? "on" : ""}`} onClick={() => { letsDo("letsdo", text); mark(k, { did: true }); }} title={m.did ? "Added" : "Let's do"} aria-label={m.did ? "Added" : "Let's do"}>{m.did ? <IconClipboardCheck size={16} /> : <IconClipboard size={16} />}</button>
+            <button className={`ib hold ${m.held ? "on" : ""}`} onClick={() => { if (!m.held) { hold(k, "info", plainText(text)); mark(k, { held: true }); } }} title={m.held ? "Kept" : "Keep"} aria-label={m.held ? "Kept" : "Keep"}><IconScriptPlus size={16} /></button>
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="say pj md sorted">
       {secs.map((s, i) => (
@@ -201,6 +219,24 @@ export default function Hub({ p }: { p: Project }) {
     requestAnimationFrame(() => { const el = box.current; if (el) { el.focus(); el.selectionStart = el.selectionEnd = el.value.length; el.scrollTop = el.scrollHeight; } });
   };
   // Hold: a near-term list so items don't scroll away (CTO, 2026-12-19); kept in this browser
+  // Discuss with … fills the message box and waits, like Let's do (CTO, 2026-12-20)
+  const discuss = (t: string) => {
+    setDraft((cur) => `${cur.replace(/\s+$/, "")}${cur.trim() ? "\n\n" : ""}${t}\n`);
+    requestAnimationFrame(() => { const el = box.current; if (el) { el.focus(); el.selectionStart = el.selectionEnd = el.value.length; el.scrollTop = el.scrollHeight; } });
+  };
+  // Needs you refreshes on demand, or every 10 s while the CTO turns it on (CTO, 2026-12-20).
+  // Off by default and paused when the tab is hidden, so an open page costs nothing.
+  const router = useRouter();
+  const [auto, setAutoS] = useState(false);
+  const [refreshedAt, setRefreshedAt] = useState(() => new Date());
+  useEffect(() => { setAutoS(localStorage.getItem("board.needsAuto") === "1"); }, []);
+  const setAuto = (v: boolean) => { setAutoS(v); localStorage.setItem("board.needsAuto", v ? "1" : "0"); };
+  const refresh = () => { router.refresh(); setRefreshedAt(new Date()); };
+  useEffect(() => {
+    if (!auto) return;
+    const t = setInterval(() => { if (document.visibilityState === "visible") refresh(); }, 10_000);
+    return () => clearInterval(t);
+  }, [auto]); // eslint-disable-line react-hooks/exhaustive-deps
   const [holds, setHolds] = useState<Held[]>([]);
   const holdKey = `board.holds.${p.slug}`;
   useEffect(() => { try { setHolds(JSON.parse(localStorage.getItem(holdKey) ?? "[]")); } catch {} }, [holdKey]);
@@ -254,7 +290,7 @@ export default function Hub({ p }: { p: Project }) {
             { key: "needs", label: "Needs you", n: needs.length, body: needs.map((n, i) => (
               <div className="askline" key={i}>
                 <p>{n.title}</p><code>{n.where}</code>
-                <div className="acts"><button className="btn" disabled={d.busy} onClick={() => d.send(`Needs you: ${n.title}\n(from ${n.where})`)}>Discuss with {p.orchestrator}</button></div>
+                <div className="acts"><button className="btn" onClick={() => discuss(`Needs you: ${n.title}\n(from ${n.where})`)}>Discuss with {p.orchestrator}</button></div>
               </div>)) },
             { key: "agents", label: "Assigned agents", n: agents.filter((a) => a.units.length).length, body: agents.filter((a) => a.units.length).map((a) => (
               <div className="agentline" key={a.name}>
@@ -280,14 +316,20 @@ export default function Hub({ p }: { p: Project }) {
                 <div className="fams">{families(p.units, p.families).map((f) => <span className="fam" key={f.key} title={`${f.title}: ${f.done} of ${f.total} done`}><b>{f.key}</b> {p.families[f.key] ? <span className="famname">{p.families[f.key]}</span> : null} {f.done}/{f.total}</span>)}</div>
               </div>] },
           ];
+          const refreshCtl = (
+            <span className="refresh">
+              <button className="ib" onClick={refresh} title={`Refresh now (last ${refreshedAt.toLocaleTimeString()})`} aria-label="Refresh"><IconRefresh size={15} /></button>
+              <label title="Check every 10 seconds while this tab is visible"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> 10s</label>
+            </span>
+          );
           const full = boxes.filter((b) => b.n > 0), empty = boxes.filter((b) => b.n === 0);
           return (<>
             <div className="pillbar">
-              {empty.map((b) => <span className="pill" key={b.key}>{b.label} · 0</span>)}
+              {empty.map((b) => <span className="pill" key={b.key}>{b.label} · 0{b.key === "needs" && refreshCtl}</span>)}
               <span className="grow" />
               <button className="btn" onClick={() => setFold(!fold)}>{fold ? `Show panels (${full.length})` : "Hide panels"}</button>
             </div>
-            {!fold && <div className="plane">{full.map((b) => <div className={`panel ${b.key}`} key={b.key}><h4>{b.label} <span className="n">{b.n}</span></h4>{b.body}</div>)}</div>}
+            {!fold && <div className="plane">{full.map((b) => <div className={`panel ${b.key}`} key={b.key}><h4>{b.label} <span className="n">{b.n}</span>{b.key === "needs" && refreshCtl}</h4>{b.body}</div>)}</div>}
           </>);
         })()}
 
@@ -312,7 +354,7 @@ export default function Hub({ p }: { p: Project }) {
       </section>
       <div className="split" onPointerDown={drag} onDoubleClick={() => { setDockW(420); localStorage.removeItem("board.dockWidth"); }} title="Drag to resize the chat; double-click to reset" role="separator" aria-orientation="vertical" />
       <Chat p={p} d={d} draft={draft} setDraft={setDraft} letsDo={letsDo} hold={hold} box={box} resetWidth={() => { setDockW(420); localStorage.removeItem("board.dockWidth"); }} />
-      {unit && <Drawer u={unit} p={p} onClose={() => setUnit(null)} discuss={d.send} />}
+      {unit && <Drawer u={unit} p={p} onClose={() => setUnit(null)} discuss={discuss} />}
     </div>
   );
 }
