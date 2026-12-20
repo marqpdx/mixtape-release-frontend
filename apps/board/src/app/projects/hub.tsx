@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { IconCheck, IconClipboard, IconClipboardCheck, IconCopy, IconScriptPlus, IconX } from "@tabler/icons-react";
 import type { Project, Unit } from "@/lib/projects";
 import { useDialogue } from "./use-dialogue";
 
@@ -41,13 +42,40 @@ function sections(text: string): Section[] {
   return out.filter((x) => x.kind || x.intro.join("").trim());
 }
 const plainText = (md: string) => md.replace(/\*\*|__|`/g, "").replace(/\s*\n\s*/g, " ").trim();
-const LETS_DO: Record<Kind, (t: string) => string> = {
-  blocker: (t) => `I noted that we're blocked: ${t}\nLet's clear this first. Do you want me to create a prompt?`,
-  letsdo: (t) => `I noted: ${t}\nLet's do it. Do you want me to create a prompt?`,
-  info: (t) => `I noted: ${t}\nLet's act on this. Do you want me to create a prompt?`,
-  orienting: (t) => `I noted: ${t}\nLet's look at this together.`,
-};
-const md = (t: string) => <Markdown remarkPlugins={[remarkGfm]}>{t}</Markdown>;
+// Let's do (CTO, 2026-12-20): frugal and specific. The orchestrator already has its reply, so the
+// block carries the item's tag and its question, not the whole text. If the item ends with
+// "Q: …" (the orchestrator's question for the Actor), that question is used and the Actor answers
+// after "A:"; otherwise a question that fits the item.
+const AGENTS_TAG = /^(Puddlejump|Gwen|Mobile|Mary|Opie|Blue|Max2?|BA\d)$/;
+function letsDoBlock(kind: Kind, item: string): string {
+  const t = plainText(item);
+  const tag = t.match(/^\[([^\]]+)\]/)?.[1];
+  const body = tag ? t.slice(tag.length + 2).trim() : t;
+  const q = body.match(/(?:→\s*)?\bQ:\s*(.+)$/)?.[1]?.trim();
+  const head = tag ? `[${tag}]` : `"${body.split(/(?<=[.?!])\s/)[0].slice(0, 90)}"`;
+  if (q) return `${head} ${q}\nA: `;
+  if (tag && AGENTS_TAG.test(tag)) return `${head} Draft a message for me to give to ${tag}.\nA: `;
+  return {
+    blocker: `${head} Let's clear this first. What do you need from me?\nA: `,
+    letsdo: `${head} Go ahead.\nA: `,
+    info: `${head} What should we do with this?\nA: `,
+    orienting: `${head} Let's look at this.\nA: `,
+  }[kind];
+}
+// Code blocks in a reply get a copy button: relays ("For Gwen (relay as written):") come as code.
+function Pre({ children }: { children?: React.ReactNode }) {
+  const ref = useRef<HTMLPreElement>(null);
+  const [ok, setOk] = useState(false);
+  return (
+    <div className="pre-wrap">
+      <button className="ib copy" title={ok ? "Copied" : "Copy to clipboard"} onClick={() => { navigator.clipboard.writeText(ref.current?.innerText ?? ""); setOk(true); setTimeout(() => setOk(false), 1500); }}>
+        {ok ? <IconClipboardCheck size={15} /> : <IconCopy size={15} />}
+      </button>
+      <pre ref={ref}>{children}</pre>
+    </div>
+  );
+}
+const md = (t: string) => <Markdown remarkPlugins={[remarkGfm]} components={{ pre: Pre }}>{t}</Markdown>;
 
 type Mark = { got?: boolean; did?: boolean; held?: boolean };
 export type Held = { key: string; kind: Kind; text: string; at: string };
@@ -73,9 +101,9 @@ function Reply({ text, id, marks, mark, letsDo, hold }: {
               <div className={`item ${m.got ? "acked" : ""} ${folded ? "folded" : ""} ${m.did ? "did" : ""} ${m.held ? "held" : ""}`} key={j}>
                 <div className="itext" onClick={() => m.got && setOpened({ ...opened, [k]: !opened[k] })} title={m.got ? (folded ? "Click to expand" : "Click to fold") : undefined}>{md(it)}</div>
                 <div className="ibtns">
-                  <button className={`ib got ${m.got ? "on" : ""}`} onClick={() => { mark(k, { got: !m.got }); setOpened({ ...opened, [k]: false }); }} title="Got it: I've read this">✓</button>
-                  <button className={`ib do ${m.did ? "on" : ""}`} onClick={() => { letsDo(s.kind!, plainText(it)); mark(k, { did: true }); }} title="Let's do: add this to my message">{m.did ? "Added" : "Let's do"}</button>
-                  <button className={`ib hold ${m.held ? "on" : ""}`} onClick={() => { if (!m.held) { hold(k, s.kind!, plainText(it)); mark(k, { held: true }); } }} title="Hold: keep it on the near-term list">{m.held ? "Held" : "Hold"}</button>
+                  <button className={`ib got ${m.got ? "on" : ""}`} onClick={() => { mark(k, { got: !m.got }); setOpened({ ...opened, [k]: false }); }} title="Got it" aria-label="Got it"><IconCheck size={16} /></button>
+                  <button className={`ib do ${m.did ? "on" : ""}`} onClick={() => { letsDo(s.kind!, it); mark(k, { did: true }); }} title={m.did ? "Added" : "Let's do"} aria-label={m.did ? "Added" : "Let's do"}>{m.did ? <IconClipboardCheck size={16} /> : <IconClipboard size={16} />}</button>
+                  <button className={`ib hold ${m.held ? "on" : ""}`} onClick={() => { if (!m.held) { hold(k, s.kind!, plainText(it)); mark(k, { held: true }); } }} title={m.held ? "Kept" : "Keep"} aria-label={m.held ? "Kept" : "Keep"}><IconScriptPlus size={16} /></button>
                 </div>
               </div>
             );
@@ -169,7 +197,7 @@ export default function Hub({ p }: { p: Project }) {
   const [draft, setDraft] = useState("");
   const box = useRef<HTMLTextAreaElement>(null);
   const letsDo = (k: Kind, t: string) => {
-    setDraft((cur) => `${cur.replace(/\s+$/, "")}${cur.trim() ? "\n\n" : ""}---\n\n${LETS_DO[k](t)}\n\n`);
+    setDraft((cur) => `${cur.replace(/\s+$/, "")}${cur.trim() ? "\n\n" : ""}---\n${letsDoBlock(k, t)}`);
     requestAnimationFrame(() => { const el = box.current; if (el) { el.focus(); el.selectionStart = el.selectionEnd = el.value.length; el.scrollTop = el.scrollHeight; } });
   };
   // Hold: a near-term list so items don't scroll away (CTO, 2026-12-19); kept in this browser
@@ -233,12 +261,12 @@ export default function Hub({ p }: { p: Project }) {
                 <strong>{a.name}</strong>
                 <span>{a.units.map((u) => <button className="uchip" key={u.id} onClick={() => setUnit(u)} title={u.unit}>{u.mark} {u.id}</button>)}</span>
               </div>)) },
-            { key: "holds", label: "On hold", n: holds.length, body: holds.map((h) => (
+            { key: "holds", label: "Kept", n: holds.length, body: holds.map((h) => (
               <div className={`hline ${h.kind}`} key={h.key}>
                 <p><span className="hk">{KINDS.find((x) => x.kind === h.kind)?.label}</span> {h.text}</p>
                 <div className="acts">
-                  <button className="ib do" onClick={() => letsDo(h.kind, h.text)}>Let&apos;s do</button>
-                  <button className="ib" onClick={() => saveHolds(holds.filter((x) => x.key !== h.key))} title="Done with it: take it off the list">Clear</button>
+                  <button className="ib do" onClick={() => letsDo(h.kind, h.text)} title="Let's do" aria-label="Let's do"><IconClipboard size={16} /></button>
+                  <button className="ib" onClick={() => saveHolds(holds.filter((x) => x.key !== h.key))} title="Clear: done with it" aria-label="Clear"><IconX size={16} /></button>
                 </div>
               </div>)) },
             { key: "gates", label: "Gates", n: p.gates.length, body: [

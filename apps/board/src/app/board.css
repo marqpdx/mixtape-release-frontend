@@ -215,3 +215,11 @@ body.resizing{cursor:col-resize;user-select:none}
 .seg.s0{background:var(--col)}.seg.s1{background:color-mix(in oklch,var(--yellow) 35%,var(--card))}.seg.s2{background:color-mix(in oklch,var(--orange) 35%,var(--card))}.seg.s3{background:color-mix(in oklch,var(--orch) 30%,var(--card))}.seg.s4{background:color-mix(in oklch,var(--green) 40%,var(--card))}
 .fams{display:flex;flex-wrap:wrap;gap:4px}
 .fam{font-size:12px;padding:1px 7px;border-radius:6px;background:var(--col)}
+/* Item buttons: one size, icons (CTO, 2026-12-20) */
+.ib{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0}
+.ib.hold.on{background:#9cb83a;border-color:#9cb83a;color:#fff}
+.hline .acts .ib{width:28px}
+.pre-wrap{position:relative}
+.pre-wrap pre{white-space:pre-wrap;font-size:12.5px;background:color-mix(in oklch,transparent 90%,var(--ink));padding:10px 36px 10px 10px;border-radius:8px;margin:4px 0 8px}
+.pre-wrap pre code{background:none;padding:0}
+.ib.copy{position:absolute;right:6px;top:6px}
