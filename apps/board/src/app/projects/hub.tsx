@@ -228,7 +228,7 @@ function Strip({ p, needs }: { p: Project; needs: number }) {
     <div className="strip">
       <span className="chip">{p.projectState}</span>
       {p.priority < 99 && <span className="sig prio" title="The CTO's priority across Projects">#{p.priority}</span>}
-      <span className={`sig ${mom.c}`} title={`Momentum ${mom.w}: ${a.last48} commits in 48 h, against ${a.prior48avg.toFixed(1)} usual`}>{mom.s} {mom.w}</span>
+      <span className={`sig ${mom.c}`} title={`Momentum ${mom.w}: ${a.last48} commits in 48 h${a.likely48 ? ` (${a.likely48} likely, untagged)` : ""}, against ${a.prior48avg.toFixed(1)} usual`}>{mom.s} {mom.w}</span>
       <span className={`sig ${pace.c}`} title={`Pace: ${Math.round(doneShare * 100)}% of units done, ${Math.round(timeShare * 100)}% of the days gone`}>◆ {Math.round(doneShare * 100)}% / {Math.round(timeShare * 100)}%</span>
       <span className={`sig ${needs ? "hot" : "quiet"}`} title="Items waiting on you">● {needs} for you</span>
       <span className={`sig fresh ${fresh}`} title={p.snapshot ? `Snapshot from ${p.snapshot.date}` : "No Snapshot yet"}><i /> Snapshot {p.snapshot ? (age < 1 ? "today" : `${Math.floor(age)} d old`) : "missing"}</span>
@@ -373,7 +373,7 @@ export default function Hub({ p }: { p: Project }) {
               <div className="stats" key="s">
                 <Spark daily={a.daily} />
                 <div className="counters">
-                  <Counter n={a.last48} label="commits, 48 h" trend={a.last48 - a.prior48avg} />
+                  <Counter n={a.last48} label={a.likely48 ? `commits, 48 h (${a.likely48} likely)` : "commits, 48 h"} trend={a.last48 - a.prior48avg} title="Tagged with a Project: trailer or listed in a unit report; 'likely' are older, untagged matches" />
                   <Counter n={a.agents48.length} label="agents active, 48 h" title={a.agents48.join(", ")} />
                   <Counter n={a.reports14} label="unit reports, 14 d" />
                   <Counter n={a.decisions14} label="Decisions, 14 d" />
@@ -413,7 +413,7 @@ export default function Hub({ p }: { p: Project }) {
                 <h4>{s.mark} {s.name} <span className="n">{rows.length}</span></h4>
                 {rows.map((u) => (
                   <button className="unit" key={u.id} onClick={() => setUnit(u)}>
-                    <span className="uid">{u.id}{(() => { const k = u.id.match(/^[A-Z]+-([A-Z]+|\d+)/)?.[1]; return k && p.families[k] ? <span className="ufam"> · {p.families[k]}</span> : null; })()}</span>
+                    <span className="uid">{u.id}{p.activity.perUnit[u.id] ? <span className="ucommits" title="Commits tagged for this unit, 14 d"> · {p.activity.perUnit[u.id]} commits</span> : null}{(() => { const k = u.id.match(/^[A-Z]+-([A-Z]+|\d+)/)?.[1]; return k && p.families[k] ? <span className="ufam"> · {p.families[k]}</span> : null; })()}</span>
                     <span className="utext">{u.unit.length > 140 ? `${u.unit.slice(0, 140)}…` : u.unit}</span>
                     <span className="meta">{u.agent}{u.claimedBy ? ` · claimed by ${u.claimedBy}` : ""}</span>
                     {u.dependsOn && u.dependsOn !== "—" && s.mark !== "✅" && <span className="meta">after {u.dependsOn}</span>}

@@ -36,9 +36,10 @@ export type Project = {
   activity: Activity;
 };
 export type Snapshot = { date: string; by: string; text: string; letsDo: string; path: string; ageDays: number };
-// Velocity read from git and files (CTO, 2026-12-20). A commit counts for a Project when its
-// Agent: trailer names a team member or its message names the Project (slug, keywords, unit ids).
-export type Activity = { daily: number[]; last48: number; prior48avg: number; agents48: string[]; decisions14: number; reports14: number };
+// Velocity read from git and files (CTO, 2026-12-20; decisions/records/2026-12-20-project-commit-trailer.md).
+// A commit counts for a Project when it has a `Project: <slug>` trailer or a team unit report lists it;
+// before 2026-12-20 a team Agent: trailer or a Project keyword makes it "likely", counted apart.
+export type Activity = { daily: number[]; last48: number; likely48: number; perUnit: Record<string, number>; prior48avg: number; agents48: string[]; decisions14: number; reports14: number };
 
 const read = (p: string) => readFileSync(p, "utf8");
 const day = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? ""));
@@ -133,21 +134,28 @@ function activityOf(slug: string, team: string[], keywords: string[], prefix: st
   const now = Date.now() / 1000;
   const daily = Array(14).fill(0) as number[];
   const agents = new Set<string>();
-  let last48 = 0, prior = 0;
+  const perUnit: Record<string, number> = {};
+  let last48 = 0, likely48 = 0, prior = 0;
   const words = [slug, ...keywords].filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   const about = new RegExp(`(${[...words, prefix ? `\\b${prefix}[A-Z]*\\d` : ""].filter(Boolean).join("|")})`, "i");
+  const CUTOVER = Date.parse("2026-12-20") / 1000;
+  const listed = reportedHashes(slug, team);
   for (const repo of REPOS) {
     let out = "";
-    try { out = execFileSync("git", ["-C", path.join(RELEASE_ROOT, repo), "log", "--since=14.days", "--format=%ct%x1f%(trailers:key=Agent,valueonly,separator=%x2C)%x1f%B%x1e"], { encoding: "utf8", maxBuffer: 8 << 20 }); } catch { continue; }
+    try { out = execFileSync("git", ["-C", path.join(RELEASE_ROOT, repo), "log", "--since=14.days", "--format=%H%x1f%ct%x1f%(trailers:key=Agent,valueonly,separator=%x2C)%x1f%(trailers:key=Project,valueonly,separator=%x1d)%x1f%B%x1e"], { encoding: "utf8", maxBuffer: 8 << 20 }); } catch { continue; }
     for (const rec of out.split("\x1e")) {
-      const [ts, agent = "", body = ""] = rec.trim().split("\x1f");
+      const [hash, ts, agent = "", proj = "", body = ""] = rec.trim().split("\x1f");
       if (!ts) continue;
+      const mine = proj.split("\x1d").filter((l) => l.trim().startsWith(slug));
       const who = team.filter((t) => new RegExp(`\\b${t}\\b`).test(agent));
-      if (!who.length && !about.test(body)) continue;
+      const sure = mine.length > 0 || listed.some((h) => hash.startsWith(h));
+      const likely = !sure && Number(ts) < CUTOVER && (who.length > 0 || about.test(body));
+      if (!sure && !likely) continue;
       const age = now - Number(ts);
       const d = Math.floor(age / 86400);
       if (d < 14) daily[13 - d]++;
-      if (age < 172800) { last48++; who.forEach((w) => agents.add(w)); } else prior++;
+      for (const l of mine) { const u = l.match(/unit\s+([A-Z]+-[A-Z]*\d+)/)?.[1]; if (u) perUnit[u] = (perUnit[u] ?? 0) + 1; }
+      if (age < 172800) { last48++; if (likely) likely48++; who.forEach((w) => agents.add(w)); } else prior++;
     }
   }
   const recent = (dir: string, test: (t: string) => boolean) => {
@@ -160,7 +168,22 @@ function activityOf(slug: string, team: string[], keywords: string[], prefix: st
   };
   const decisions14 = recent("decisions/records", (t) => about.test(t));
   const reports14 = team.reduce((n, t) => n + recent(`agents/${t.toLowerCase()}/reports`, () => true), 0);
-  return { daily, last48, prior48avg: prior / 6, agents48: [...agents], decisions14, reports14 };
+  return { daily, last48, likely48, perUnit, prior48avg: prior / 6, agents48: [...agents], decisions14, reports14 };
+}
+
+// Commit hashes (7+ hex) named in the team's unit reports that name this Project.
+function reportedHashes(slug: string, team: string[]): string[] {
+  const out: string[] = [];
+  for (const t of team) {
+    const dir = path.join(PUDDLEJUMP, "agents", t.toLowerCase(), "reports");
+    if (!existsSync(dir)) continue;
+    for (const f of readdirSync(dir).filter((x) => x.endsWith(".md"))) {
+      const text = read(path.join(dir, f));
+      if (!text.includes(slug)) continue;
+      out.push(...(text.match(/\b[0-9a-f]{7,40}\b/g) ?? []));
+    }
+  }
+  return out;
 }
 
 function handoffsPending() {

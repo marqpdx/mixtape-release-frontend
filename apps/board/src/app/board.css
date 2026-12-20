@@ -264,3 +264,4 @@ button.pill.minned{border-style:solid;cursor:pointer;background:var(--card)}
 .spark span{flex:1;background:color-mix(in srgb,var(--green) 45%,transparent);border-radius:2px 2px 0 0}.spark span.recent{background:var(--green)}
 .counters{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 14px}
 .counter{display:flex;flex-direction:column}.tr{font-size:14px;margin-left:4px}.tr.up{color:var(--green)}.tr.down{color:var(--red)}
+.ucommits{color:var(--green);font-weight:400}
