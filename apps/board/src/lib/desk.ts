@@ -48,10 +48,13 @@ function nowOf(dir: string, a: Agent): Now {
 function reportsText(): string {
   const root = path.join(PUDDLEJUMP, "agents");
   if (!existsSync(root)) return "";
-  return readdirSync(root).filter((a) => !a.startsWith("_")).flatMap((a) => {
+  // Archived agent-inbox entries count too: they were the reports before 2026-12-20.
+  const arch = path.join(root, "_archive/agent-inbox");
+  const old = existsSync(arch) ? readdirSync(arch).filter((f) => f.endsWith(".md")).map((f) => read(path.join(arch, f))) : [];
+  return old.concat(readdirSync(root).filter((a) => !a.startsWith("_")).flatMap((a) => {
     const d = path.join(root, a, "reports");
     return existsSync(d) ? readdirSync(d).filter((f) => f.endsWith(".md")).map((f) => read(path.join(d, f))) : [];
-  }).join("\n");
+  })).join("\n");
 }
 
 export function loadDesk(): Desk {
