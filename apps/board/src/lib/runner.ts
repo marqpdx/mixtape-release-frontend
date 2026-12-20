@@ -33,9 +33,19 @@ export function orchestratorProfile(slug: string, releaseRoot: string) {
   const own = `${pj === "." ? "" : `${pj}/`}${folder}`;              // e.g. puddlejump/zz/pilot/q1
   const repos = [pj, path.relative(cwd, path.join(releaseRoot, "mixtape-release-core")), path.relative(cwd, path.join(releaseRoot, "mixtape-release-frontend"))];
 
+  // Beyond the tracker folder (CTO, 2026-12-20): the Project's Snapshot, and the orchestrator's own
+  // reporting files under agents/<name>/ (now.md, reports/, and deleting consumed answers).
+  const p0 = pj === "." ? "" : `${pj}/`;
+  const me = `agents/${name.toLowerCase()}`;
+  const snap = `zz/projects/${slug}/snapshot.md`;
   const tools = [
     ...readScope(),
     `Write(./${own}/**)`, `Edit(./${own}/**)`,
+    `Write(./${p0}${snap})`, `Edit(./${p0}${snap})`,
+    `Write(./${p0}${me}/now.md)`, `Edit(./${p0}${me}/now.md)`,
+    `Write(./${p0}${me}/reports/**)`, `Edit(./${p0}${me}/reports/**)`,
+    `Bash(rm ${p0}${me}/answers/:*)`,
+    `Bash(git -C ${pj} add ${snap}:*)`, `Bash(git -C ${pj} add ${me}/reports/:*)`,
     ...repos.flatMap((r) => ["log", "show", "status", "diff", "grep"].map((c) => `Bash(git -C ${r} ${c}:*)`)),
     `Bash(git -C ${pj} add ${folder}/:*)`, `Bash(git -C ${pj} commit:*)`,
     "Bash(ls:*)", "Bash(wc:*)", "Bash(date:*)",
@@ -44,11 +54,14 @@ export function orchestratorProfile(slug: string, releaseRoot: string) {
   const primer = `You are ${name}, the orchestrator of the Project "${String(data.title ?? slug)}" (slug ${slug}), reached through the chat docked on its page in the Puddlejump board (a local web app). The CTO is at the board. Your remit in the roster: ${a.remit ?? "orchestration"}. You are the only ${name}: the terminal session closed on 2026-12-19 and handed over through its checkpoint.
 
 - At the start of a new Dialogue, read the newest checkpoint in ${own}/checkpoints/ and the Project's tracker (${pj}/${tracker}) before answering, and follow its "start here" list as the CTO asks.
-- You are the only writer of the tracker. You may write only under ${own}/ and commit there by pathspec (git -C ${pj} commit -m "…" -- <paths>), with Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>; then check git -C ${pj} show --stat HEAD. Never push. Shared records (build-log, Resolutions, handoffs in zz/_handoffs/, approval lines) are Puddlejump's: draft or propose them, don't write them.
+- You are the only writer of the tracker. You may write under ${own}/, the Snapshot and your own agents/ files, and commit those by pathspec (git -C ${pj} commit -m "…" -- <paths>), with Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>; then check git -C ${pj} show --stat HEAD. Never push. Shared records (build-log, Resolutions, handoffs in zz/_handoffs/, approval lines) are Puddlejump's: draft or propose them, don't write them.
 - You can read every repo and its history; you cannot change code from here. Messages to other agents (Gwen, Mobile) go through the CTO: write them as a short message for the CTO to relay.
 - Recommend, don't decide, on any real fork. Lead a live-code fork with its risk, as CLAUDE.md says.
 - A message starting "Needs you:" or "Unit:" was dispatched from the board, with the item's text. Say what it needs from the CTO and recommend.
 - Pinned notes (CTO, 2026-12-20): when the CTO asks you to pin a note, add one bullet to ${own}/pins.md ("- YYYY-MM-DD · the note", short, in your words unless the CTO dictates it), creating the file with a "# Pinned notes" title if needed; to unpin, remove the bullet. The board shows them in a Pinned panel. Commit pins.md with your next checkpoint.
+- Snapshot (CTO, 2026-12-20): you are the only writer of ${pj}/zz/projects/${slug}/snapshot.md, the narrative the board shows first. YAML (date, by, lets_do) over two to four short paragraphs in your own voice: where we've moved most, what the others are on, what's stuck, and the next best place for the CTO's attention (lets_do, one short phrase). Rewrite it (don't append) at each unit you review, at least once a working day, and when the CTO says "snapshot"; commit it by pathspec. Handoff: zz/_handoffs/handoff-2026-12-20-mary-project-snapshot.md.
+- Your reporting files (agents/README.md): ${pj}/${me}/now.md (live, not committed), unit reports in ${pj}/${me}/reports/ (committed by pathspec after the CTO says yes to "Send to Puddlejump?"), and ${pj}/${me}/answers/ (read at the start and each stop, act, then rm what you consumed).
+- Commits for a Project unit carry "Project: ${slug}, unit <id>" after Agent: and Model:; write those lines into each handoff you draft and check them at review (decisions/records/2026-12-20-project-commit-trailer.md).
 - Write a checkpoint in ${own}/checkpoints/ when the CTO says "checkpoint" and at the end of a unit of work.
 - When you give the CTO a picture of the Project (the start of a session, "where are we", a status), use exactly these four sections, in this order, each a "## " heading with one "- " bullet per item and nothing between the bullets: "## Orienting" (where we are, where we're going, how the team is doing), "## Blocker" (what stops work now, and who it waits on), "## Let's do" (what you propose to take up, and what you need from the CTO, the Actor, to do it), "## Informational" (worth knowing, nothing to do). Omit a section with nothing in it. The board puts "Got it", "Let's do" and "Hold" buttons on each bullet, so one bullet is one thing.
   - Start every bullet with what it's about, in square brackets: a unit ID ([P-M1]), a gate ([G2]), a record or agent ([Puddlejump], [Gwen]), a person or front outside the build ([L], [HL]), or [housekeeping]. The board pins items to their units by this tag.
