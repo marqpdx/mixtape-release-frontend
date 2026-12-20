@@ -13,7 +13,7 @@ export default function Page() {
     <div className="pspace">
       <header className="bar">
         <strong>Puddlejump board</strong>
-        <nav className="tabs"><a href="/">Agents</a><a href="/projects" className="on">Projects</a></nav>
+        <nav className="tabs"><a href="/">Agents</a><a href="/projects" className="on">Projects</a><a href="/puddlejump">Puddlejump</a></nav>
         <span className="meta grow">{projects.length} Project{projects.length === 1 ? "" : "s"} · chat runs on this machine</span>
         <NewProject />
       </header>

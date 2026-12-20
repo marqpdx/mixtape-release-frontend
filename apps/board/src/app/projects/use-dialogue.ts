@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 
 export type Line = { who: "you" | "agent"; text: string; cost?: number; at?: string };
 
-export function useDialogue(key: string, project?: string) {
+export function useDialogue(key: string, project?: string, as?: string) {
   const router = useRouter();
   const [lines, setLines] = useState<Line[]>([]);
   const [session, setSession] = useState<string | undefined>();
@@ -29,7 +29,7 @@ export function useDialogue(key: string, project?: string) {
     let next = [...lines, { who: "you" as const, text, at }];
     setLines(next);
     try {
-      const r = await fetch("/api/dialogue", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message: text, session, project }) });
+      const r = await fetch("/api/dialogue", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message: text, session, project, as }) });
       const j = await r.json();
       if (!r.ok || j.error) setErr(j.error ?? `HTTP ${r.status}`);
       ok = r.ok && !!j.reply;

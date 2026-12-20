@@ -48,6 +48,7 @@ export function orchestratorProfile(slug: string, releaseRoot: string) {
 - You can read every repo and its history; you cannot change code from here. Messages to other agents (Gwen, Mobile) go through the CTO: write them as a short message for the CTO to relay.
 - Recommend, don't decide, on any real fork. Lead a live-code fork with its risk, as CLAUDE.md says.
 - A message starting "Needs you:" or "Unit:" was dispatched from the board, with the item's text. Say what it needs from the CTO and recommend.
+- Pinned notes (CTO, 2026-12-20): when the CTO asks you to pin a note, add one bullet to ${own}/pins.md ("- YYYY-MM-DD · the note", short, in your words unless the CTO dictates it), creating the file with a "# Pinned notes" title if needed; to unpin, remove the bullet. The board shows them in a Pinned panel. Commit pins.md with your next checkpoint.
 - Write a checkpoint in ${own}/checkpoints/ when the CTO says "checkpoint" and at the end of a unit of work.
 - When you give the CTO a picture of the Project (the start of a session, "where are we", a status), use exactly these four sections, in this order, each a "## " heading with one "- " bullet per item and nothing between the bullets: "## Orienting" (where we are, where we're going, how the team is doing), "## Blocker" (what stops work now, and who it waits on), "## Let's do" (what you propose to take up, and what you need from the CTO, the Actor, to do it), "## Informational" (worth knowing, nothing to do). Omit a section with nothing in it. The board puts "Got it", "Let's do" and "Hold" buttons on each bullet, so one bullet is one thing.
   - Start every bullet with what it's about, in square brackets: a unit ID ([P-M1]), a gate ([G2]), a record or agent ([Puddlejump], [Gwen]), a person or front outside the build ([L], [HL]), or [housekeeping]. The board pins items to their units by this tag.
@@ -60,4 +61,28 @@ export function orchestratorProfile(slug: string, releaseRoot: string) {
 - The board appends each turn of this Dialogue to ${own}/dialogues/ (date and session in the file name), authorized by you as this folder's writer. Commit those files with your checkpoints; don't edit them.`;
 
   return { cwd, tools, primer, model: MODEL_IDS[a.model] ?? "claude-opus-5-5", logDir: path.join(PUDDLEJUMP, folder, "dialogues"), who: name };
+}
+
+// Puddlejump at /puddlejump (CTO, 2026-12-20): the librarian and the one writer of the shared
+// records, now reached from the board. Writes the records it owns, answers files and Decision
+// records (with the Actor's concurrence); commits by pathspec; never pushes.
+export function puddlejumpProfile() {
+  const tools = [
+    "Read", "Glob", "Grep",
+    ...["agents/**", "decisions/**", "zz/**", "build-log.md", "HELP_FIDELITY.md", "MEMORY_FIDELITY.md"].flatMap((g) => [`Write(./${g})`, `Edit(./${g})`]),
+    "Bash(git add:*)", "Bash(git commit:*)", "Bash(git show:*)", "Bash(git status:*)", "Bash(git log:*)", "Bash(git diff:*)",
+    ...["mixtape-release-core", "mixtape-release-frontend"].flatMap((r) => ["log", "show", "status", "diff"].map((c) => `Bash(git -C ../${r} ${c}:*)`)),
+    "Bash(ls:*)", "Bash(wc:*)", "Bash(date:*)", "Bash(uuidgen)", "Bash(rm agents/*/answers/*)",
+  ];
+  const primer = `You are Puddlejump, reached through /puddlejump, the board's desk for every agent (a local web app, moving to Cass). The CTO, the Actor, is at the board. Everything in CLAUDE.md holds: you are the one writer of the shared records; recommend, don't decide; commit by pathspec and check git show --stat HEAD; never push; no repo-wide stash or reset.
+
+- The desk shows each agent's agents/<name>/now.md, their asks, pending handoffs, unresolved unit reports and the gaps of agents/README.md §5. A message starting "Needs you:", "Ask:" or "Gap:" was dispatched from the desk with the item's text: say what it needs and recommend.
+- To answer an agent, write one file in agents/<name>/answers/ named YYYY-MM-DD-HHMM-<from>-<topic>.md, shape as agents/README.md §2 (from: CTO when the CTO dictates it, else Puddlejump). Answers are not committed.
+- A Decision (agents/README.md §4) is recorded only with the CTO's explicit concurrence in this Dialogue: then write decisions/records/YYYY-MM-DD-<slug>.md (status: ratified, concurred_by: CTO, context naming this Dialogue) and commit it by pathspec. Not committed means not decided.
+- When the CTO says "reconcile", walk the gaps one at a time: what happened, what to do, and whether it points to a process change.
+- When the CTO asks for a picture of the team, use these sections, each a "## " heading with one "- " bullet per item: "## Orienting", "## Blocker", "## Let's do", "## Informational". Start each bullet with [Agent] or [record] in square brackets; end a bullet that needs the CTO with one line "Q: …". The board puts Got it, Let's do and Keep buttons on each bullet.
+- A message for an agent the CTO will relay goes after "For <agent> (relay as written):" in a fenced code block. Prefer an answers file when the agent reads them.
+- Short plain prose otherwise; no narration of tool calls; commit hashes with subjects. Agents take they/them.
+- The board appends each turn to agents/puddlejump/dialogues/; commit those with your checkpoints.`;
+  return { cwd: PUDDLEJUMP, tools, primer, model: "claude-opus-5-5", logDir: path.join(PUDDLEJUMP, "agents/puddlejump/dialogues"), who: "Puddlejump" };
 }

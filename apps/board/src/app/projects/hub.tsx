@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { IconCheck, IconClipboard, IconClipboardCheck, IconCopy, IconRefresh, IconScriptPlus, IconX } from "@tabler/icons-react";
+import { IconCheck, IconClipboard, IconClipboardCheck, IconCopy, IconMinus, IconRefresh, IconScriptPlus, IconX } from "@tabler/icons-react";
 import type { Project, Unit } from "@/lib/projects";
 import { useDialogue } from "./use-dialogue";
 
@@ -20,8 +20,8 @@ const rowsNamed = (t: string) => Array.from(new Set(t.match(/\b[A-Z]{1,2}\d+(?:[
 // A reply's sections (CTO, 2026-12-19): the orchestrator opens with Orienting (team included),
 // then Blocker, Let's do, Informational, one bullet per item. Each item gets Got it (read: it's
 // on the Actor now) and Let's do (appends a --- block to the message being written).
-type Kind = "orienting" | "blocker" | "letsdo" | "info";
-const KINDS: { re: RegExp; kind: Kind; label: string }[] = [
+export type Kind = "orienting" | "blocker" | "letsdo" | "info";
+export const KINDS: { re: RegExp; kind: Kind; label: string }[] = [
   { re: /^orient/i, kind: "orienting", label: "Orienting" },
   { re: /^blocker/i, kind: "blocker", label: "Blocker" },
   { re: /^let.?s do/i, kind: "letsdo", label: "Let's do" },
@@ -42,13 +42,13 @@ function sections(text: string): Section[] {
   out.push(cur);
   return out.filter((x) => x.kind || x.intro.join("").trim());
 }
-const plainText = (md: string) => md.replace(/\*\*|__|`/g, "").replace(/\s*\n\s*/g, " ").trim();
+export const plainText = (md: string) => md.replace(/\*\*|__|`/g, "").replace(/\s*\n\s*/g, " ").trim();
 // Let's do (CTO, 2026-12-20): frugal and specific. The orchestrator already has its reply, so the
 // block carries the item's tag and its question, not the whole text. If the item ends with
 // "Q: …" (the orchestrator's question for the Actor), that question is used and the Actor answers
 // after "A:"; otherwise a question that fits the item.
 const AGENTS_TAG = /^(Puddlejump|Gwen|Mobile|Mary|Opie|Blue|Max2?|BA\d)$/;
-function letsDoBlock(kind: Kind, item: string): string {
+export function letsDoBlock(kind: Kind, item: string): string {
   const t = plainText(item);
   const tag = t.match(/^\[([^\]]+)\]/)?.[1];
   const body = tag ? t.slice(tag.length + 2).trim() : t;
@@ -76,9 +76,9 @@ function Pre({ children }: { children?: React.ReactNode }) {
     </div>
   );
 }
-const md = (t: string) => <Markdown remarkPlugins={[remarkGfm]} components={{ pre: Pre }}>{t}</Markdown>;
+export const md = (t: string) => <Markdown remarkPlugins={[remarkGfm]} components={{ pre: Pre }}>{t}</Markdown>;
 
-type Mark = { got?: boolean; did?: boolean; held?: boolean };
+export type Mark = { got?: boolean; did?: boolean; held?: boolean };
 export type Held = { key: string; kind: Kind; text: string; at: string };
 
 function Reply({ text, id, marks, mark, letsDo, hold }: {
@@ -145,15 +145,16 @@ function families(units: Unit[], legend: Record<string, string> = {}) {
   return [...m.values()];
 }
 
-function Chat({ p, d, resetWidth, draft, setDraft, letsDo, hold, box }: {
-  p: Project; d: ReturnType<typeof useDialogue>; resetWidth: () => void;
+export function Chat({ who, role, slug, start, d, resetWidth, draft, setDraft, letsDo, hold, box }: {
+  who: string; role: string; slug: string; start: { blurb: string; message: string };
+  d: ReturnType<typeof useDialogue>; resetWidth: () => void;
   draft: string; setDraft: (s: string) => void; letsDo: (k: Kind, t: string) => void;
   hold: (key: string, k: Kind, t: string) => void; box: React.RefObject<HTMLTextAreaElement | null>;
 }) {
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => end.current?.scrollIntoView({ behavior: "smooth" }), [d.lines, d.busy]);
   const [marks, setMarks] = useState<Record<string, Mark>>({});
-  const markKey = `board.marks.${p.slug}.${d.session ?? "new"}`;
+  const markKey = `board.marks.${slug}.${d.session ?? "new"}`;
   useEffect(() => { try { setMarks(JSON.parse(localStorage.getItem(markKey) ?? "{}")); } catch { setMarks({}); } }, [markKey]);
   const mark = (k: string, m: Mark) => { const n = { ...marks, [k]: { ...marks[k], ...m } }; setMarks(n); localStorage.setItem(markKey, JSON.stringify(n)); };
   // a failed send gives the message back, so nothing typed or added is lost
@@ -161,26 +162,26 @@ function Chat({ p, d, resetWidth, draft, setDraft, letsDo, hold, box }: {
   return (
     <aside className="dock">
       <div className="dlg-head">
-        <strong>{p.orchestrator}</strong><span className="meta">orchestrator</span>
+        <strong>{who}</strong><span className="meta">{role}</span>
         <span className="meta grow">{d.cost ? `$${d.cost.toFixed(2)}` : ""}</span>
         <button className="btn" onClick={resetWidth} title="Put the chat back to its default width">Default size</button>
       </div>
       <div className="dlg-body">
         {!d.lines.length && (
           <div className="start">
-            <p className="empty">A Dialogue with {p.orchestrator}. They start from their newest checkpoint and the tracker.</p>
-            <button className="btn primary" onClick={() => d.send("Start here: read your newest checkpoint and the tracker, then give me the Project's start-of-session picture in the four sections.")}>Start with {p.orchestrator}</button>
+            <p className="empty">{start.blurb}</p>
+            <button className="btn primary" onClick={() => d.send(start.message)}>Start with {who}</button>
           </div>
         )}
         {d.lines.map((l, i) => l.who === "you"
           ? <div key={i} className="say you">{l.text}</div>
           : <Reply key={i} id={String(i)} text={l.text} marks={marks} mark={mark} letsDo={letsDo} hold={hold} />)}
-        {d.busy && <div className="say pj thinking">{p.orchestrator} is working…</div>}
+        {d.busy && <div className="say pj thinking">{who} is working…</div>}
         {d.err && <div className="say err">{d.err}</div>}
         <div ref={end} />
       </div>
       <form className="dlg-send" onSubmit={(e) => { e.preventDefault(); go(); }}>
-        <textarea ref={box} value={draft} onChange={(e) => setDraft(e.target.value)} rows={6} placeholder={`Talk with ${p.orchestrator}…`}
+        <textarea ref={box} value={draft} onChange={(e) => setDraft(e.target.value)} rows={6} placeholder={`Talk with ${who}…`}
           onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); go(); } }} />
         <button className="btn primary" disabled={d.busy || !draft.trim()}>Send ⌘↵</button>
       </form>
@@ -242,6 +243,10 @@ export default function Hub({ p }: { p: Project }) {
   useEffect(() => { try { setHolds(JSON.parse(localStorage.getItem(holdKey) ?? "[]")); } catch {} }, [holdKey]);
   const saveHolds = (h: Held[]) => { setHolds(h); localStorage.setItem(holdKey, JSON.stringify(h)); };
   const hold = (key: string, kind: Kind, text: string) => { if (!holds.some((h) => h.key === key)) saveHolds([...holds, { key, kind, text, at: new Date().toISOString().slice(0, 16).replace("T", " ") }]); };
+  // Any panel minimizes to a pill (CTO, 2026-12-20); kept in this browser
+  const [mins, setMins] = useState<string[]>([]);
+  useEffect(() => { try { setMins(JSON.parse(localStorage.getItem("board.panelsMin") ?? "[]")); } catch {} }, []);
+  const toggleMin = (k: string) => { const n = mins.includes(k) ? mins.filter((x) => x !== k) : [...mins, k]; setMins(n); localStorage.setItem("board.panelsMin", JSON.stringify(n)); };
   const [unit, setUnit] = useState<Unit | null>(null);
   const [fold, setFoldS] = useState(false);
   useEffect(() => { setFoldS(localStorage.getItem("board.panelsFolded") === "1"); }, []);
@@ -287,6 +292,9 @@ export default function Hub({ p }: { p: Project }) {
           const team = Array.from(new Set([...p.team, ...open.map((u) => u.agent.split(/[\s(→,]/)[0]).filter((n) => /^[A-Z][a-z]+$/.test(n))]));
           const agents = team.map((name) => ({ name, units: open.filter((u) => u.agent.toLowerCase().includes(name.toLowerCase())) }));
           const boxes = [
+            { key: "pins", label: "Pinned", n: p.pins.length, body: [
+              <ul className="pins" key="p">{p.pins.map((t, i) => <li key={i}>{md(t)}</li>)}</ul>,
+              <p className="meta" key="h">Ask {p.orchestrator} to pin or unpin a note. <code>{p.pinsPath}</code></p>] },
             { key: "needs", label: "Needs you", n: needs.length, body: needs.map((n, i) => (
               <div className="askline" key={i}>
                 <p>{n.title}</p><code>{n.where}</code>
@@ -322,14 +330,17 @@ export default function Hub({ p }: { p: Project }) {
               <label title="Check every 10 seconds while this tab is visible"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> 10s</label>
             </span>
           );
-          const full = boxes.filter((b) => b.n > 0), empty = boxes.filter((b) => b.n === 0);
+          const full = boxes.filter((b) => b.n > 0 && !mins.includes(b.key));
+          const empty = boxes.filter((b) => b.n === 0);
+          const minned = boxes.filter((b) => b.n > 0 && mins.includes(b.key));
           return (<>
             <div className="pillbar">
+              {minned.map((b) => <button className="pill minned" key={b.key} onClick={() => toggleMin(b.key)} title="Show this panel">{b.label} · {b.n} ▸</button>)}
               {empty.map((b) => <span className="pill" key={b.key}>{b.label} · 0{b.key === "needs" && refreshCtl}</span>)}
               <span className="grow" />
               <button className="btn" onClick={() => setFold(!fold)}>{fold ? `Show panels (${full.length})` : "Hide panels"}</button>
             </div>
-            {!fold && <div className="plane">{full.map((b) => <div className={`panel ${b.key}`} key={b.key}><h4>{b.label} <span className="n">{b.n}</span>{b.key === "needs" && refreshCtl}</h4>{b.body}</div>)}</div>}
+            {!fold && <div className="plane">{full.map((b) => <div className={`panel ${b.key}`} key={b.key}><h4>{b.label} <span className="n">{b.n}</span>{b.key === "needs" && refreshCtl}<button className="ib min" onClick={() => toggleMin(b.key)} title="Minimize this panel" aria-label="Minimize"><IconMinus size={14} /></button></h4>{b.body}</div>)}</div>}
           </>);
         })()}
 
@@ -353,7 +364,9 @@ export default function Hub({ p }: { p: Project }) {
         </div>
       </section>
       <div className="split" onPointerDown={drag} onDoubleClick={() => { setDockW(420); localStorage.removeItem("board.dockWidth"); }} title="Drag to resize the chat; double-click to reset" role="separator" aria-orientation="vertical" />
-      <Chat p={p} d={d} draft={draft} setDraft={setDraft} letsDo={letsDo} hold={hold} box={box} resetWidth={() => { setDockW(420); localStorage.removeItem("board.dockWidth"); }} />
+      <Chat who={p.orchestrator} role="orchestrator" slug={p.slug} d={d}
+        start={{ blurb: `A Dialogue with ${p.orchestrator}. They start from their newest checkpoint and the tracker.`, message: "Start here: read your newest checkpoint and the tracker, then give me the Project's start-of-session picture in the four sections." }}
+        draft={draft} setDraft={setDraft} letsDo={letsDo} hold={hold} box={box} resetWidth={() => { setDockW(420); localStorage.removeItem("board.dockWidth"); }} />
       {unit && <Drawer u={unit} p={p} onClose={() => setUnit(null)} discuss={discuss} />}
     </div>
   );

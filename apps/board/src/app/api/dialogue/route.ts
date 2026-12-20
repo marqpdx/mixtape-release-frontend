@@ -16,7 +16,7 @@ import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { PUDDLEJUMP, RELEASE_ROOT } from "@/lib/sources";
-import { orchestratorProfile } from "@/lib/runner";
+import { orchestratorProfile, puddlejumpProfile } from "@/lib/runner";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -90,13 +90,14 @@ export async function POST(req: Request) {
   if (!LOOPBACK.test(host) || !origin || new URL(origin).host !== host) {
     return Response.json({ error: "The runner answers only the board on this machine." }, { status: 403 });
   }
-  const body = (await req.json().catch(() => ({}))) as { message?: string; session?: string; project?: string };
+  const body = (await req.json().catch(() => ({}))) as { message?: string; session?: string; project?: string; as?: string };
   const message = String(body.message ?? "").trim();
   if (!message || message.length > 8000) return Response.json({ error: "Say something (under 8000 characters)." }, { status: 400 });
   const session = body.session && /^[0-9a-f-]{36}$/.test(body.session) ? body.session : undefined;
   try {
-    let profile = NEW_PROJECT;
-    if (body.project) {
+    let profile: Profile = NEW_PROJECT;
+    if (body.as === "puddlejump") profile = puddlejumpProfile();
+    else if (body.project) {
       const op = orchestratorProfile(String(body.project), RELEASE_ROOT);
       if ("error" in op) return Response.json({ error: op.error }, { status: 400 });
       profile = op;

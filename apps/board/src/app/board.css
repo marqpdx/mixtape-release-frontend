@@ -230,3 +230,19 @@ body.resizing{cursor:col-resize;user-select:none}
 /* Needs you: refresh now, and a 10 s check the CTO turns on and off (CTO, 2026-12-20) */
 .refresh { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; font-size: 12px; font-weight: normal; vertical-align: middle; }
 .refresh label { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
+
+/* Minimize any panel; Pinned notes (CTO, 2026-12-20) */
+.panel h4{display:flex;align-items:center;gap:6px}
+.panel h4 .ib.min{margin-left:auto;opacity:.55}
+.panel h4 .ib.min:hover{opacity:1}
+button.pill.minned{border-style:solid;cursor:pointer;background:var(--card)}
+.pins{margin:0 0 6px;padding-left:18px}
+.pins li{margin:4px 0}
+.pins li p{margin:0}
+
+/* /puddlejump desk (CTO, 2026-12-20) */
+.desk-lanes{grid-template-columns:repeat(6,minmax(160px,1fr))}
+.unit.seat{cursor:default}
+.unit.seat.stale{opacity:.55}
+.answer{display:flex;flex-direction:column;gap:6px;width:100%}
+.answer textarea{width:100%;font:inherit}

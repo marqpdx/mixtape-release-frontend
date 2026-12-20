@@ -28,6 +28,8 @@ export type Project = {
   waiting: string;
   families: Record<string, string>; // the tracker's "**Unit families:**" legend, e.g. { B: "Bazaar build" }          // the tracker's "Waiting on the CTO now" line, as written
   pendingHandoffs: { title: string; where: string }[];
+  pins: string[];       // the orchestrator's pinned notes, <tracker folder>/pins.md (CTO, 2026-12-20)
+  pinsPath: string;
 };
 
 const read = (p: string) => readFileSync(p, "utf8");
@@ -48,6 +50,13 @@ function table(md: string, heading: RegExp): Record<string, string>[] {
   const cells = (l: string) => l.replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
   const head = cells(rows[0]).map((h) => h.toLowerCase());
   return rows.slice(2).map((r) => Object.fromEntries(cells(r).map((c, i) => [head[i] ?? String(i), c])));
+}
+
+// Pinned notes: one "- " bullet each in the orchestrator's pins.md (CTO, 2026-12-20).
+function pinsOf(rel: string) {
+  const abs = path.join(PUDDLEJUMP, rel);
+  const pins = existsSync(abs) ? read(abs).split("\n").filter((l) => /^[-*]\s+/.test(l)).map((l) => l.replace(/^[-*]\s+/, "").trim()) : [];
+  return { pins, pinsPath: rel };
 }
 
 export function loadProjects(): Project[] {
@@ -89,6 +98,7 @@ export function loadProjects(): Project[] {
       gates, units, waiting, families,
       pendingHandoffs: pending.filter((h) => h.text.includes(String(data.slug ?? slug)) || (data.unit_prefix && h.text.includes(`unit ${data.unit_prefix}`)))
         .map(({ title, where }) => ({ title, where })),
+      ...pinsOf(path.join(path.dirname(trackerRel), "pins.md")),
     }];
   });
 }

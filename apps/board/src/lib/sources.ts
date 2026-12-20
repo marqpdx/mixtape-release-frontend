@@ -70,7 +70,7 @@ const dateOf = (s: string) => s.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? "";
 const named = (text: string, name: string) =>
   new RegExp(`(^|[^A-Za-z0-9])${name}([^A-Za-z0-9]|$)`, "i").test(text);
 
-function roster(): Agent[] {
+export function roster(): Agent[] {
   const text = read(path.join(PUDDLEJUMP, "agents/roster.md"));
   const block = text.match(/```yaml\n([\s\S]*?)```/)?.[1] ?? "agents: []";
   const data = YAML.parse(block) as { agents: Agent[] };
@@ -88,7 +88,7 @@ function titleOf(file: string, fallback: string): string {
 }
 
 // Unit reports (agents/<name>/reports/, CTO 2026-12-20) and the archived agent-inbox before them.
-function inbox(): (Work & { agent: string; resolved: boolean })[] {
+export function inbox(): (Work & { agent: string; resolved: boolean })[] {
   const archive = path.join(PUDDLEJUMP, "agents/_archive/agent-inbox");
   const old = list(archive)
     .filter((f) => /^\d{4}-\d{2}-\d{2}-.+\.md$/.test(f))
@@ -117,7 +117,7 @@ function inbox(): (Work & { agent: string; resolved: boolean })[] {
 }
 
 let commitCache: { at: number; rows: (Work & { agents: string })[] } | null = null;
-function commits(): (Work & { agents: string })[] {
+export function commits(): (Work & { agents: string })[] {
   if (commitCache && Date.now() - commitCache.at < 60_000) return commitCache.rows;
   const rows: (Work & { agents: string })[] = [];
   for (const repo of REPOS) {
@@ -144,7 +144,7 @@ function commits(): (Work & { agents: string })[] {
   return rows;
 }
 
-function handoffs(): (Upcoming & { agent: string; resolved: boolean })[] {
+export function handoffs(): (Upcoming & { agent: string; resolved: boolean })[] {
   const dir = path.join(PUDDLEJUMP, "zz/_handoffs");
   return list(dir)
     .filter((f) => f.startsWith("handoff-") && f.endsWith(".md"))
