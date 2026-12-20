@@ -7,7 +7,7 @@
 // Guardrails:
 // - Only the board's own page may call it (Host and Origin must be this loopback server;
 //   another site open in the browser cannot reach it).
-// - A short tool list: read anything in puddlejump/, write only zz/projects/** and
+// - A short tool list: read only inside release/ (CTO, 2026-12-20), write only zz/projects/** and
 //   zz/ariadne-notices.md, git add / commit / show / status / log. No push. Anything
 //   else is refused in print mode (there is no one to ask).
 // - A per-turn spending cap (BOARD_TURN_BUDGET_USD, default 2).
@@ -15,7 +15,7 @@
 import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
-import { PUDDLEJUMP, RELEASE_ROOT } from "@/lib/sources";
+import { PUDDLEJUMP, RELEASE_ROOT, readScope } from "@/lib/sources";
 import { orchestratorProfile, puddlejumpProfile } from "@/lib/runner";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +26,7 @@ const CLAUDE = process.env.CLAUDE_BIN ?? "claude";
 const BUDGET = process.env.BOARD_TURN_BUDGET_USD ?? "2";
 
 const TOOLS = [
-  "Read", "Glob", "Grep",
+  ...readScope(),
   "Write(./zz/projects/**)", "Edit(./zz/projects/**)", "Edit(./zz/ariadne-notices.md)",
   "Bash(git add zz/projects/:*)", "Bash(git commit:*)", "Bash(git show:*)", "Bash(git status:*)", "Bash(git log:*)",
   "Bash(uuidgen)", "Bash(ls:*)", "Bash(wc:*)", "Bash(date:*)",

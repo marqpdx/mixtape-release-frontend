@@ -14,6 +14,12 @@ import YAML from "yaml";
 
 export const RELEASE_ROOT =
   process.env.RELEASE_ROOT ?? path.resolve(process.cwd(), "../../..");
+// Reads by the board's runners stay inside the release tree (CTO, 2026-12-20): Read, Glob and
+// Grep are granted for this path only, so ~/.ssh, .env files elsewhere and the locker are out of reach.
+export const readScope = () => {
+  const r = RELEASE_ROOT.replace(/\/+$/, "");
+  return [`Read(/${r}/**)`, `Glob(/${r}/**)`, `Grep(/${r}/**)`];
+};
 export const PUDDLEJUMP =
   process.env.PUDDLEJUMP_PATH ?? path.join(RELEASE_ROOT, "puddlejump");
 

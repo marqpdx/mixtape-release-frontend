@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
 import YAML from "yaml";
-import { PUDDLEJUMP } from "./sources";
+import { PUDDLEJUMP, readScope } from "./sources";
 
 type RosterAgent = { name: string; cwd: string; harness: string; model: string; remit?: string };
 
@@ -34,7 +34,7 @@ export function orchestratorProfile(slug: string, releaseRoot: string) {
   const repos = [pj, path.relative(cwd, path.join(releaseRoot, "mixtape-release-core")), path.relative(cwd, path.join(releaseRoot, "mixtape-release-frontend"))];
 
   const tools = [
-    "Read", "Glob", "Grep",
+    ...readScope(),
     `Write(./${own}/**)`, `Edit(./${own}/**)`,
     ...repos.flatMap((r) => ["log", "show", "status", "diff", "grep"].map((c) => `Bash(git -C ${r} ${c}:*)`)),
     `Bash(git -C ${pj} add ${folder}/:*)`, `Bash(git -C ${pj} commit:*)`,
@@ -68,7 +68,7 @@ export function orchestratorProfile(slug: string, releaseRoot: string) {
 // records (with the Actor's concurrence); commits by pathspec; never pushes.
 export function puddlejumpProfile() {
   const tools = [
-    "Read", "Glob", "Grep",
+    ...readScope(),
     ...["agents/**", "decisions/**", "zz/**", "build-log.md", "HELP_FIDELITY.md", "MEMORY_FIDELITY.md"].flatMap((g) => [`Write(./${g})`, `Edit(./${g})`]),
     "Bash(git add:*)", "Bash(git commit:*)", "Bash(git show:*)", "Bash(git status:*)", "Bash(git log:*)", "Bash(git diff:*)",
     ...["mixtape-release-core", "mixtape-release-frontend"].flatMap((r) => ["log", "show", "status", "diff"].map((c) => `Bash(git -C ../${r} ${c}:*)`)),
