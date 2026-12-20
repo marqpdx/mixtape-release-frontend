@@ -8,7 +8,8 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
-import { PUDDLEJUMP } from "./sources";
+import { execFileSync } from "node:child_process";
+import { PUDDLEJUMP, RELEASE_ROOT } from "./sources";
 
 export const STATES = [
   { mark: "⏳", name: "Pending" },
@@ -30,7 +31,14 @@ export type Project = {
   pendingHandoffs: { title: string; where: string }[];
   pins: string[];       // the orchestrator's pinned notes, <tracker folder>/pins.md (CTO, 2026-12-20)
   pinsPath: string;
+  priority: number;     // the CTO's order across Projects (1 = first); 99 when unset
+  snapshot: Snapshot | null; // the orchestrator's narrative, zz/projects/<slug>/snapshot.md
+  activity: Activity;
 };
+export type Snapshot = { date: string; by: string; text: string; letsDo: string; path: string; ageDays: number };
+// Velocity read from git and files (CTO, 2026-12-20). A commit counts for a Project when its
+// Agent: trailer names a team member or its message names the Project (slug, keywords, unit ids).
+export type Activity = { daily: number[]; last48: number; prior48avg: number; agents48: string[]; decisions14: number; reports14: number };
 
 const read = (p: string) => readFileSync(p, "utf8");
 const day = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? ""));
@@ -99,8 +107,60 @@ export function loadProjects(): Project[] {
       pendingHandoffs: pending.filter((h) => h.text.includes(String(data.slug ?? slug)) || (data.unit_prefix && h.text.includes(`unit ${data.unit_prefix}`)))
         .map(({ title, where }) => ({ title, where })),
       ...pinsOf(path.join(path.dirname(trackerRel), "pins.md")),
+      priority: Number(data.priority ?? 99),
+      snapshot: snapshotOf(slug),
+      activity: activityOf(String(data.slug ?? slug), Array.isArray(data.team) ? data.team.map(String) : [],
+        Array.isArray(data.keywords) ? data.keywords.map(String) : [], String(data.unit_prefix ?? "")),
     }];
-  });
+  }).sort((a, b) => a.priority - b.priority);
+}
+
+// The newest Snapshot: snapshot.md, YAML (date, by, lets_do) over a few paragraphs in the
+// orchestrator's own voice. Older ones stay in its git history.
+function snapshotOf(slug: string): Snapshot | null {
+  const rel = `zz/projects/${slug}/snapshot.md`;
+  const abs = path.join(PUDDLEJUMP, rel);
+  if (!existsSync(abs)) return null;
+  const { data, content } = matter(read(abs));
+  const date = day(data.date ?? data.last_updated);
+  const text = content.replace(/^#\s.*$/m, "").replace(/^>\s.*$/gm, "").trim();
+  return { date, by: String(data.by ?? ""), text, letsDo: String(data.lets_do ?? ""), path: rel,
+    ageDays: date ? Math.max(0, (Date.now() - Date.parse(date)) / 864e5) : 99 };
+}
+
+const REPOS = ["puddlejump", "mixtape-release-core", "mixtape-release-frontend"];
+function activityOf(slug: string, team: string[], keywords: string[], prefix: string): Activity {
+  const now = Date.now() / 1000;
+  const daily = Array(14).fill(0) as number[];
+  const agents = new Set<string>();
+  let last48 = 0, prior = 0;
+  const words = [slug, ...keywords].filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const about = new RegExp(`(${[...words, prefix ? `\\b${prefix}[A-Z]*\\d` : ""].filter(Boolean).join("|")})`, "i");
+  for (const repo of REPOS) {
+    let out = "";
+    try { out = execFileSync("git", ["-C", path.join(RELEASE_ROOT, repo), "log", "--since=14.days", "--format=%ct%x1f%(trailers:key=Agent,valueonly,separator=%x2C)%x1f%B%x1e"], { encoding: "utf8", maxBuffer: 8 << 20 }); } catch { continue; }
+    for (const rec of out.split("\x1e")) {
+      const [ts, agent = "", body = ""] = rec.trim().split("\x1f");
+      if (!ts) continue;
+      const who = team.filter((t) => new RegExp(`\\b${t}\\b`).test(agent));
+      if (!who.length && !about.test(body)) continue;
+      const age = now - Number(ts);
+      const d = Math.floor(age / 86400);
+      if (d < 14) daily[13 - d]++;
+      if (age < 172800) { last48++; who.forEach((w) => agents.add(w)); } else prior++;
+    }
+  }
+  const recent = (dir: string, test: (t: string) => boolean) => {
+    const abs = path.join(PUDDLEJUMP, dir);
+    if (!existsSync(abs)) return 0;
+    return readdirSync(abs).filter((f) => f.endsWith(".md")).filter((f) => {
+      const d = f.match(/^(\d{4}-\d{2}-\d{2})/)?.[1];
+      return d && now - Date.parse(d) / 1000 < 14 * 86400 && test(read(path.join(abs, f)));
+    }).length;
+  };
+  const decisions14 = recent("decisions/records", (t) => about.test(t));
+  const reports14 = team.reduce((n, t) => n + recent(`agents/${t.toLowerCase()}/reports`, () => true), 0);
+  return { daily, last48, prior48avg: prior / 6, agents48: [...agents], decisions14, reports14 };
 }
 
 function handoffsPending() {

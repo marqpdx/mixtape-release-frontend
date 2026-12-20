@@ -211,6 +211,49 @@ function Drawer({ u, p, onClose, discuss }: { u: Unit; p: Project; onClose: () =
   );
 }
 
+// The glance (CTO, 2026-12-20): shapes and colours beside the state pill. Momentum compares the
+// last 48 h of Project commits with the 48-h average of the 12 days before; Pace compares units
+// done with days gone; Needs you counts what waits on the CTO; the dot is the Snapshot's age.
+function Strip({ p, needs }: { p: Project; needs: number }) {
+  const a = p.activity;
+  const ratio = a.prior48avg ? a.last48 / a.prior48avg : a.last48 ? 2 : 1;
+  const mom = ratio >= 1.2 ? { c: "green", s: "▲", w: "rising" } : ratio >= 0.7 ? { c: "orange", s: "►", w: "steady" } : { c: "red", s: "▼", w: "slowing" };
+  const span = p.starts && p.ends ? Date.parse(p.ends) - Date.parse(p.starts) : 0;
+  const timeShare = span ? Math.min(1, Math.max(0, (Date.now() - Date.parse(p.starts)) / span)) : 0;
+  const doneShare = p.units.length ? p.units.filter((u) => u.mark === "✅").length / p.units.length : 0;
+  const pace = doneShare >= timeShare ? { c: "green", w: "ahead of the calendar" } : doneShare >= timeShare - 0.15 ? { c: "orange", w: "a little behind the calendar" } : { c: "red", w: "behind the calendar" };
+  const age = p.snapshot?.ageDays ?? 99;
+  const fresh = age < 1 ? "full" : age < 3 ? "half" : "empty";
+  return (
+    <div className="strip">
+      <span className="chip">{p.projectState}</span>
+      {p.priority < 99 && <span className="sig prio" title="The CTO's priority across Projects">#{p.priority}</span>}
+      <span className={`sig ${mom.c}`} title={`Momentum ${mom.w}: ${a.last48} commits in 48 h, against ${a.prior48avg.toFixed(1)} usual`}>{mom.s} {mom.w}</span>
+      <span className={`sig ${pace.c}`} title={`Pace: ${Math.round(doneShare * 100)}% of units done, ${Math.round(timeShare * 100)}% of the days gone`}>◆ {Math.round(doneShare * 100)}% / {Math.round(timeShare * 100)}%</span>
+      <span className={`sig ${needs ? "hot" : "quiet"}`} title="Items waiting on you">● {needs} for you</span>
+      <span className={`sig fresh ${fresh}`} title={p.snapshot ? `Snapshot from ${p.snapshot.date}` : "No Snapshot yet"}><i /> Snapshot {p.snapshot ? (age < 1 ? "today" : `${Math.floor(age)} d old`) : "missing"}</span>
+    </div>
+  );
+}
+
+function Spark({ daily }: { daily: number[] }) {
+  const max = Math.max(1, ...daily);
+  return (
+    <div className="spark" title="Project commits per day, the last 14 days (today at the right)">
+      {daily.map((n, i) => <span key={i} className={i >= 12 ? "recent" : ""} style={{ height: `${Math.max(4, (n / max) * 100)}%` }} title={`${13 - i === 0 ? "today" : `${13 - i} d ago`}: ${n}`} />)}
+    </div>
+  );
+}
+
+function Counter({ n, label, trend, title }: { n: number; label: string; trend?: number; title?: string }) {
+  return (
+    <div className="counter" title={title}>
+      <span className="big2">{n}{trend !== undefined && <span className={`tr ${trend > 0.5 ? "up" : trend < -0.5 ? "down" : ""}`}>{trend > 0.5 ? "↑" : trend < -0.5 ? "↓" : "→"}</span>}</span>
+      <span className="meta">{label}</span>
+    </div>
+  );
+}
+
 export default function Hub({ p }: { p: Project }) {
   const d = useDialogue(`project.${p.slug}.v3`, p.slug); // v3: fresh start (CTO, 2026-12-19)
   const [draft, setDraft] = useState("");
@@ -245,8 +288,8 @@ export default function Hub({ p }: { p: Project }) {
   const hold = (key: string, kind: Kind, text: string) => { if (!holds.some((h) => h.key === key)) saveHolds([...holds, { key, kind, text, at: new Date().toISOString().slice(0, 16).replace("T", " ") }]); };
   // Any panel minimizes to a pill (CTO, 2026-12-20); kept in this browser
   const [mins, setMins] = useState<string[]>([]);
-  useEffect(() => { try { setMins(JSON.parse(localStorage.getItem("board.panelsMin") ?? "[]")); } catch {} }, []);
-  const toggleMin = (k: string) => { const n = mins.includes(k) ? mins.filter((x) => x !== k) : [...mins, k]; setMins(n); localStorage.setItem("board.panelsMin", JSON.stringify(n)); };
+  useEffect(() => { try { setMins(JSON.parse(localStorage.getItem("board.panelsMin.v2") ?? '["overview","pins","agents","holds","gates","stats"]')); } catch {} }, []);
+  const toggleMin = (k: string) => { const n = mins.includes(k) ? mins.filter((x) => x !== k) : [...mins, k]; setMins(n); localStorage.setItem("board.panelsMin.v2", JSON.stringify(n)); };
   const [unit, setUnit] = useState<Unit | null>(null);
   const [fold, setFoldS] = useState(false);
   useEffect(() => { setFoldS(localStorage.getItem("board.panelsFolded") === "1"); }, []);
@@ -273,13 +316,7 @@ export default function Hub({ p }: { p: Project }) {
         <header className="phead">
           <h2>{p.title}</h2>
           <p className="intent">{p.intent}</p>
-          <p className="meta">
-            <span className="chip">{p.projectState}</span> · Orchestrator <strong>{p.orchestrator}</strong>
-            {p.team.length ? <> · Team {p.team.join(", ")}</> : null}
-            {p.client ? <> · For {p.client}</> : null}
-            {p.starts ? <> · {p.starts} → {p.ends || "?"}</> : null}
-            {" · "}<code>{p.path}</code>
-          </p>
+          <Strip p={p} needs={needs.length} />
         </header>
 
         {(() => {
@@ -291,7 +328,24 @@ export default function Hub({ p }: { p: Project }) {
           const gone = p.starts ? Math.max(0, (Date.now() - Date.parse(p.starts)) / 864e5) : 0;
           const team = Array.from(new Set([...p.team, ...open.map((u) => u.agent.split(/[\s(→,]/)[0]).filter((n) => /^[A-Z][a-z]+$/.test(n))]));
           const agents = team.map((name) => ({ name, units: open.filter((u) => u.agent.toLowerCase().includes(name.toLowerCase())) }));
+          const a = p.activity;
           const boxes = [
+            { key: "snapshot", label: "Snapshot", n: p.snapshot ? 1 : 0, body: p.snapshot ? [
+              <div className="snap" key="s">{md(p.snapshot.text)}</div>,
+              <div className="snapfoot" key="f">
+                {p.snapshot.letsDo && <button className="letsdo" onClick={() => discuss(`From the Snapshot of ${p.snapshot!.date}: ${p.snapshot!.letsDo}\nLet's discuss this.`)}>{p.snapshot.letsDo} → discuss with {p.orchestrator}</button>}
+                <span className="meta">{p.snapshot.by || p.orchestrator}, {p.snapshot.date} · <code>{p.snapshot.path}</code></span>
+              </div>] : [] },
+            { key: "overview", label: "Overview", n: 1, body: [
+              <dl className="ov" key="o">
+                <dt>Priority</dt><dd>{p.priority < 99 ? `#${p.priority}` : "not ranked"}</dd>
+                <dt>Orchestrator</dt><dd><strong>{p.orchestrator}</strong></dd>
+                {p.team.length > 0 && <><dt>Team</dt><dd>{p.team.join(", ")}</dd></>}
+                {p.client && <><dt>For</dt><dd>{p.client}</dd></>}
+                {p.starts && <><dt>Dates</dt><dd>{p.starts} → {p.ends || "?"}</dd></>}
+                <dt>Header</dt><dd><code>{p.path}</code></dd>
+                <dt>Tracker</dt><dd><code>{p.tracker}</code></dd>
+              </dl>] },
             { key: "pins", label: "Pinned", n: p.pins.length, body: [
               <ul className="pins" key="p">{p.pins.map((t, i) => <li key={i}>{md(t)}</li>)}</ul>,
               <p className="meta" key="h">Ask {p.orchestrator} to pin or unpin a note. <code>{p.pinsPath}</code></p>] },
@@ -317,6 +371,13 @@ export default function Hub({ p }: { p: Project }) {
               <ul className="work" key="g">{p.gates.map((g) => <li key={g.gate}><span className="d">{g.target}</span><span>{g.gate}<span className="w">{g.signs} · {g.state}</span></span></li>)}</ul>] },
             { key: "stats", label: "Stats", n: p.units.length, body: [
               <div className="stats" key="s">
+                <Spark daily={a.daily} />
+                <div className="counters">
+                  <Counter n={a.last48} label="commits, 48 h" trend={a.last48 - a.prior48avg} />
+                  <Counter n={a.agents48.length} label="agents active, 48 h" title={a.agents48.join(", ")} />
+                  <Counter n={a.reports14} label="unit reports, 14 d" />
+                  <Counter n={a.decisions14} label="Decisions, 14 d" />
+                </div>
                 <div className="stat"><span className="big2">{done}/{p.units.length}</span><span className="meta">units done (today&apos;s list; it grows)</span></div>
                 <div className="stat"><span className="big2">{gatesDone}/{p.gates.length}</span><span className="meta">gates passed</span></div>
                 {span > 0 && <div className="stat"><span className="big2">{Math.round(gone)}/{Math.round(span)}</span><span className="meta">days of the plan</span></div>}
