@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -H 127.0.0.1 -p 3013",
+    "dev": "next dev -H 127.0.0.1 -p 3014",
     "build": "next build",
-    "start": "next start -H 127.0.0.1 -p 3013",
+    "start": "next start -H 127.0.0.1 -p 3014",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
