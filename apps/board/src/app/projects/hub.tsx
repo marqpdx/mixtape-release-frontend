@@ -116,11 +116,11 @@ function Reply({ text, id, marks, mark, letsDo, hold }: {
 
 // Unit families: the letters after the prefix (P-B1 → B). Named by the tracker's legend when it
 // has one, else by the first unit's opening words.
-function families(units: Unit[]) {
+function families(units: Unit[], legend: Record<string, string> = {}) {
   const m = new Map<string, { key: string; title: string; done: number; total: number }>();
   for (const u of units) {
     const k = u.id.match(/^[A-Z]+-([A-Z]+|\d+)/)?.[1] ?? u.id;
-    const f = m.get(k) ?? { key: k, title: u.unit.split(/[:(;]/)[0].slice(0, 60), done: 0, total: 0 };
+    const f = m.get(k) ?? { key: k, title: legend[k] ?? u.unit.split(/[:(;]/)[0].slice(0, 60), done: 0, total: 0 };
     f.total++; if (u.mark === "✅") f.done++;
     m.set(k, f);
   }
@@ -277,7 +277,7 @@ export default function Hub({ p }: { p: Project }) {
                 <div className="stat"><span className="big2">{gatesDone}/{p.gates.length}</span><span className="meta">gates passed</span></div>
                 {span > 0 && <div className="stat"><span className="big2">{Math.round(gone)}/{Math.round(span)}</span><span className="meta">days of the plan</span></div>}
                 <div className="bar2">{STATES.map((st) => { const c = p.units.filter((u) => u.mark === st.mark).length; return c ? <span key={st.mark} style={{ flex: c }} className={`seg s${STATES.indexOf(st)}`} title={`${st.name}: ${c}`}>{st.mark}{c}</span> : null; })}</div>
-                <div className="fams">{families(p.units).map((f) => <span className="fam" key={f.key} title={f.title}><b>{f.key}</b> {f.done}/{f.total}</span>)}</div>
+                <div className="fams">{families(p.units, p.families).map((f) => <span className="fam" key={f.key} title={`${f.title}: ${f.done} of ${f.total} done`}><b>{f.key}</b> {p.families[f.key] ? <span className="famname">{p.families[f.key]}</span> : null} {f.done}/{f.total}</span>)}</div>
               </div>] },
           ];
           const full = boxes.filter((b) => b.n > 0), empty = boxes.filter((b) => b.n === 0);
@@ -299,7 +299,7 @@ export default function Hub({ p }: { p: Project }) {
                 <h4>{s.mark} {s.name} <span className="n">{rows.length}</span></h4>
                 {rows.map((u) => (
                   <button className="unit" key={u.id} onClick={() => setUnit(u)}>
-                    <span className="uid">{u.id}</span>
+                    <span className="uid">{u.id}{(() => { const k = u.id.match(/^[A-Z]+-([A-Z]+|\d+)/)?.[1]; return k && p.families[k] ? <span className="ufam"> · {p.families[k]}</span> : null; })()}</span>
                     <span className="utext">{u.unit.length > 140 ? `${u.unit.slice(0, 140)}…` : u.unit}</span>
                     <span className="meta">{u.agent}{u.claimedBy ? ` · claimed by ${u.claimedBy}` : ""}</span>
                     {u.dependsOn && u.dependsOn !== "—" && s.mark !== "✅" && <span className="meta">after {u.dependsOn}</span>}

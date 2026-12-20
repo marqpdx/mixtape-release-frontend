@@ -25,7 +25,8 @@ export type Project = {
   starts: string; ends: string; projectState: string; prefix: string;
   path: string; tracker: string;
   gates: Gate[]; units: Unit[];
-  waiting: string;          // the tracker's "Waiting on the CTO now" line, as written
+  waiting: string;
+  families: Record<string, string>; // the tracker's "**Unit families:**" legend, e.g. { B: "Bazaar build" }          // the tracker's "Waiting on the CTO now" line, as written
   pendingHandoffs: { title: string; where: string }[];
 };
 
@@ -73,13 +74,19 @@ export function loadProjects(): Project[] {
     }));
     // "**Waiting on the CTO now:**" or "**Waiting on the CTO now (date):**"; only the current part
     const waiting = plain(md.match(/\*\*Waiting on the CTO now[^*]*\*\*:?([^\n]*)/)?.[1] ?? "").split(/\s\*?\*?Waiting on L|\sSettled|\sEarlier:/)[0];
+    const legend = md.match(/\*\*Unit families:\*\*([^\n]*)/)?.[1] ?? "";
+    const families: Record<string, string> = {};
+    for (const part of legend.split(/\s·\s|\.\s/)) {
+      const m = part.trim().match(/^([A-Z]+|\d+)\s+(.+)$/);
+      if (m) families[m[1]] = m[2].trim();
+    }
     return [{
       slug: String(data.slug ?? slug), title: String(data.title ?? slug), intent: String(data.intent ?? data.goal ?? ""),
       client: String(data.client ?? ""), orchestrator: String(data.orchestrator ?? "Puddlejump"),
       team: Array.isArray(data.team) ? data.team.map(String) : [],
       starts: day(data.starts), ends: day(data.ends), projectState: String(data.project_state ?? "opening"),
       prefix: String(data.unit_prefix ?? ""), path: `zz/projects/${slug}/project.md`, tracker: trackerRel,
-      gates, units, waiting,
+      gates, units, waiting, families,
       pendingHandoffs: pending.filter((h) => h.text.includes(String(data.slug ?? slug)) || (data.unit_prefix && h.text.includes(`unit ${data.unit_prefix}`)))
         .map(({ title, where }) => ({ title, where })),
     }];
