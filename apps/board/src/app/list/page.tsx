@@ -80,7 +80,7 @@ export default function Page() {
         <div className="wrap">
           <div className="head">
             <h2>Agents</h2>
-            <span className="meta">Recent: agent-inbox updates and commits with an Agent trailer, last 21 days. Upcoming: current work, open handoffs, board items.</span>
+            <span className="meta">Recent: unit reports (and archived agent-inbox updates) and commits with an Agent trailer, last 21 days. Upcoming: current work, open handoffs, board items.</span>
           </div>
           <div className="grid">
             {b.agents.map((a) => {

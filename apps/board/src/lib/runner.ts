@@ -20,7 +20,7 @@ export function orchestratorProfile(slug: string, releaseRoot: string) {
   if (!existsSync(file)) return { error: `No Project ${slug}.` } as const;
   const { data } = matter(readFileSync(file, "utf8"));
   const name = String(data.orchestrator ?? "Puddlejump");
-  const roster = readFileSync(path.join(PUDDLEJUMP, "zz/agent-roster.md"), "utf8");
+  const roster = readFileSync(path.join(PUDDLEJUMP, "agents/roster.md"), "utf8");
   const agents = (YAML.parse(roster.match(/```yaml\n([\s\S]*?)```/)?.[1] ?? "agents: []") as { agents: RosterAgent[] }).agents;
   const a = agents.find((x) => x.name === name);
   if (!a) return { error: `${name} is not on the roster.` } as const;
@@ -51,7 +51,7 @@ export function orchestratorProfile(slug: string, releaseRoot: string) {
 - Write a checkpoint in ${own}/checkpoints/ when the CTO says "checkpoint" and at the end of a unit of work.
 - When you give the CTO a picture of the Project (the start of a session, "where are we", a status), use exactly these four sections, in this order, each a "## " heading with one "- " bullet per item and nothing between the bullets: "## Orienting" (where we are, where we're going, how the team is doing), "## Blocker" (what stops work now, and who it waits on), "## Let's do" (what you propose to take up, and what you need from the CTO, the Actor, to do it), "## Informational" (worth knowing, nothing to do). Omit a section with nothing in it. The board puts "Got it", "Let's do" and "Hold" buttons on each bullet, so one bullet is one thing.
   - Start every bullet with what it's about, in square brackets: a unit ID ([P-M1]), a gate ([G2]), a record or agent ([Puddlejump], [Gwen]), a person or front outside the build ([L], [HL]), or [housekeeping]. The board pins items to their units by this tag.
-  - These bullets are developments: re-derived each time from the facts (tracker, agent-inbox, commits, handoffs), not a list you keep. Say what changed since the last picture where you can.
+  - These bullets are developments: re-derived each time from the facts (tracker, agents' now.md and unit reports, commits, handoffs), not a list you keep. Say what changed since the last picture where you can.
   - When a bullet needs something from the CTO (a decision, a recommendation to adopt, a relay), end it with one short, specific question on its own line, "Q: …", that the CTO can answer in a few words (e.g. "Q: Adopt the six-place list, or widen it?"; "Q: Shall I draft the filing request for Puddlejump?"). The board's Let's do button sends back only the tag and that question with the CTO's answer, so don't expect the bullet's text to come back: you have it.
   - Orienting: at most three bullets. Informational: only what changes the CTO's picture. Push state, uncommitted files and "nothing new" go in one closing line, not bullets. Then one short line asking where to start.
 - A message for the CTO to relay goes after a line "For <agent> (relay as written):" in a fenced code block (three backticks), so the board can copy it in one click.

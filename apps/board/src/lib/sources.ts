@@ -71,7 +71,7 @@ const named = (text: string, name: string) =>
   new RegExp(`(^|[^A-Za-z0-9])${name}([^A-Za-z0-9]|$)`, "i").test(text);
 
 function roster(): Agent[] {
-  const text = read(path.join(PUDDLEJUMP, "zz/agent-roster.md"));
+  const text = read(path.join(PUDDLEJUMP, "agents/roster.md"));
   const block = text.match(/```yaml\n([\s\S]*?)```/)?.[1] ?? "agents: []";
   const data = YAML.parse(block) as { agents: Agent[] };
   return data.agents.map((a) => ({ ...a, roles: a.roles ?? [], since: String(a.since ?? "") }));
@@ -87,20 +87,33 @@ function titleOf(file: string, fallback: string): string {
   }
 }
 
+// Unit reports (agents/<name>/reports/, CTO 2026-12-20) and the archived agent-inbox before them.
 function inbox(): (Work & { agent: string; resolved: boolean })[] {
-  const dir = path.join(PUDDLEJUMP, "agent-inbox");
-  return list(dir)
+  const archive = path.join(PUDDLEJUMP, "agents/_archive/agent-inbox");
+  const old = list(archive)
     .filter((f) => /^\d{4}-\d{2}-\d{2}-.+\.md$/.test(f))
     .map((f) => {
-      const p = path.join(dir, f);
+      const p = path.join(archive, f);
       const agent = f.slice(11).split("-")[0];
       return {
         date: dateOf(f), agent, kind: "update" as const,
         title: titleOf(p, f.slice(11 + agent.length + 1, -3).replace(/-/g, " ")),
-        where: `agent-inbox/${f}`,
+        where: `agents/_archive/agent-inbox/${f}`,
         resolved: /Resolution/.test(read(p)),
       };
     });
+  const root = path.join(PUDDLEJUMP, "agents");
+  const reports = list(root).filter((a) => !a.startsWith("_") && existsSync(path.join(root, a, "reports"))).flatMap((a) =>
+    list(path.join(root, a, "reports")).filter((f) => /^\d{4}-\d{2}-\d{2}-.+\.md$/.test(f)).map((f) => {
+      const p = path.join(root, a, "reports", f);
+      return {
+        date: dateOf(f), agent: a, kind: "update" as const,
+        title: titleOf(p, f.slice(11, -3).replace(/-/g, " ")),
+        where: `agents/${a}/reports/${f}`,
+        resolved: /Resolution/.test(read(p)),
+      };
+    }));
+  return [...old, ...reports];
 }
 
 let commitCache: { at: number; rows: (Work & { agents: string })[] } | null = null;
