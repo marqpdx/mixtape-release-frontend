@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { IconCheck, IconChevronDown, IconChevronRight, IconClipboard, IconClipboardCheck, IconCopy, IconMinus, IconRefresh, IconScriptPlus, IconX } from "@tabler/icons-react";
+import { IconArrowBarToUp, IconCheck, IconChevronDown, IconChevronRight, IconChevronUp, IconClipboard, IconClipboardCheck, IconCopy, IconMinus, IconRefresh, IconScriptPlus, IconX } from "@tabler/icons-react";
 import type { Project, Unit } from "@/lib/projects";
 import { useDialogue } from "./use-dialogue";
 
@@ -156,6 +156,18 @@ export function Chat({ who, role, slug, start, d, resetWidth, draft, setDraft, l
   // scroll; its bottom always sits 12px from the bottom of the window. So the dock grows as the
   // page scrolls, the input stays put and only the reply area gets taller.
   const dockRef = useRef<HTMLElement>(null);
+  // Step through the CTO's own turns (CTO, 2026-12-21): each lands with its top about 16% down the
+  // Dialogue area, so the end of the reply before it still shows. The browser clamps at either end.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const toTurn = (dir: 1 | -1) => {
+    const b = bodyRef.current; if (!b) return;
+    const lead = b.clientHeight * 0.16;
+    const anchor = b.scrollTop + lead;
+    const tops = Array.from(b.querySelectorAll<HTMLElement>(".say.you")).map((el) => el.offsetTop);
+    const t = dir < 0 ? [...tops].reverse().find((y) => y < anchor - 4) : tops.find((y) => y > anchor + 4);
+    if (t !== undefined) b.scrollTo({ top: Math.max(0, t - lead), behavior: "smooth" });
+    else if (dir > 0) b.scrollTo({ top: b.scrollHeight, behavior: "smooth" });
+  };
   useEffect(() => {
     const fit = () => { const el = dockRef.current; if (!el) return;
       if (window.innerWidth <= 1000) { el.style.height = ""; return; }
@@ -178,7 +190,8 @@ export function Chat({ who, role, slug, start, d, resetWidth, draft, setDraft, l
         <span className="meta grow">{d.cost ? `$${d.cost.toFixed(2)}` : ""}</span>
         <button className="btn" onClick={resetWidth} title="Put the chat back to its default width">Default size</button>
       </div>
-      <div className="dlg-body">
+      <div className="dlg-wrap">
+      <div className="dlg-body" ref={bodyRef}>
         {!d.lines.length && (
           <div className="start">
             <p className="empty">{start.blurb}</p>
@@ -191,6 +204,14 @@ export function Chat({ who, role, slug, start, d, resetWidth, draft, setDraft, l
         {d.busy && <div className="say pj thinking">{who} is working…</div>}
         {d.err && <div className="say err">{d.err}</div>}
         <div ref={end} />
+      </div>
+      {d.lines.length > 0 && (
+        <div className="turnnav">
+          <button className="ib" onClick={() => bodyRef.current?.scrollTo({ top: 0, behavior: "smooth" })} title="Top of the Dialogue" aria-label="Top of the Dialogue"><IconArrowBarToUp size={16} /></button>
+          <button className="ib" onClick={() => toTurn(-1)} title="Your previous message" aria-label="Your previous message"><IconChevronUp size={16} /></button>
+          <button className="ib" onClick={() => toTurn(1)} title="Your next message" aria-label="Your next message"><IconChevronDown size={16} /></button>
+        </div>
+      )}
       </div>
       <form className="dlg-send" onSubmit={(e) => { e.preventDefault(); go(); }}>
         <textarea ref={box} value={draft} onChange={(e) => setDraft(e.target.value)} rows={6} placeholder={`Talk with ${who}…`}

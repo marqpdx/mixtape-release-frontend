@@ -292,3 +292,8 @@ button.letsdo:hover{background:color-mix(in srgb,var(--orch) 20%,transparent)}
 .lane.shut{min-height:0;align-self:start}
 /* A text button among the icon buttons (the Needs you "n cleared · show") */
 .ib.txt{width:auto;padding:0 8px;font-size:12px;white-space:nowrap}
+/* Turn navigation in the Dialogue (CTO, 2026-12-21): top, previous and next of the CTO's own turns */
+.dlg-wrap{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+.dlg-wrap>.dlg-body{position:relative}
+.turnnav{position:absolute;right:14px;bottom:12px;display:flex;flex-direction:column;gap:6px;z-index:2}
+.turnnav .ib{background:var(--card);box-shadow:0 1px 4px rgb(0 0 0 / .15)}
