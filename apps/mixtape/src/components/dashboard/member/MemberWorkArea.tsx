@@ -320,6 +320,7 @@ export default function MemberWorkArea({
       <WorkAreaWrapper>
         <GroupsTable
           groups={myGroups}
+          recentFirst
           isLoading={isLoadingMyGroups}
           error={myGroupsError}
           setActiveSection={setActiveSection}

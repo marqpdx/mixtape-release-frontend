@@ -4,6 +4,8 @@
 
 import { useState, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { useGroupVisitTimes } from "@/hooks/useGroupVisitTimes";
+import { sortGroupsByRecentVisit } from "@mixtape/core/lib/groupVisitTracker";
 import { Text, HStack, Box, Avatar, Button, VStack, IconButton, Menu, Portal } from "@chakra-ui/react";
 import type { ComponentType } from "react";
 import { Icons } from "@components/icons/IconMap";
@@ -49,6 +51,7 @@ function PulseIndicators({ pulse }: { pulse?: GroupPulse }) {
 }
 
 interface GroupsTableProps {
+  recentFirst?: boolean;
   groups: Group[];
   isLoading?: boolean;
   error?: Error | null;
@@ -71,6 +74,7 @@ interface GroupHierarchy {
 
 export default function GroupsTable({
   groups = [],
+  recentFirst = false,
   isLoading = false,
   error = null,
   showCreateButton = false,
@@ -81,27 +85,29 @@ export default function GroupsTable({
 }: GroupsTableProps) {
   const router = useRouter();
   const { pulseData } = useGroupPulse();
-  const [viewMode, setViewMode] = useState<ViewMode>('hierarchical');
+  const [viewMode, setViewMode] = useState<ViewMode>(recentFirst ? 'flat' : 'hierarchical');
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
-  const [sortKey, setSortKey] = useState<SortKey>('created');
+  const [sortKey, setSortKey] = useState<SortKey>(recentFirst ? 'activity' : 'created');
+  const visitTimes = useGroupVisitTimes();
   const sortLabel =
-    sortKey === 'name' ? 'Alphabetical' : sortKey === 'created' ? 'Create Date' : 'Last Accessed*';
+    sortKey === 'name' ? 'Alphabetical' : sortKey === 'created' ? 'Create Date' : 'Recently Used';
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (recentFirst || typeof window === "undefined") return;
     const saved = window.localStorage.getItem("groups_sort_key") as SortKey | null;
     if (saved === "name" || saved === "created" || saved === "activity") {
       setSortKey(saved);
     }
-  }, []);
+  }, [recentFirst]);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (recentFirst || typeof window === "undefined") return;
     window.localStorage.setItem("groups_sort_key", sortKey);
-  }, [sortKey]);
+  }, [sortKey, recentFirst]);
 
   const sortGroups = useMemo(
     () => (items: Group[]) => {
+      if (sortKey === 'activity') return sortGroupsByRecentVisit(items, visitTimes);
       const sorted = [...items];
       sorted.sort((a, b) => {
         if (sortKey === 'name') {
@@ -116,7 +122,7 @@ export default function GroupsTable({
       });
       return sorted;
     },
-    [sortKey]
+    [sortKey, visitTimes]
   );
 
   // Organize groups into hierarchy
@@ -324,8 +330,8 @@ export default function GroupsTable({
   // Flat view - simple list
   if (viewMode === 'flat') {
     return (
-      <Box>
-        <HStack justify="space-between" mb={4}>
+      <Box className="grt-flat-root">
+        <HStack className="grt-flat-toolbar" justify="space-between" mb={4}>
           <Text fontSize="2xl" fontWeight="bold">Groups</Text>
           <HStack gap={2}>
             <Menu.Root>
@@ -339,7 +345,7 @@ export default function GroupsTable({
                 <Menu.Positioner>
                   <Menu.Content>
                     <Menu.Item value="activity" onClick={() => setSortKey('activity')}>
-                      Last Accessed*
+                      Recently Used
                     </Menu.Item>
                     <Menu.Item value="created" onClick={() => setSortKey('created')}>
                       Create Date
@@ -371,6 +377,7 @@ export default function GroupsTable({
         </HStack>
         <UniversalDataTable<Group>
           data={flatGroups}
+          preserveOrder
           title=""
           showAvatar={true}
           onRowClick={handleGroupClick}
@@ -392,8 +399,8 @@ export default function GroupsTable({
 
   // Hierarchical view
   return (
-    <Box>
-      <HStack justify="space-between" mb={4}>
+    <Box className="grt-hierarchy-root">
+      <HStack className="grt-hierarchy-toolbar" justify="space-between" mb={4}>
         <Text fontSize="2xl" fontWeight="bold">Groups</Text>
         <HStack gap={2}>
           <Menu.Root>
@@ -407,7 +414,7 @@ export default function GroupsTable({
               <Menu.Positioner>
                 <Menu.Content>
                   <Menu.Item value="activity" onClick={() => setSortKey('activity')}>
-                    Last Accessed*
+                    Recently Used
                   </Menu.Item>
                   <Menu.Item value="created" onClick={() => setSortKey('created')}>
                     Create Date

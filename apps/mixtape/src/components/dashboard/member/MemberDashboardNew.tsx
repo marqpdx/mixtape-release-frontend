@@ -38,7 +38,8 @@ import { useUserGroups } from "@mixtape/api/hooks/groups/useGroups";
 import { useWriting } from "@mixtape/api/hooks/useWriting";
 import { useNotificationsPage } from "@mixtape/api/hooks/activity/useActivity";
 import { getBestEmblemUrl } from "@mixtape/core/types/emblemTypes";
-import { getGroupVisitTimes } from "@mixtape/core/lib/groupVisitTracker";
+import { sortGroupsByRecentVisit } from "@mixtape/core/lib/groupVisitTracker";
+import { useGroupVisitTimes } from "@/hooks/useGroupVisitTimes";
 import MemberWorkArea from "./MemberWorkArea";
 import PeopleInSphereCard from "./cards/PeopleInSphereCard";
 import { ListsTab } from "@/components/workbench/ListsTab";
@@ -708,14 +709,8 @@ function WhatsHereCard({ onNavigate }: { onNavigate: (key: SectionKey) => void }
 
 function MyGroupsCard({ onNavigate }: { onNavigate: (key: SectionKey) => void }) {
   const { groups, isLoading } = useUserGroups();
-  const visitTimes = getGroupVisitTimes();
-  const shown = [...groups]
-    .sort((a, b) => {
-      const ta = visitTimes[a.slug] ?? new Date(a.updated_at).getTime();
-      const tb = visitTimes[b.slug] ?? new Date(b.updated_at).getTime();
-      return tb - ta;
-    })
-    .slice(0, 5);
+  const visitTimes = useGroupVisitTimes();
+  const shown = sortGroupsByRecentVisit(groups, visitTimes).slice(0, 5);
 
   return (
     <Box
