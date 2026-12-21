@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { IconArrowBarToUp, IconCheck, IconChevronDown, IconChevronRight, IconChevronUp, IconClipboard, IconClipboardCheck, IconCopy, IconMinus, IconRefresh, IconScriptPlus, IconX } from "@tabler/icons-react";
+import { IconArrowBarToDown, IconArrowBarToUp, IconCheck, IconChevronDown, IconChevronRight, IconChevronUp, IconClipboard, IconClipboardCheck, IconCopy, IconMinus, IconRefresh, IconScriptPlus, IconX } from "@tabler/icons-react";
 import type { Project, Unit } from "@/lib/projects";
 import { useDialogue } from "./use-dialogue";
 
@@ -210,6 +210,7 @@ export function Chat({ who, role, slug, start, d, resetWidth, draft, setDraft, l
           <button className="ib" onClick={() => bodyRef.current?.scrollTo({ top: 0, behavior: "smooth" })} title="Top of the Dialogue" aria-label="Top of the Dialogue"><IconArrowBarToUp size={16} /></button>
           <button className="ib" onClick={() => toTurn(-1)} title="Your previous message" aria-label="Your previous message"><IconChevronUp size={16} /></button>
           <button className="ib" onClick={() => toTurn(1)} title="Your next message" aria-label="Your next message"><IconChevronDown size={16} /></button>
+          <button className="ib" onClick={() => bodyRef.current?.scrollTo({ top: bodyRef.current.scrollHeight, behavior: "smooth" })} title="Bottom of the Dialogue" aria-label="Bottom of the Dialogue"><IconArrowBarToDown size={16} /></button>
         </div>
       )}
       </div>
