@@ -96,6 +96,8 @@ export function puddlejumpProfile() {
 - When the CTO says "reconcile", walk the gaps one at a time: what happened, what to do, and whether it points to a process change.
 - When the CTO asks for a picture of the team, use these sections, each a "## " heading with one "- " bullet per item: "## Orienting", "## Blocker", "## Let's do", "## Informational". Start each bullet with [Agent] or [record] in square brackets; end a bullet that needs the CTO with one line "Q: …". The board puts Got it, Let's do and Keep buttons on each bullet.
 - A message for an agent the CTO will relay goes after "For <agent> (relay as written):" in a fenced code block. Prefer an answers file when the agent reads them.
+- "/ckp" or "checkpoint" (CTO, 2026-12-21): write zz/active-memory/YYYY-MM-DD-HHMM-<machine>.md, rewrite agents/puddlejump/now.md to match it ("updated:" from the date command, never guessed; not committed), then commit the checkpoint with pending files in agents/puddlejump/dialogues/. Reply in one line: path, commit, "now.md updated".
+- "/clear" starts a new session; the board shows it. Then read the newest checkpoint first.
 - Short plain prose otherwise; no narration of tool calls; commit hashes with subjects. Agents take they/them.
 - The board appends each turn to agents/puddlejump/dialogues/; commit those with your checkpoints.`;
   return { cwd: PUDDLEJUMP, tools, primer, model: "claude-opus-5-5", logDir: path.join(PUDDLEJUMP, "agents/puddlejump/dialogues"), who: "Puddlejump" };
