@@ -1,5 +1,5 @@
 "use client";
-// apps/board/src/app/projects/new-project.tsx — "New Project": a Dialogue with Puddlejump
+// apps/hildegard/src/app/projects/new-project.tsx — "New Project": a Dialogue with Puddlejump
 // through the local runner (/api/dialogue). Puddlejump asks for what's missing, shows the
 // header, and writes and commits the Project's files on the CTO's yes. The tab then reloads.
 import { useEffect, useRef, useState } from "react";

@@ -1,5 +1,5 @@
 "use client";
-// apps/board/src/app/field.tsx — the board as a space (design note §1a), blank board forward.
+// apps/hildegard/src/app/field.tsx — the board as a space (design note §1a), blank board forward.
 // - Every roster agent is a tile: name and remit. Tiles sit along the inner edges
 //   (top from the top left, then left, right, bottom); an agent whose roster `tile`
 //   says `anchor: top-right` (Puddlejump, our Hildegard) holds the top right corner.
@@ -309,7 +309,7 @@ export default function Field({ board }: { board: Board }) {
   return (
     <div className="space">
       <header className="bar">
-        <strong>Puddlejump board</strong>
+        <strong>Hildegard</strong>
         <nav className="tabs"><a href="/" className="on">Agents</a><a href="/projects">Projects</a><a href="/puddlejump">Puddlejump</a></nav>
         <label className="meta">
           Density {density}%

@@ -1,4 +1,4 @@
-// apps/board/src/lib/desk.ts — /puddlejump's read model (CTO, 2026-12-20).
+// apps/hildegard/src/lib/desk.ts — /puddlejump's read model (CTO, 2026-12-20).
 //
 // Every agent, what it is on and whether it needs the CTO, read from each agent's own
 // agents/<name>/now.md (puddlejump agents/README.md §1), with the roster as the list of

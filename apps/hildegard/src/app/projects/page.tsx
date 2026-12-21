@@ -1,4 +1,4 @@
-// apps/board/src/app/projects/page.tsx — the Projects tab (CTO, 2026-12-19).
+// apps/hildegard/src/app/projects/page.tsx — the Projects tab (CTO, 2026-12-19).
 // Each Project: intent, orchestrator and team, gates, what needs the CTO, and its
 // units by execution state (⏳ 📝 📤 🔍 ✅). Read from files; nothing is written here.
 import { loadProjects } from "@/lib/projects";
@@ -12,7 +12,7 @@ export default function Page() {
   return (
     <div className="pspace">
       <header className="bar">
-        <strong>Puddlejump board</strong>
+        <strong>Hildegard</strong>
         <nav className="tabs"><a href="/">Agents</a><a href="/projects" className="on">Projects</a><a href="/puddlejump">Puddlejump</a></nav>
         <span className="meta grow">{projects.length} Project{projects.length === 1 ? "" : "s"} · chat runs on this machine</span>
         <NewProject />

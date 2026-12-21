@@ -1,4 +1,4 @@
-// apps/board/src/lib/sources.ts
+// apps/hildegard/src/lib/sources.ts
 //
 // The board's read model, built on each request from files on the host.
 // Nothing is typed twice: agents come from the roster's YAML block, recent

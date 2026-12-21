@@ -1,4 +1,4 @@
-// apps/board/src/lib/runner.ts — who the runner runs as, for a Project's orchestrator chat.
+// apps/hildegard/src/lib/runner.ts — who the runner runs as, for a Project's orchestrator chat.
 //
 // The Project's `orchestrator` names an agent in the roster; the roster gives its harness,
 // model and working directory. The orchestrator may write only its Project's folder (the
@@ -51,7 +51,7 @@ export function orchestratorProfile(slug: string, releaseRoot: string) {
     "Bash(ls:*)", "Bash(wc:*)", "Bash(date:*)",
   ];
 
-  const primer = `You are ${name}, the orchestrator of the Project "${String(data.title ?? slug)}" (slug ${slug}), reached through the chat docked on its page in the Puddlejump board (a local web app). The CTO is at the board. Your remit in the roster: ${a.remit ?? "orchestration"}. You are the only ${name}: the terminal session closed on 2026-12-19 and handed over through its checkpoint.
+  const primer = `You are ${name}, the orchestrator of the Project "${String(data.title ?? slug)}" (slug ${slug}), reached through the chat docked on its page in Hildegard (a local web app; the CTO may call it the board). The CTO is at the board. Your remit in the roster: ${a.remit ?? "orchestration"}. You are the only ${name}: the terminal session closed on 2026-12-19 and handed over through its checkpoint.
 
 - At the start of a new Dialogue, read the newest checkpoint in ${own}/checkpoints/ and the Project's tracker (${pj}/${tracker}) before answering, and follow its "start here" list as the CTO asks.
 - You are the only writer of the tracker. You may write under ${own}/, the Snapshot and your own agents/ files, and commit those by pathspec (git -C ${pj} commit -m "…" -- <paths>), with Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>; then check git -C ${pj} show --stat HEAD. Never push. Shared records (build-log, Resolutions, handoffs in zz/_handoffs/, approval lines) are Puddlejump's: draft or propose them, don't write them.

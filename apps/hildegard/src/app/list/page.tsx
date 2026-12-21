@@ -1,4 +1,4 @@
-// apps/board/src/app/list/page.tsx (phase 1 view, kept at /list)
+// apps/hildegard/src/app/list/page.tsx (phase 1 view, kept at /list)
 // Phase 1: every agent on the roster, with its recent and upcoming work, and
 // what needs the CTO. Read-only; rebuilt from files on each request.
 import { loadBoard, type Upcoming, type Work } from "@/lib/sources";
@@ -41,7 +41,7 @@ export default function Page() {
       <header className="band">
         <div className="wrap">
           <div className="head">
-            <h1>Puddlejump board</h1>
+            <h1>Hildegard</h1>
             <span className="meta">
               {active.length} active agents · read-only · built {new Date(b.asOf).toLocaleString()}
             </span>

@@ -1,4 +1,4 @@
-// apps/board/src/app/api/dialogue/route.ts — the local runner (proof of concept, CTO 2026-12-19).
+// apps/hildegard/src/app/api/dialogue/route.ts — the local runner (proof of concept, CTO 2026-12-19).
 //
 // A board Dialogue turn runs one headless Claude Code turn (`claude -p`) in puddlejump/,
 // so it *is* a Puddlejump session: same CLAUDE.md, same one-writer rules. `--resume`
@@ -32,7 +32,7 @@ const TOOLS = [
   "Bash(uuidgen)", "Bash(ls:*)", "Bash(wc:*)", "Bash(date:*)",
 ];
 
-const PRIMER = `You are Puddlejump, reached through the Dialogue panel of the Puddlejump board (a local web app), not a terminal. The CTO is at the board.
+const PRIMER = `You are Puddlejump, reached through the Dialogue panel of Hildegard (a local web app; the CTO may call it the board), not a terminal. The CTO is at the board.
 
 Purpose of this Dialogue: opening a new Project (zz/design-note-projects.md, §4–5 and the Appendix template; first example zz/projects/commons-q1/project.md).
 - Talk it through briefly with the CTO. Required to open: title, slug (kebab-case), intent (one sentence; replaces the template's goal), orchestrator (an agent name from agents/roster.md, or Puddlejump). Optional now: client, stakeholders, team, starts, ends, unit_prefix, tracker. Ask only for what is missing; suggest a slug and prefix.

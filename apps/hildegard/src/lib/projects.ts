@@ -1,4 +1,4 @@
-// apps/board/src/lib/projects.ts
+// apps/hildegard/src/lib/projects.ts
 //
 // The Projects tab's read model (puddlejump zz/design-note-projects.md §4–5).
 // A Project is `zz/projects/<slug>/project.md`: its YAML header says who and why.

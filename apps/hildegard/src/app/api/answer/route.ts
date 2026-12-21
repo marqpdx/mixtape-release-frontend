@@ -1,4 +1,4 @@
-// apps/board/src/app/api/answer/route.ts — the CTO answers an agent's ask from /puddlejump
+// apps/hildegard/src/app/api/answer/route.ts — the CTO answers an agent's ask from /puddlejump
 // (CTO, 2026-12-20). Writes one file in puddlejump/agents/<name>/answers/, shaped as
 // agents/README.md §2; not committed. The agent reads it at its next stop and deletes it.
 // Same guardrail as the runner: only the board's own page on this machine may call it.

@@ -1,5 +1,5 @@
 "use client";
-// apps/board/src/app/projects/hub.tsx — a Project as the CTO's hub (CTO, 2026-12-19):
+// apps/hildegard/src/app/projects/hub.tsx — a Project as the CTO's hub (CTO, 2026-12-19):
 // overview, Needs you with dispatch, units by state you can click into, and a chat with the
 // Project's orchestrator docked beside it. Dispatch sends the item's text to the chat.
 import { useEffect, useRef, useState } from "react";

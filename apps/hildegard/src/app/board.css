@@ -1,4 +1,4 @@
-/* apps/board/src/app/board.css — carried over from the prototype (zz/board-prototype) */
+/* apps/hildegard/src/app/board.css — carried over from the prototype (zz/board-prototype) */
 :root{color-scheme:light dark;--bg:light-dark(#eef2f2,#121819);--ink:light-dark(#1b2324,#e6eced);--card:light-dark(#fff,#1f2829);--line:light-dark(#d3dcdd,#2f3c3e);--soft:light-dark(#5c6b6d,#93a3a5);--col:light-dark(#e3e9ea,#1a2223);--hot:#ff2e7e;--red:#e5323b;--orange:#f08a1c;--yellow:#d9b400;--green:#2f9e6a}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}

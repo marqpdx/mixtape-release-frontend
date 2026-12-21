@@ -1,5 +1,5 @@
 "use client";
-// apps/board/src/app/puddlejump/desk.tsx — the desk (CTO, 2026-12-20). Built to the Projects
+// apps/hildegard/src/app/puddlejump/desk.tsx — the desk (CTO, 2026-12-20). Built to the Projects
 // hub's pattern: panels that recede to pills or minimize, lanes by state, and a docked
 // Dialogue, here with Puddlejump. Answers go to the agent as files (/api/answer).
 import { useEffect, useRef, useState } from "react";
