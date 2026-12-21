@@ -29,6 +29,7 @@ export type Project = {
   waiting: string;
   families: Record<string, string>; // the tracker's "**Unit families:**" legend, e.g. { B: "Bazaar build" }          // the tracker's "Waiting on the CTO now" line, as written
   pendingHandoffs: { title: string; where: string }[];
+  newReports: { title: string; where: string }[]; // unit reports naming this Project that the tracker doesn't cite yet
   pins: string[];       // the orchestrator's pinned notes, <tracker folder>/pins.md (CTO, 2026-12-20)
   pinsPath: string;
   priority: number;     // the CTO's order across Projects (1 = first); 99 when unset
@@ -107,6 +108,7 @@ export function loadProjects(): Project[] {
       gates, units, waiting, families,
       pendingHandoffs: pending.filter((h) => h.text.includes(String(data.slug ?? slug)) || (data.unit_prefix && h.text.includes(`unit ${data.unit_prefix}`)))
         .map(({ title, where }) => ({ title, where })),
+      newReports: reportsNotTakenIn(String(data.slug ?? slug), String(data.orchestrator ?? ""), md),
       ...pinsOf(path.join(path.dirname(trackerRel), "pins.md")),
       priority: Number(data.priority ?? 99),
       snapshot: snapshotOf(slug),
@@ -184,6 +186,29 @@ function reportedHashes(slug: string, team: string[]): string[] {
     }
   }
   return out;
+}
+
+// New unit reports (CTO, 2026-12-21, option A): any agent's report whose work_effort names
+// "Project <slug>", other than the orchestrator's own, is new until the tracker cites its path
+// (the orchestrator lists it under "Reports taken in" when they review it).
+function reportsNotTakenIn(slug: string, orchestrator: string, tracker: string) {
+  const root = path.join(PUDDLEJUMP, "agents");
+  if (!existsSync(root)) return [];
+  return readdirSync(root).filter((a) => !a.startsWith("_") && a !== orchestrator.toLowerCase()).flatMap((a) => {
+    const dir = path.join(root, a, "reports");
+    if (!existsSync(dir)) return [];
+    return readdirSync(dir).filter((f) => f.endsWith(".md")).flatMap((f) => {
+      const rel = `agents/${a}/reports/${f}`;
+      if (tracker.includes(rel)) return [];
+      try {
+        const { data } = matter(read(path.join(dir, f)));
+        const effort = String(data.work_effort ?? "");
+        if (!new RegExp(`Project ${slug}\\b`).test(effort)) return [];
+        const unit = effort.match(/unit\s+([A-Za-z0-9-]+)/)?.[1];
+        return [{ title: `New report · ${String(data.agent ?? a)}${unit ? ` · [${unit}]` : ""} · ${String(data.title ?? f)}`, where: rel }];
+      } catch { return []; }
+    });
+  });
 }
 
 function handoffsPending() {

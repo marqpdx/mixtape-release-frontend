@@ -347,6 +347,7 @@ export default function Hub({ p }: { p: Project }) {
   const allNeeds = [
     ...(p.waiting ? [{ title: p.waiting, where: `${p.tracker} (Waiting on the CTO now)` }] : []),
     ...p.pendingHandoffs.map((h) => ({ title: `Handoff awaiting your approval: ${h.title}`, where: h.where })),
+    ...p.newReports.map((r) => ({ ...r, report: true })),
   ];
   // Clearing Needs you (CTO, 2026-12-21): kept in this browser, keyed by the item's text, so an
   // item whose text changes in the files comes back. Nothing in the files is changed.
@@ -399,7 +400,7 @@ export default function Hub({ p }: { p: Project }) {
             { key: "needs", label: "Needs you", n: needs.length, body: needs.map((n, i) => (
               <div className="askline" key={i}>
                 <p>{n.title}</p><code>{n.where}</code>
-                <div className="acts"><button className="btn" onClick={() => discuss(`Needs you: ${n.title}\n(from ${n.where})`)}>Discuss with {p.orchestrator}</button><button className="btn" onClick={() => setCleared([...cleared, needKey(n)])} title="Clear it here; it comes back if its text changes">Clear</button></div>
+                <div className="acts"><button className="btn" onClick={() => discuss("report" in n ? `Report: ${n.where}` : `Needs you: ${n.title}\n(from ${n.where})`)}>Discuss with {p.orchestrator}</button><button className="btn" onClick={() => setCleared([...cleared, needKey(n)])} title="Clear it here; it comes back if its text changes">Clear</button></div>
               </div>)).concat(needs.length > 1 ? [<div className="acts" key="all"><button className="btn" onClick={() => setCleared([...cleared, ...needs.map(needKey)])}>Clear all</button></div>] : []) },
             { key: "agents", label: "Assigned agents", n: agents.filter((a) => a.units.length).length, body: agents.filter((a) => a.units.length).map((a) => (
               <div className="agentline" key={a.name}>
