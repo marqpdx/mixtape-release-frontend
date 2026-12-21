@@ -290,3 +290,5 @@ button.letsdo:hover{background:color-mix(in srgb,var(--orch) 20%,transparent)}
 /* Lanes collapse and expand (CTO, 2026-12-21) */
 .lanehead{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;display:inline-flex;align-items:center;gap:4px;text-align:left}
 .lane.shut{min-height:0;align-self:start}
+/* A text button among the icon buttons (the Needs you "n cleared · show") */
+.ib.txt{width:auto;padding:0 8px;font-size:12px;white-space:nowrap}

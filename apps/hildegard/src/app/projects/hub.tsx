@@ -152,6 +152,18 @@ export function Chat({ who, role, slug, start, d, resetWidth, draft, setDraft, l
   hold: (key: string, k: Kind, t: string) => void; box: React.RefObject<HTMLTextAreaElement | null>;
 }) {
   const end = useRef<HTMLDivElement>(null);
+  // The dock (CTO, 2026-12-21): its top sits where it lands, then sticks 12px from the top on
+  // scroll; its bottom always sits 12px from the bottom of the window. So the dock grows as the
+  // page scrolls, the input stays put and only the reply area gets taller.
+  const dockRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const fit = () => { const el = dockRef.current; if (!el) return;
+      if (window.innerWidth <= 1000) { el.style.height = ""; return; }
+      el.style.height = `${Math.max(320, window.innerHeight - el.getBoundingClientRect().top - 12)}px`; };
+    fit();
+    window.addEventListener("scroll", fit, { passive: true }); window.addEventListener("resize", fit);
+    return () => { window.removeEventListener("scroll", fit); window.removeEventListener("resize", fit); };
+  }, []);
   useEffect(() => { const b = end.current?.closest(".dlg-body"); if (b) b.scrollTo({ top: b.scrollHeight, behavior: "smooth" }); }, [d.lines, d.busy]); // the chat box only; the page stays put (CTO, 2026-12-21)
   const [marks, setMarks] = useState<Record<string, Mark>>({});
   const markKey = `board.marks.${slug}.${d.session ?? "new"}`;
@@ -160,7 +172,7 @@ export function Chat({ who, role, slug, start, d, resetWidth, draft, setDraft, l
   // a failed send gives the message back, so nothing typed or added is lost
   const go = async () => { const t = draft.trim(); if (t && !d.busy) { setDraft(""); if (!(await d.send(t))) setDraft(t); } };
   return (
-    <aside className="dock">
+    <aside className="dock" ref={dockRef}>
       <div className="dlg-head">
         <strong>{who}</strong><span className="meta">{role}</span>
         <span className="meta grow">{d.cost ? `$${d.cost.toFixed(2)}` : ""}</span>
@@ -410,11 +422,11 @@ export default function Hub({ p }: { p: Project }) {
           return (<>
             <div className="pillbar">
               {minned.map((b) => <button className="pill minned" key={b.key} onClick={() => toggleMin(b.key)} title="Show this panel">{b.label} · {b.n} ▸</button>)}
-              {empty.map((b) => <span className="pill" key={b.key}>{b.label} · 0{b.key === "needs" && refreshCtl}{b.key === "needs" && clearedHere > 0 && <button className="ib" onClick={() => setCleared([])} title="Show the items you cleared">{clearedHere} cleared · show</button>}</span>)}
+              {empty.map((b) => <span className="pill" key={b.key}>{b.label} · 0{b.key === "needs" && refreshCtl}{b.key === "needs" && clearedHere > 0 && <button className="ib txt" onClick={() => setCleared([])} title="Show the items you cleared">{clearedHere} cleared · show</button>}</span>)}
               <span className="grow" />
               <button className="btn" onClick={() => setFold(!fold)}>{fold ? `Show panels (${full.length})` : "Hide panels"}</button>
             </div>
-            {!fold && <div className="plane">{full.map((b) => <div className={`panel ${b.key}`} key={b.key}><h4>{b.label} <span className="n">{b.n}</span>{b.key === "needs" && refreshCtl}{b.key === "needs" && clearedHere > 0 && <button className="ib" onClick={() => setCleared([])} title="Show the items you cleared">{clearedHere} cleared · show</button>}<button className="ib min" onClick={() => toggleMin(b.key)} title="Minimize this panel" aria-label="Minimize"><IconMinus size={14} /></button></h4>{b.body}</div>)}</div>}
+            {!fold && <div className="plane">{full.map((b) => <div className={`panel ${b.key}`} key={b.key}><h4>{b.label} <span className="n">{b.n}</span>{b.key === "needs" && refreshCtl}{b.key === "needs" && clearedHere > 0 && <button className="ib txt" onClick={() => setCleared([])} title="Show the items you cleared">{clearedHere} cleared · show</button>}<button className="ib min" onClick={() => toggleMin(b.key)} title="Minimize this panel" aria-label="Minimize"><IconMinus size={14} /></button></h4>{b.body}</div>)}</div>}
           </>);
         })()}
 
