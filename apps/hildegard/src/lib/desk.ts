@@ -10,7 +10,11 @@ import path from "node:path";
 import matter from "gray-matter";
 import { PUDDLEJUMP, commits, handoffs, inbox, roster, type Agent } from "./sources";
 
-import { DESK_STATES, type DeskState, type Now, type Seat, type Ask, type Gap, type Desk } from "./desk-shared";
+import { DESK_STATES, type DeskState, type Now, type Seat, type Ask, type Gap, type Desk, type Edge, type Report } from "./desk-shared";
+
+// The first agents Hildegard serves as tiles (CTO, 2026-12-20): Mary and Gwen on the Pilot, Opie and
+// BA2 outside any Project. The rest stay in the lanes below until their turn.
+const FEATURED = ["Mary", "Gwen", "Opie", "BA2"];
 export { DESK_STATES };
 export type { DeskState, Now, Seat, Ask, Gap, Desk };
 
@@ -45,6 +49,16 @@ function nowOf(dir: string, a: Agent): Now {
   } catch { return empty; }
 }
 
+function reportsOf(dir: string): Report[] {
+  const d = path.join(PUDDLEJUMP, "agents", dir, "reports");
+  if (!existsSync(d)) return [];
+  return readdirSync(d).filter((f) => f.endsWith(".md")).sort().reverse().slice(0, 3).map((f) => {
+    let title = f;
+    try { const { data, content } = matter(read(path.join(d, f))); title = str(data.title) || content.match(/^# (.+)$/m)?.[1] || f; } catch {}
+    return { title, where: `agents/${dir}/reports/${f}`, date: f.slice(0, 10) };
+  });
+}
+
 function reportsText(): string {
   const root = path.join(PUDDLEJUMP, "agents");
   if (!existsSync(root)) return "";
@@ -58,10 +72,24 @@ function reportsText(): string {
 }
 
 export function loadDesk(): Desk {
-  const seats: Seat[] = roster().filter((a) => a.status !== "retired").map((a) => {
+  const all = roster().filter((a) => a.status !== "retired");
+  const names = all.map((a) => a.name);
+  const allCommits = commits();
+  const seats: Seat[] = all.map((a) => {
     const dir = a.name.toLowerCase();
-    return { ...a, dir, now: nowOf(dir, a) };
-  });
+    const now = nowOf(dir, a);
+    const named = (t: string) => names.filter((n) => n !== a.name && new RegExp(`\\b${n}\\b`).test(t));
+    return {
+      ...a, dir, now, featured: FEATURED.includes(a.name),
+      waitsOn: [...new Set([...named(now.waitingOn), ...named(now.blockedBy)])],
+      reports: reportsOf(dir),
+      commits: allCommits.filter((c) => new RegExp(`\\b${a.name}\\b`).test(c.agents)).sort((x, y) => y.date.localeCompare(x.date)).slice(0, 5)
+        .map(({ title, where, date }) => ({ title, where, date })),
+    };
+  }).sort((x, y) => (FEATURED.indexOf(x.name) + 1 || 99) - (FEATURED.indexOf(y.name) + 1 || 99));
+  const edges: Edge[] = seats.flatMap((s) => s.waitsOn.map((to) => ({
+    from: s.name, to, kind: (s.now.blockedBy && new RegExp(`\\b${to}\\b`).test(s.now.blockedBy) ? "blocked" : "waiting") as Edge["kind"],
+    why: s.now.blockedBy || s.now.waitingOn })));
   const asks: Ask[] = seats.flatMap((s) => s.now.asks.map((text) => ({ agent: s.name, text, updated: s.now.updated, ageMin: s.now.ageMin })));
   const ho = handoffs().filter((h) => !h.resolved && h.state === "pending approval").map(({ title, where }) => ({ title, where }));
   const reports = inbox().filter((u) => !u.resolved && u.where.startsWith("agents/") && !u.where.startsWith("agents/_archive"))
@@ -81,5 +109,5 @@ export function loadDesk(): Desk {
         gaps.push({ kind: "Decision not committed", title: `${s.name}: ${slug}`, where: `decisions/records/${slug}.md` });
     }
   }
-  return { asOf: new Date().toISOString(), seats, asks, handoffs: ho, reports, gaps };
+  return { asOf: new Date().toISOString(), seats, asks, handoffs: ho, reports, gaps, edges };
 }

@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { IconMinus, IconRefresh } from "@tabler/icons-react";
-import { DESK_STATES, type Desk as DeskT, type Seat } from "@/lib/desk-shared";
+import { DESK_STATES, type Desk as DeskT, type Seat, type Edge } from "@/lib/desk-shared";
 import { Chat, letsDoBlock, type Kind } from "../projects/hub";
 import { useDialogue } from "../projects/use-dialogue";
 
@@ -29,6 +29,63 @@ function AnswerBox({ to, re, onDone }: { to: string; re: string; onDone: () => v
       {msg && <span className="meta">{msg}</span>}
     </div>
   );
+}
+
+const stateOf = (k: string) => DESK_STATES.find((x) => x.key === k) ?? DESK_STATES[DESK_STATES.length - 1];
+
+// An agent tile (CTO, 2026-12-20): who, where you reach them (seat), live state, and whom they wait on.
+function Tile({ s, open }: { s: Seat; open: () => void }) {
+  const n = s.now, st = stateOf(n.state);
+  return (
+    <button className={`atile st-${n.state} ${n.stale ? "stale" : ""}`} onClick={open} style={s.tile?.bg ? { borderTopColor: s.tile.bg } : undefined}>
+      <span className="atop"><strong>{s.name}</strong><span className={`seatb ${s.seat ?? "terminal"}`} title={s.seat === "board" ? `Talk with ${s.name} here (handed over ${s.handover?.on ?? ""})` : `${s.name} runs in a terminal; messages go to their answers/ folder`}>{s.seat === "board" ? "in Hildegard" : "terminal"}</span></span>
+      <span className="meta">{s.harness} · {n.model} · {s.status}</span>
+      <span className={`achip st-${n.state}`}>{st.mark} {st.name}</span>
+      {n.doing && <span className="adoing">{n.doing}</span>}
+      {s.waitsOn.length > 0 && <span className="await">⏸ waits on {s.waitsOn.join(", ")}</span>}
+      <span className="meta">{n.asks.length ? `🙋 ${n.asks.length} · ` : ""}{n.answersPending ? `✉ ${n.answersPending} unread · ` : ""}{n.updated ? age(n.ageMin) : "no now.md yet"}</span>
+    </button>
+  );
+}
+
+function AgentDrawer({ s, onClose, discuss, refresh }: { s: Seat; onClose: () => void; discuss: (t: string) => void; refresh: () => void }) {
+  const n = s.now, st = stateOf(n.state);
+  return (
+    <div className="drawer" onClick={onClose}>
+      <div className="drawer-in" onClick={(e) => e.stopPropagation()}>
+        <div className="dlg-head"><strong>{s.name}</strong><span className="meta grow">{st.mark} {st.name} · {s.remit}</span><button className="btn" onClick={onClose}>Close</button></div>
+        <div className="drawer-body">
+          <dl>
+            <dt>On</dt><dd>{n.on || "—"}</dd>
+            <dt>Doing</dt><dd>{n.doing || "—"}</dd>
+            {n.waitingOn && <><dt>Waiting on</dt><dd>{n.waitingOn}</dd></>}
+            {n.blockedBy && <><dt>Blocked by</dt><dd>{n.blockedBy}</dd></>}
+            <dt>Last commit</dt><dd>{n.lastCommit || "—"}</dd>
+            <dt>Seat</dt><dd>{s.seat === "board" ? `In Hildegard since ${s.handover?.on ?? "?"} (from ${s.handover?.from ?? "?"})` : "Terminal. Messages go to their answers/ folder, read at their next stop."}</dd>
+            <dt>Harness</dt><dd>{s.harness} · {n.model} · flow {s.flow}, bundle {s.bundle}, velocity {s.velocity}</dd>
+            <dt>Live state</dt><dd>{n.updated ? `written ${age(n.ageMin)}` : "no now.md yet"}{n.stale ? " (stale)" : ""} · <code>agents/{s.dir}/now.md</code></dd>
+          </dl>
+          {n.body && <p className="meta">{n.body}</p>}
+          {n.asks.length > 0 && <div><h5>Asks</h5>{n.asks.map((a, i) => (
+            <div className="askline" key={i}><p>{a}</p><div className="acts"><AnswerBox to={s.name} re={a} onDone={refresh} /></div></div>))}</div>}
+          <div><h5>Message {s.name}</h5>
+            <div className="acts">
+              <AnswerBox to={s.name} re="" onDone={refresh} />
+              {s.seat === "board" && s.roles.includes("orchestrator") && <a className="btn" href="/projects">Open {s.name}&apos;s chat (Projects)</a>}
+              <button className="btn" onClick={() => { discuss(`About ${s.name}: ${n.state}${n.doing ? `, ${n.doing}` : ""}\n`); onClose(); }}>Discuss with Puddlejump</button>
+            </div>
+          </div>
+          {s.reports.length > 0 && <div><h5>Latest reports</h5><ul className="work">{s.reports.map((r) => <li key={r.where}><span className="d">{r.date}</span><span>{r.title}<span className="w">{r.where}</span></span></li>)}</ul></div>}
+          {s.commits.length > 0 && <div><h5>Recent commits</h5><ul className="work">{s.commits.map((c) => <li key={c.where}><span className="d">{c.date}</span><span>{c.title}<span className="w">{c.where}</span></span></li>)}</ul></div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Edges({ edges }: { edges: Edge[] }) {
+  return <div className="edges">{edges.map((e, i) => (
+    <div className={`edge ${e.kind}`} key={i} title={e.why}><strong>{e.from}</strong><span className="arrow">{e.kind === "blocked" ? "⛔ blocked by" : "⏸ waits on"} →</span><strong>{e.to}</strong><span className="meta">{e.why}</span></div>))}</div>;
 }
 
 function Card({ s }: { s: Seat }) {
@@ -76,7 +133,10 @@ export default function Desk({ desk }: { desk: DeskT }) {
       <label title="Check every 10 seconds while this tab is visible"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> 10s</label>
     </span>
   );
+  const [agent, setAgent] = useState<Seat | null>(null);
+  const featured = desk.seats.filter((s) => s.featured);
   const boxes = [
+    { key: "deps", label: "Who waits on whom", n: desk.edges.length, body: [<Edges edges={desk.edges} key="e" />] },
     { key: "needs", label: "Needs you", n: desk.asks.length, body: desk.asks.map((a, i) => (
       <div className="askline" key={i}>
         <p><strong>{a.agent}</strong> {a.text}</p><code>agents/{a.agent.toLowerCase()}/now.md · {age(a.ageMin)}</code>
@@ -105,8 +165,9 @@ export default function Desk({ desk }: { desk: DeskT }) {
       <section className="project">
         <header className="phead">
           <h2>Puddlejump</h2>
-          <p className="intent">Every agent, what they are on, and what they need from you. Agents write their own <code>now.md</code>; answers go to them as files.</p>
+          <p className="intent">Every agent, what they are on, and what they need from you. Click an agent to see their state and message them.</p>
         </header>
+        <div className="tiles">{featured.map((s) => <Tile s={s} key={s.name} open={() => setAgent(s)} />)}</div>
         <div className="pillbar">
           {minned.map((b) => <button className="pill minned" key={b.key} onClick={() => toggleMin(b.key)} title="Show this panel">{b.label} · {b.n} ▸</button>)}
           {empty.map((b) => <span className="pill" key={b.key}>{b.label} · 0{b.key === "needs" && refreshCtl}</span>)}
@@ -119,7 +180,7 @@ export default function Desk({ desk }: { desk: DeskT }) {
         </div>
         <div className="lanes desk-lanes">
           {DESK_STATES.map((st) => {
-            const rows = desk.seats.filter((s) => s.now.state === st.key);
+            const rows = desk.seats.filter((s) => !s.featured && s.now.state === st.key);
             return (
               <div className="lane" key={st.key}>
                 <h4>{st.mark} {st.name} <span className="n">{rows.length}</span></h4>
@@ -133,6 +194,7 @@ export default function Desk({ desk }: { desk: DeskT }) {
       <Chat who="Puddlejump" role="librarian" slug="puddlejump" d={d} draft={draft} setDraft={setDraft} letsDo={letsDo} hold={hold} box={box}
         start={{ blurb: "A Dialogue with Puddlejump: the team, the gaps, answers and Decisions.", message: "Give me the picture of the team from the desk: agents' now.md, asks, handoffs, reports and gaps, in the four sections." }}
         resetWidth={() => {}} />
+      {agent && <AgentDrawer s={agent} onClose={() => setAgent(null)} discuss={fill} refresh={() => router.refresh()} />}
     </div>
   );
 }

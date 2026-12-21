@@ -54,6 +54,8 @@ export type Agent = {
   roles: string[];
   dials_set_by: string;
   since: string;
+  seat?: "terminal" | "board";                      // where the CTO talks to the agent (roster, 2026-12-20)
+  handover?: { on: string; from: string } | null;   // date and checkpoint a board seat started from
 };
 export type Work = { date: string; title: string; where: string; kind: "update" | "commit" };
 export type Upcoming = { date: string; title: string; where: string; state: string };
