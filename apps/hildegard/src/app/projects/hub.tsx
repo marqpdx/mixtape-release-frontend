@@ -47,7 +47,7 @@ export const plainText = (md: string) => md.replace(/\*\*|__|`/g, "").replace(/\
 // block carries the item's tag and its question, not the whole text. If the item ends with
 // "Q: …" (the orchestrator's question for the Actor), that question is used and the Actor answers
 // after "A:"; otherwise a question that fits the item.
-const AGENTS_TAG = /^(Puddlejump|Gwen|Mobile|Mary|Opie|Blue|Max2?|BA\d)$/;
+const AGENTS_TAG = /^(Puddlejump|Gwen|Mobile|Mary|Opie|Blue|Max[2LR]?|BA\d)$/;
 export function letsDoBlock(kind: Kind, item: string): string {
   const t = plainText(item);
   const tag = t.match(/^\[([^\]]+)\]/)?.[1];
