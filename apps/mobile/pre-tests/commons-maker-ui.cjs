@@ -1,0 +1,112 @@
+// Run from apps/mobile: node pre-tests/commons-maker-ui.cjs
+// Real React navigation registration/screens with inert native, auth and API adapters.
+// Chromium checks state flows, not native camera/share-sheet or on-device layout.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),ts=require('typescript');
+const rootRequire=require('node:module').createRequire(path.resolve('../../package.json'));
+const {chromium,expect}=rootRequire('@playwright/test'),sources={};
+for(const [key,pkg,file] of [['react','react','react.development.js'],['react/jsx-runtime','react','react-jsx-runtime.development.js'],['react-dom','react-dom','react-dom.development.js'],['react-dom/client','react-dom','react-dom-client.development.js'],['scheduler','scheduler','scheduler.development.js']])sources[key]=fs.readFileSync(path.join(path.dirname(rootRequire.resolve(pkg+'/package.json')),'cjs',file),'utf8');
+for(const [key,file] of Object.entries({Navigator:'src/navigation/AppNavigator.tsx',Post:'src/screens/commons/PostPieceScreen.tsx',Counter:'src/screens/commons/CounterScreen.tsx',Preview:'src/screens/commons/ShopfrontPreviewScreen.tsx','./ui':'src/screens/commons/ui.tsx','./theme':'src/screens/commons/theme.ts','../../services/commons/types':'src/services/commons/types.ts'}))sources[key]=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+const bootstrap=`
+const sources=${JSON.stringify(sources)},modules={};
+function require(name){if(modules[name])return modules[name].exports;if(!sources[name])throw Error('Unexpected import '+name);const m={exports:{}};modules[name]=m;new Function('module','exports','require','process',sources[name])(m,m.exports,require,{env:{NODE_ENV:'development'}});return m.exports;}
+const React=require('react'),el=React.createElement,{createRoot}=require('react-dom/client');
+const primitive=tag=>props=>el(tag,{'aria-label':props.accessibilityLabel,'role':props.accessibilityRole==='header'?'heading':undefined,'aria-live':props.accessibilityLiveRegion},props.children);
+const rn={View:primitive('div'),ScrollView:primitive('div'),KeyboardAvoidingView:primitive('div'),Text:primitive('p'),Image:props=>el('img',{alt:props.accessibilityLabel}),TextInput:props=>el('textarea',{'aria-label':props.accessibilityLabel,value:props.value,disabled:props.editable===false,onChange:event=>props.onChangeText(event.target.value)}),Button:props=>el('button',{onClick:props.onPress,disabled:props.disabled},props.title),ActivityIndicator:()=>el('span',null,'Loading'),StyleSheet:{create:value=>value},Platform:{OS:'ios'},Alert:{alert:()=>{} }};
+modules['react-native']={exports:rn};modules['react-native-safe-area-context']={exports:{SafeAreaView:primitive('div')}};
+window.storageWrites=[];window.calls=[];window.receipts=[];window.back=0;window.nav=[];window.discarded=[];window.config={pilotCommons:false};
+const user={id:'maker',username:'Maker'};
+const state={user,isAuthenticated:true};
+modules['../../stores/authStore']={exports:{useAuthStore:selector=>selector(state)}};
+modules['../stores/authStore']=modules['../../stores/authStore'];
+const receiptStore={pieces:{},remember:(account,piece)=>window.receipts.push(piece)};
+modules['../../stores/commonsStore']={exports:{useCommonsStore:selector=>selector(receiptStore)}};
+const leaf={id:'piece-1',body_text:'Blue coat\\nSoft wool',image_file:'https://images.test/2048.jpg',published_at:null};
+const api={fetchMakerShops:async()=>[],fetchShopfront:async()=>({}),makerError:error=>error.message,uploadPhoto:async()=>{window.calls.push('upload');return 'image-1';},createPieceDraft:async()=>{window.calls.push('draft');return leaf;},placePieceNow:async()=>{window.calls.push('place');if(window.placeFails)throw Error('Placement unavailable');return{id:'placement',status:'active',leaf:{...leaf,published_at:'now'}};}};
+modules['../../services/commons/commonsApi']={exports:api};
+modules['../../services/commons/photos']={exports:{pickPiecePhoto:async()=>{if(window.pickFails)throw Error('Camera denied');if(window.pickCanceled)return null;return{uri:'file:///cache/main.jpg',thumbnailUri:'file:///cache/thumb.jpg',width:2048,height:1536};},discardPhoto:async photo=>window.discarded.push(photo.uri)}};
+modules['../../services/commons/sharePiece']={exports:{copyShopfrontLink:()=>{},sharePlacedPhoto:async()=> 'closed'}};
+modules['@tanstack/react-query']={exports:{useQuery:options=>options.queryKey[1]==='shopfront'?{isLoading:false,data:{header:{name:'Demo shop',tagline:'Local pieces'},place:null,categories:[],placements:[]},error:null}:{isLoading:false,data:[{id:'shop-id',title:'Demo shop',slug:'demo-shop'}],error:null}}};
+const navRef={isReady:()=>true,navigate:(...args)=>window.nav.push(args)};
+modules['@react-navigation/native']={exports:{NavigationContainer:primitive('div'),createNavigationContainerRef:()=>navRef,usePreventRemove:()=>{}}};
+function routeChildren(children){const result=[];React.Children.forEach(children,child=>{if(!React.isValidElement(child))return;if(child.props.name)result.push(child.props);else if(child.props.children)result.push(...routeChildren(child.props.children));});return result;}
+const createNavigator=kind=>()=>({Screen:()=>null,Navigator:props=>{const routes=routeChildren(props.children);window[kind+'Routes']=routes.map(r=>r.name);if(kind==='tab'){window.initialTab=props.initialRouteName;window.tabFocus=routes.find(r=>r.name==='Notebook')?.listeners.focus;}const main=kind==='stack'&&routes.find(r=>r.name==='MainTabs');return main?el(main.component):null;}});
+modules['@react-navigation/native-stack']={exports:{createNativeStackNavigator:createNavigator('stack')}};
+modules['@react-navigation/bottom-tabs']={exports:{createBottomTabNavigator:createNavigator('tab')}};
+modules['@react-navigation/elements']={exports:{PlatformPressable:primitive('button')}};
+modules['@expo/vector-icons']={exports:{Ionicons:()=>null}};
+modules['@react-native-async-storage/async-storage']={exports:{default:{getItem:async()=> 'Connect',setItem:async(...args)=>{window.storageWrites.push(args);}}}};
+modules['../config/env']={exports:{config:window.config}};
+modules['../screens/commons/theme']=modules['./theme']||{exports:require('./theme')};
+modules['../services/commons/types']={exports:{}};
+modules['../stores/chatStore']={exports:{useChatStore:selector=>selector({unreadCounts:{}})}};
+modules['../hooks/useNotifications']={exports:{useNotifications:callback=>{window.notify=callback;}}};
+modules['../components/ChatStateManager']={exports:{ChatStateManager:()=>null}};
+for(const name of ['Login','Notebook','Studio','MyChats','Lists','Build','Ops','FolioNotes','Shuttle','Console','Profile','GroupConversations','NewPersonalChat','NewGroupChat','ThreadDetail','NewThread'])modules['../screens/'+name+'Screen']={exports:{default:()=>null}};
+modules['../screens/ChatScreen']={exports:{ChatScreen:()=>null}};
+const mounted=createRoot(document.getElementById('root'));let serial=0;
+window.mountNavigator=pilot=>{window.config.pilotCommons=pilot;mounted.render(el(require('Navigator').default,{key:++serial}));};
+window.mountPost=()=>mounted.render(el(require('Post').default,{key:++serial,route:{params:{shop:{id:'shop-id',slug:'demo-shop',title:'Demo shop'}}},navigation:{goBack:()=>{window.back++;mounted.render(null);},dispatch:()=>{}}}));
+window.mountCounter=()=>mounted.render(el(require('Counter').default,{key:++serial,navigation:{navigate(){}}}));
+window.mountPreview=()=>mounted.render(el(require('Preview').default,{key:++serial,route:{params:{shop:{slug:'demo-shop',title:'Demo shop'}}}}));
+`;
+(async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.setContent('<div id="root"></div>');await page.addScriptTag({content:bootstrap});
+  await page.evaluate(()=>window.mountNavigator(true));
+  await expect.poll(()=>page.evaluate(()=>window.tabRoutes)).toEqual(['Notebook']);
+  const pilot=await page.evaluate(()=>window.stackRoutes);
+  assert.deepEqual(pilot,['MainTabs','Profile','CommonsMaker','CommonsPost','CommonsPreview']);
+  assert.equal(await page.evaluate(()=>window.initialTab),'Notebook');
+  await page.evaluate(()=>window.tabFocus());assert.equal(await page.evaluate(()=>window.storageWrites.length),0,'pilot must not overwrite normal tab preference');
+  await page.evaluate(()=>window.notify({conversationId:'hidden-chat'}));assert.equal(await page.evaluate(()=>window.nav.length),0);
+  await page.evaluate(()=>window.mountNavigator(false));
+  await expect.poll(()=>page.evaluate(()=>window.initialTab)).toBe('Connect');
+  assert.deepEqual(await page.evaluate(()=>window.tabRoutes),['Notebook','Storyline','Connect','Lists','Build','Folio','Shuttle']);
+  assert((await page.evaluate(()=>window.stackRoutes)).includes('Console'));
+  await page.evaluate(()=>window.notify({conversationId:'normal-chat'}));assert.equal(await page.evaluate(()=>window.nav.length),1);
+  // Actual React Navigation routers reject removed targets and discard stale tab state.
+  const routers=await import('@react-navigation/routers');
+  const options={routeNames:['Notebook'],routeParamList:{},routeGetIdList:{}};
+  const router=routers.TabRouter({initialRouteName:'Notebook'}),initial=router.getInitialState(options);
+  assert.equal(router.getStateForAction(initial,{type:'NAVIGATE',payload:{name:'Storyline'}},options),null);
+  const restored=router.getRehydratedState({stale:true,index:0,routes:[{name:'Connect',key:'old'}]},options);
+  assert.deepEqual(restored.routes.map(route=>route.name),['Notebook']);
+  console.log('PASS: real navigator registers Notebook only in pilot, ignores notification targets, rejects stale/hidden tab targets; normal routes and remembered tab restored');
+  await page.evaluate(()=>window.mountPost());
+  await expect(page.getByRole('button',{name:'Save as draft',exact:true})).toBeDisabled();
+  await page.getByLabel('Piece description').fill('Blue coat\nSoft wool');
+  await page.evaluate(()=>window.pickFails=true);await page.getByRole('button',{name:'Take a photo'}).click();
+  await expect(page.getByText('Camera denied')).toBeVisible();
+  await page.evaluate(()=>{window.pickFails=false;window.pickCanceled=true;});await page.getByRole('button',{name:'Choose a photo'}).click();
+  await expect(page.getByRole('button',{name:'Save as draft',exact:true})).toBeDisabled();
+  await page.evaluate(()=>window.pickCanceled=false);await page.getByRole('button',{name:'Choose a photo'}).click();
+  await expect(page.getByRole('button',{name:'Save as draft',exact:true})).toBeEnabled();
+  await page.getByRole('button',{name:'Save as draft',exact:true}).click();
+  await expect.poll(()=>page.evaluate(()=>window.back)).toBe(1);
+  assert.deepEqual(await page.evaluate(()=>window.calls),['upload','draft']);
+  assert.equal(await page.evaluate(()=>window.receipts[0].placement),null);
+  await expect.poll(()=>page.evaluate(()=>window.discarded.length)).toBe(1);
+  console.log('PASS: description/photo validation, denial/cancel feedback, draft without placement and cleanup on return');
+  await page.evaluate(()=>{window.calls=[];window.placeFails=true;window.mountPost();});
+  await page.getByLabel('Piece description').fill('Blue coat\nSoft wool');await page.getByRole('button',{name:'Choose a photo'}).click();
+  await page.getByRole('button',{name:'Place now',exact:true}).click();
+  await expect(page.getByText('Placement unavailable')).toBeVisible();
+  await expect(page.getByLabel('Piece description')).toBeDisabled();
+  assert.deepEqual(await page.evaluate(()=>window.calls),['upload','draft','place']);
+  await page.evaluate(()=>window.placeFails=false);await page.getByRole('button',{name:'Retry place now'}).click();
+  await expect.poll(()=>page.evaluate(()=>window.back)).toBe(2);
+  assert.deepEqual(await page.evaluate(()=>window.calls),['upload','draft','place','place']);
+  assert.equal(await page.evaluate(()=>window.receipts.at(-1).placement.status),'active');
+  console.log('PASS: partial placement failure keeps saved receipt and retries without another upload or draft');
+  await page.evaluate(()=>window.mountCounter());
+  await expect(page.getByText('Catalog — coming soon')).toBeVisible();
+  await expect(page.getByText('Today’s 5 — coming soon')).toBeVisible();
+  await expect(page.getByText('No drafts saved in this session.')).toBeVisible();
+  await page.evaluate(()=>window.mountPreview());
+  await expect(page.getByText('No placed pieces to show.')).toBeVisible();
+  assert.deepEqual(errors,[]);
+  console.log('PASS: Counter/catalog/scheduling placeholders are honest; Shopfront preview handles empty public data');
+ }finally{await browser.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});

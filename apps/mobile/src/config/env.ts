@@ -30,6 +30,8 @@ if (typeof process !== 'undefined' && process.env) {
 }
 
 export const config = {
+  commonsShopfrontBaseUrl: process.env.EXPO_PUBLIC_COMMONS_SHOPFRONT_BASE_URL || '',
+  pilotCommons: process.env.EXPO_PUBLIC_PILOT_COMMONS === 'true',
   apiUrl: process.env.EXPO_PUBLIC_API_URL || 'http://10.0.2.2:8010',
   livewireUrl: process.env.EXPO_PUBLIC_LIVEWIRE_URL || 'http://10.0.2.2:5001',
   appEnv: process.env.EXPO_PUBLIC_APP_ENV || 'development',

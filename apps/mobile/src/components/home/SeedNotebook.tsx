@@ -36,7 +36,7 @@ import { MentionSuggestionList } from './MentionSuggestionList';
 interface SeedNotebookProps {
   keyboardVerticalOffset?: number;
   onFocusChange?: (focused: boolean) => void;
-  onDevelopSeed: (seed: Seed) => void;
+  onDevelopSeed?: (seed: Seed) => void;
   dispatchEnabled?: boolean;
 }
 
@@ -319,12 +319,12 @@ export function SeedNotebook({
                           {copiedSeedId === item.id ? '✓' : '⧉'}
                         </Text>
                       </TouchableOpacity>
-                      <TouchableOpacity
+                      {onDevelopSeed && <TouchableOpacity
                         onPress={() => onDevelopSeed(item)}
                         activeOpacity={0.8}
                       >
                         <Text style={styles.seedSecondaryAction}>Develop</Text>
-                      </TouchableOpacity>
+                      </TouchableOpacity>}
                       <TouchableOpacity
                         onPress={() => handleDeleteSeed(item)}
                         activeOpacity={0.8}
@@ -362,12 +362,12 @@ export function SeedNotebook({
                           {copiedSeedId === item.id ? '✓' : '⧉'}
                         </Text>
                       </TouchableOpacity>
-                      <TouchableOpacity
+                      {onDevelopSeed && <TouchableOpacity
                         onPress={() => onDevelopSeed(item)}
                         activeOpacity={0.8}
                       >
                         <Text style={styles.seedPrimaryAction}>Develop</Text>
-                      </TouchableOpacity>
+                      </TouchableOpacity>}
                       <TouchableOpacity
                         onPress={() => handleDeleteSeed(item)}
                         activeOpacity={0.8}

@@ -73,6 +73,11 @@ module.exports = {
       favicon: "./assets/favicon.png",
     },
     plugins: [
+      ...(process.env.EXPO_PUBLIC_PILOT_COMMONS === 'true' ? [['expo-image-picker', {
+        photosPermission: 'Choose photos of pieces for your shop.',
+        cameraPermission: 'Take photos of pieces for your shop.',
+        microphonePermission: false,
+      }]] : []),
       ...(includeDevClient ? ["expo-dev-client"] : []),
       ...(androidPushEnabled || iosPushEnabled ? [notificationsPlugin] : []),
       ...(iosPushEnabled ? [] : [withNoPushEntitlements]),

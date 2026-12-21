@@ -30,7 +30,11 @@
     "react-native-screens": "~4.16.0",
     "react-native-web": "^0.21.0",
     "socket.io-client": "^4.8.3",
-    "zustand": "^5.0.9"
+    "zustand": "^5.0.9",
+    "expo-image-picker": "~17.0.10",
+    "expo-image-manipulator": "~14.0.8",
+    "expo-sharing": "~14.0.8",
+    "expo-file-system": "~19.0.21"
   },
   "devDependencies": {
     "@types/react": "19.1.11",

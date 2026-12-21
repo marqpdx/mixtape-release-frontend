@@ -8,6 +8,9 @@ import { PlatformPressable } from '@react-navigation/elements';
 import type { NavigatorScreenParams } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { config } from '../config/env';
+import type { MakerShop } from '../services/commons/types';
+import { makerTheme } from '../screens/commons/theme';
 import { useAuthStore } from '../stores/authStore';
 import { useChatStore } from '../stores/chatStore';
 import { useNotifications } from '../hooks/useNotifications';
@@ -47,6 +50,9 @@ export type MainTabParamList = {
 };
 
 export type RootStackParamList = {
+  CommonsMaker: undefined;
+  CommonsPost: { shop: MakerShop };
+  CommonsPreview: { shop: MakerShop };
   Login: undefined;
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
   Profile: undefined;
@@ -88,6 +94,7 @@ function MainTabs() {
   const [initialRouteName, setInitialRouteName] = useState<TabName | null>(null);
 
   useEffect(() => {
+    if (config.pilotCommons) { setInitialRouteName('Notebook'); return; }
     void AsyncStorage.getItem(LAST_TAB_KEY).then((value) => {
       setInitialRouteName(isTabName(value) ? value : 'Notebook');
     });
@@ -149,8 +156,9 @@ function MainTabs() {
       <Tab.Screen
         name="Notebook"
         component={NotebookScreen}
-        listeners={{ focus: () => persistLastTab('Notebook') }}
+        listeners={{ focus: () => { if (!config.pilotCommons) persistLastTab('Notebook'); } }}
       />
+      {!config.pilotCommons && <>
       <Tab.Screen
         name="Storyline"
         component={StudioScreen}
@@ -184,6 +192,7 @@ function MainTabs() {
         component={ShuttleScreen}
         listeners={{ focus: () => persistLastTab('Shuttle') }}
       />
+      </>}
     </Tab.Navigator>
   );
 }
@@ -196,12 +205,13 @@ export default function AppNavigator() {
   // Read auth state from the store — LoginScreen calls authStore.setUser() on success,
   // ProfileScreen calls authStore.logout(), and the navigator responds automatically.
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const accountId = useAuthStore(state => state.user?.id);
 
   // Buffer notification targets that arrive before auth is confirmed (e.g. cold-start tap).
   const pendingNavigationRef = useRef<{ conversationId: string; title?: string } | null>(null);
 
   useNotifications((target) => {
-    if (!target.conversationId) return;
+    if (config.pilotCommons || !target.conversationId) return;
 
     if (!navigationRef.isReady() || !isAuthenticated) {
       pendingNavigationRef.current = { conversationId: target.conversationId, title: target.title };
@@ -216,7 +226,7 @@ export default function AppNavigator() {
 
   // Drain buffered navigation target once auth is confirmed.
   useEffect(() => {
-    if (!isAuthenticated || !pendingNavigationRef.current) return;
+    if (config.pilotCommons || !isAuthenticated || !pendingNavigationRef.current) return;
 
     const target = pendingNavigationRef.current;
     pendingNavigationRef.current = null;
@@ -234,9 +244,9 @@ export default function AppNavigator() {
 
   return (
     <NavigationContainer ref={navigationRef}>
-      {isAuthenticated && <ChatStateManager />}
+      {isAuthenticated && !config.pilotCommons && <ChatStateManager />}
 
-      <RootStack.Navigator screenOptions={{ headerShown: false }}>
+      <RootStack.Navigator key={config.pilotCommons ? `pilot-${accountId ?? "guest"}` : "standard"} screenOptions={{ headerShown: false }}>
         {!isAuthenticated ? (
           <RootStack.Screen name="Login">
             {() => <LoginScreen onLoginSuccess={() => {}} />}
@@ -244,6 +254,12 @@ export default function AppNavigator() {
         ) : (
           <>
             <RootStack.Screen name="MainTabs" component={MainTabs} />
+            {config.pilotCommons ? <>
+              <RootStack.Screen name="Profile" getComponent={() => require('../screens/commons/AccountScreen').default} options={{ headerShown: true, title: 'Account', headerTintColor: makerTheme.colors.text }} />
+              <RootStack.Screen name="CommonsMaker" getComponent={() => require('../screens/commons/CounterScreen').default} options={{ headerShown: true, title: 'Counter', headerTintColor: makerTheme.colors.text }} />
+              <RootStack.Screen name="CommonsPost" getComponent={() => require('../screens/commons/PostPieceScreen').default} options={{ headerShown: true, title: 'Post a piece', headerTintColor: makerTheme.colors.text }} />
+              <RootStack.Screen name="CommonsPreview" getComponent={() => require('../screens/commons/ShopfrontPreviewScreen').default} options={{ headerShown: true, title: 'Shopfront preview', headerTintColor: makerTheme.colors.text }} />
+            </> : <>
             <RootStack.Screen
               name="Profile"
               component={ProfileScreen}
@@ -298,6 +314,7 @@ export default function AppNavigator() {
               component={NewThreadScreen}
               options={{ headerShown: false, presentation: 'modal' }}
             />
+            </>}
           </>
         )}
       </RootStack.Navigator>

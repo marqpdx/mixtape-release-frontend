@@ -1,7 +1,11 @@
 // apps/mobile/src/screens/NotebookScreen.tsx
 
 import { useEffect, useState } from 'react';
-import { Keyboard, Platform, StyleSheet, Text, View } from 'react-native';
+import { Button, Keyboard, Platform, StyleSheet, Text, View } from 'react-native';
+import { config } from '../config/env';
+import { makerTheme } from './commons/theme';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../navigation/AppNavigator';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { useHomeStore } from '../stores/homeStore';
@@ -96,10 +100,11 @@ export default function NotebookScreen({ navigation }: NotebookScreenProps) {
         />
       </View>
 
+      {config.pilotCommons && <Button title="Counter" color={makerTheme.colors.action} onPress={() => navigation.getParent<NativeStackNavigationProp<RootStackParamList>>()?.navigate('CommonsMaker')} />}
       <SeedNotebook
         keyboardVerticalOffset={0}
         onFocusChange={setEditorFocused}
-        onDevelopSeed={(seed) => {
+        onDevelopSeed={config.pilotCommons ? undefined : (seed) => {
           setSeedToDevelop(seed);
           navigation.navigate('Storyline');
         }}
