@@ -103,7 +103,8 @@ export async function POST(req: Request) {
       profile = op;
     }
     const out = await turn(profile, message, session);
-    try { logTurn(profile, out.session_id ?? session ?? "", message, out); } catch {}
+    // A bare /clear only starts a new session; it gets no log file of its own (CTO, 2026-12-21).
+    if (message !== "/clear") { try { logTurn(profile, out.session_id ?? session ?? "", message, out); } catch {} }
     return Response.json({ reply: out.result ?? "", session: out.session_id, cost: out.total_cost_usd, error: out.is_error ? out.result : undefined });
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 502 });

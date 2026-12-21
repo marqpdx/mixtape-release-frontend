@@ -32,6 +32,9 @@ export function useDialogue(key: string, project?: string, as?: string) {
       const r = await fetch("/api/dialogue", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message: text, session, project, as }) });
       const j = await r.json();
       if (!r.ok || j.error) setErr(j.error ?? `HTTP ${r.status}`);
+      // /clear answers with an empty reply and a new session id: say so (CTO, 2026-12-21).
+      const cleared = text === "/clear" && r.ok && !j.error && !!j.session;
+      if (cleared) j.reply = "↺ Cleared: a new session. The next turn starts from the newest checkpoint; earlier turns stay in the log.";
       ok = r.ok && !!j.reply;
       const s = j.session ?? session;
       if (j.session) setSession(j.session);
