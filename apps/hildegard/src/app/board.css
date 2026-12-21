@@ -279,3 +279,11 @@ button.pill.minned{border-style:solid;cursor:pointer;background:var(--card)}
 .edges{display:flex;flex-direction:column;gap:8px}
 .edge{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px}.edge .arrow{color:var(--orange)}.edge.blocked .arrow{color:var(--red)}
 .drawer-body h5{margin:4px 0 6px}
+/* The Projects list: one card per Project, opening /projects/<slug> (CTO, 2026-12-21) */
+.plist{list-style:none;margin:0;padding:0;display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr))}
+.pcard{display:flex;flex-direction:column;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;color:inherit;text-decoration:none}
+.pcard:hover{border-color:var(--ink)}
+.pcard-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.pcard-head strong{font-size:20px}
+.pcard-units{display:flex;gap:12px;font-variant-numeric:tabular-nums;font-size:14px}
+.pcard-wait{font-size:14px;color:var(--red)}
