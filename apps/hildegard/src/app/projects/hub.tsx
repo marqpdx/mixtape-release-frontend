@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { IconCheck, IconClipboard, IconClipboardCheck, IconCopy, IconMinus, IconRefresh, IconScriptPlus, IconX } from "@tabler/icons-react";
+import { IconCheck, IconChevronDown, IconChevronRight, IconClipboard, IconClipboardCheck, IconCopy, IconMinus, IconRefresh, IconScriptPlus, IconX } from "@tabler/icons-react";
 import type { Project, Unit } from "@/lib/projects";
 import { useDialogue } from "./use-dialogue";
 
@@ -152,7 +152,7 @@ export function Chat({ who, role, slug, start, d, resetWidth, draft, setDraft, l
   hold: (key: string, k: Kind, t: string) => void; box: React.RefObject<HTMLTextAreaElement | null>;
 }) {
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => end.current?.scrollIntoView({ behavior: "smooth" }), [d.lines, d.busy]);
+  useEffect(() => { const b = end.current?.closest(".dlg-body"); if (b) b.scrollTo({ top: b.scrollHeight, behavior: "smooth" }); }, [d.lines, d.busy]); // the chat box only; the page stays put (CTO, 2026-12-21)
   const [marks, setMarks] = useState<Record<string, Mark>>({});
   const markKey = `board.marks.${slug}.${d.session ?? "new"}`;
   useEffect(() => { try { setMarks(JSON.parse(localStorage.getItem(markKey) ?? "{}")); } catch { setMarks({}); } }, [markKey]);
@@ -260,13 +260,13 @@ export default function Hub({ p }: { p: Project }) {
   const box = useRef<HTMLTextAreaElement>(null);
   const letsDo = (k: Kind, t: string) => {
     setDraft((cur) => `${cur.replace(/\s+$/, "")}${cur.trim() ? "\n\n" : ""}---\n${letsDoBlock(k, t)}`);
-    requestAnimationFrame(() => { const el = box.current; if (el) { el.focus(); el.selectionStart = el.selectionEnd = el.value.length; el.scrollTop = el.scrollHeight; } });
+    requestAnimationFrame(() => { const el = box.current; if (el) { el.focus({ preventScroll: true }); el.selectionStart = el.selectionEnd = el.value.length; el.scrollTop = el.scrollHeight; } });
   };
   // Hold: a near-term list so items don't scroll away (CTO, 2026-12-19); kept in this browser
   // Discuss with … fills the message box and waits, like Let's do (CTO, 2026-12-20)
   const discuss = (t: string) => {
     setDraft((cur) => `${cur.replace(/\s+$/, "")}${cur.trim() ? "\n\n" : ""}${t}\n`);
-    requestAnimationFrame(() => { const el = box.current; if (el) { el.focus(); el.selectionStart = el.selectionEnd = el.value.length; el.scrollTop = el.scrollHeight; } });
+    requestAnimationFrame(() => { const el = box.current; if (el) { el.focus({ preventScroll: true }); el.selectionStart = el.selectionEnd = el.value.length; el.scrollTop = el.scrollHeight; } });
   };
   // Needs you refreshes on demand, or every 10 s while the CTO turns it on (CTO, 2026-12-20).
   // Off by default and paused when the tab is hidden, so an open page costs nothing.
@@ -291,6 +291,10 @@ export default function Hub({ p }: { p: Project }) {
   useEffect(() => { try { setMins(JSON.parse(localStorage.getItem("board.panelsMin.v2") ?? '["overview","pins","agents","holds","gates","stats"]')); } catch {} }, []);
   const toggleMin = (k: string) => { const n = mins.includes(k) ? mins.filter((x) => x !== k) : [...mins, k]; setMins(n); localStorage.setItem("board.panelsMin.v2", JSON.stringify(n)); };
   const [unit, setUnit] = useState<Unit | null>(null);
+  // Lanes collapse and expand (CTO, 2026-12-21), remembered in this browser across Projects.
+  const [shut, setShut] = useState<string[]>([]);
+  useEffect(() => { try { setShut(JSON.parse(localStorage.getItem("board.lanesShut") ?? "[]")); } catch {} }, []);
+  const toggleLane = (m: string) => { const n = shut.includes(m) ? shut.filter((x) => x !== m) : [...shut, m]; setShut(n); localStorage.setItem("board.lanesShut", JSON.stringify(n)); };
   const [fold, setFoldS] = useState(false);
   useEffect(() => { setFoldS(localStorage.getItem("board.panelsFolded") === "1"); }, []);
   const setFold = (v: boolean) => { setFoldS(v); localStorage.setItem("board.panelsFolded", v ? "1" : "0"); };
@@ -306,10 +310,19 @@ export default function Hub({ p }: { p: Project }) {
     document.body.classList.add("resizing");
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
   };
-  const needs = [
+  const allNeeds = [
     ...(p.waiting ? [{ title: p.waiting, where: `${p.tracker} (Waiting on the CTO now)` }] : []),
     ...p.pendingHandoffs.map((h) => ({ title: `Handoff awaiting your approval: ${h.title}`, where: h.where })),
   ];
+  // Clearing Needs you (CTO, 2026-12-21): kept in this browser, keyed by the item's text, so an
+  // item whose text changes in the files comes back. Nothing in the files is changed.
+  const clearKey = `board.needsCleared.${p.slug}`;
+  const [cleared, setClearedS] = useState<string[]>([]);
+  useEffect(() => { try { setClearedS(JSON.parse(localStorage.getItem(clearKey) ?? "[]")); } catch {} }, [clearKey]);
+  const setCleared = (c: string[]) => { setClearedS(c); localStorage.setItem(clearKey, JSON.stringify(c)); };
+  const needKey = (n: { title: string; where: string }) => `${n.where}\u0000${n.title}`;
+  const needs = allNeeds.filter((n) => !cleared.includes(needKey(n)));
+  const clearedHere = allNeeds.length - needs.length;
   return (
     <div className="hub" style={{ gridTemplateColumns: `minmax(0,1fr) 10px ${dockW}px` }}>
       <section className="project">
@@ -352,8 +365,8 @@ export default function Hub({ p }: { p: Project }) {
             { key: "needs", label: "Needs you", n: needs.length, body: needs.map((n, i) => (
               <div className="askline" key={i}>
                 <p>{n.title}</p><code>{n.where}</code>
-                <div className="acts"><button className="btn" onClick={() => discuss(`Needs you: ${n.title}\n(from ${n.where})`)}>Discuss with {p.orchestrator}</button></div>
-              </div>)) },
+                <div className="acts"><button className="btn" onClick={() => discuss(`Needs you: ${n.title}\n(from ${n.where})`)}>Discuss with {p.orchestrator}</button><button className="btn" onClick={() => setCleared([...cleared, needKey(n)])} title="Clear it here; it comes back if its text changes">Clear</button></div>
+              </div>)).concat(needs.length > 1 ? [<div className="acts" key="all"><button className="btn" onClick={() => setCleared([...cleared, ...needs.map(needKey)])}>Clear all</button></div>] : []) },
             { key: "agents", label: "Assigned agents", n: agents.filter((a) => a.units.length).length, body: agents.filter((a) => a.units.length).map((a) => (
               <div className="agentline" key={a.name}>
                 <strong>{a.name}</strong>
@@ -397,21 +410,22 @@ export default function Hub({ p }: { p: Project }) {
           return (<>
             <div className="pillbar">
               {minned.map((b) => <button className="pill minned" key={b.key} onClick={() => toggleMin(b.key)} title="Show this panel">{b.label} · {b.n} ▸</button>)}
-              {empty.map((b) => <span className="pill" key={b.key}>{b.label} · 0{b.key === "needs" && refreshCtl}</span>)}
+              {empty.map((b) => <span className="pill" key={b.key}>{b.label} · 0{b.key === "needs" && refreshCtl}{b.key === "needs" && clearedHere > 0 && <button className="ib" onClick={() => setCleared([])} title="Show the items you cleared">{clearedHere} cleared · show</button>}</span>)}
               <span className="grow" />
               <button className="btn" onClick={() => setFold(!fold)}>{fold ? `Show panels (${full.length})` : "Hide panels"}</button>
             </div>
-            {!fold && <div className="plane">{full.map((b) => <div className={`panel ${b.key}`} key={b.key}><h4>{b.label} <span className="n">{b.n}</span>{b.key === "needs" && refreshCtl}<button className="ib min" onClick={() => toggleMin(b.key)} title="Minimize this panel" aria-label="Minimize"><IconMinus size={14} /></button></h4>{b.body}</div>)}</div>}
+            {!fold && <div className="plane">{full.map((b) => <div className={`panel ${b.key}`} key={b.key}><h4>{b.label} <span className="n">{b.n}</span>{b.key === "needs" && refreshCtl}{b.key === "needs" && clearedHere > 0 && <button className="ib" onClick={() => setCleared([])} title="Show the items you cleared">{clearedHere} cleared · show</button>}<button className="ib min" onClick={() => toggleMin(b.key)} title="Minimize this panel" aria-label="Minimize"><IconMinus size={14} /></button></h4>{b.body}</div>)}</div>}
           </>);
         })()}
 
-        <div className="lanes">
+        <div className="lanes" style={{ gridTemplateColumns: STATES.map((s) => shut.includes(s.mark) ? "max-content" : "minmax(180px,1fr)").join(" ") }}>
           {STATES.map((s) => {
             const rows = p.units.filter((u) => u.mark === s.mark);
+            const isShut = shut.includes(s.mark);
             return (
-              <div className={`lane lane-${s.mark === "✅" ? "done" : "open"}`} key={s.mark}>
-                <h4>{s.mark} {s.name} <span className="n">{rows.length}</span></h4>
-                {rows.map((u) => (
+              <div className={`lane lane-${s.mark === "✅" ? "done" : "open"}${isShut ? " shut" : ""}`} key={s.mark}>
+                <h4><button className="lanehead" onClick={() => toggleLane(s.mark)} aria-expanded={!isShut} title={isShut ? `Expand ${s.name}` : `Collapse ${s.name}`}>{isShut ? <IconChevronRight size={14} /> : <IconChevronDown size={14} />} {s.mark}{isShut ? "" : ` ${s.name}`} <span className="n">{rows.length}</span></button></h4>
+                {!isShut && rows.map((u) => (
                   <button className="unit" key={u.id} onClick={() => setUnit(u)}>
                     <span className="uid">{u.id}{p.activity.perUnit[u.id] ? <span className="ucommits" title="Commits tagged for this unit, 14 d"> · {p.activity.perUnit[u.id]} commits</span> : null}{(() => { const k = u.id.match(/^[A-Z]+-([A-Z]+|\d+)/)?.[1]; return k && p.families[k] ? <span className="ufam"> · {p.families[k]}</span> : null; })()}</span>
                     <span className="utext">{u.unit.length > 140 ? `${u.unit.slice(0, 140)}…` : u.unit}</span>

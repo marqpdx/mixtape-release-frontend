@@ -287,3 +287,6 @@ button.letsdo:hover{background:color-mix(in srgb,var(--orch) 20%,transparent)}
 .pcard-head strong{font-size:20px}
 .pcard-units{display:flex;gap:12px;font-variant-numeric:tabular-nums;font-size:14px}
 .pcard-wait{font-size:14px;color:var(--red)}
+/* Lanes collapse and expand (CTO, 2026-12-21) */
+.lanehead{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;display:inline-flex;align-items:center;gap:4px;text-align:left}
+.lane.shut{min-height:0;align-self:start}
