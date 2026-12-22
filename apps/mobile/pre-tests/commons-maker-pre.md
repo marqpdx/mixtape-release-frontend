@@ -15,6 +15,8 @@ physical-device, backend integration or live Instagram tests.
 
 ## CTO device walkthrough
 
+For a USB-connected Android device, start with [the local build batches](commons-maker-android-usb.md).
+
 1. Install the committed SDK 54 dependencies through the existing monorepo workflow.
    The development client must contain the added native modules. MaxR did not build a
    native binary or use a store/console; the CTO owns that device step.
@@ -40,8 +42,9 @@ physical-device, backend integration or live Instagram tests.
 7. Set `EXPO_PUBLIC_COMMONS_SHOPFRONT_BASE_URL=https://www.crossroads.place/shops`
    for production, or `http://127.0.0.1:3010/shops` for local browser testing. The
    selected `/shops/<slug>` shopper route is public; P-C2 still has to build the page.
-   On a phone use the laptop's reachable address instead of loopback (which points
-   to the phone). HTTP is accepted only when React Native's `__DEV__` is true;
+   On a phone use the laptop's reachable address, or USB `adb reverse` forwarding
+   as described in the Android batches. Unforwarded loopback points to the phone.
+   HTTP is accepted only when React Native's `__DEV__` is true;
    release builds require HTTPS. Credentials, query strings and fragments are rejected.
    Missing/invalid configuration gives an error. No environment file was edited.
    Share a placed piece. iOS uses native Share with the cached JPEG and link message;
