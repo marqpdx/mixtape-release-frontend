@@ -10,9 +10,10 @@ import matter from "gray-matter";
 import YAML from "yaml";
 import { PUDDLEJUMP, readScope } from "./sources";
 
-type RosterAgent = { name: string; cwd: string; harness: string; model: string; remit?: string };
+type RosterAgent = { name: string; cwd: string; harness: string; model: string; remit?: string; handover?: { on?: unknown; from?: unknown } | null };
 
 const MODEL_IDS: Record<string, string> = { "claude-opus-5-5": "claude-opus-5-5", "claude-sonnet-5-5": "claude-sonnet-5-5" };
+const MODEL_NAMES: Record<string, string> = { "claude-opus-5-5": "Claude Opus 5.5", "claude-sonnet-5-5": "Claude Sonnet 5.5" };
 
 export function orchestratorProfile(slug: string, releaseRoot: string) {
   if (!/^[a-z0-9-]+$/.test(slug)) return { error: "Unknown Project." } as const;
@@ -28,7 +29,10 @@ export function orchestratorProfile(slug: string, releaseRoot: string) {
 
   const cwd = path.resolve(releaseRoot, a.cwd === "puddlejump" ? "puddlejump" : a.cwd);
   const tracker = typeof data.tracker === "string" ? data.tracker : `zz/projects/${slug}/project.md`;
-  const folder = path.dirname(tracker);                              // e.g. zz/pilot/q1
+  // The orchestrator's own folder: the tracker's folder when it is a Project's own (zz/pilot/q1),
+  // else the Project folder. A tracker loose in zz/ must never grant all of zz/ (CTO, 2026-12-21).
+  const trackerDir = path.dirname(tracker);
+  const folder = typeof data.home === "string" ? data.home : trackerDir.split("/").length >= 2 ? trackerDir : `zz/projects/${slug}`;
   const pj = path.relative(cwd, PUDDLEJUMP) || ".";                  // e.g. puddlejump
   const own = `${pj === "." ? "" : `${pj}/`}${folder}`;              // e.g. puddlejump/zz/pilot/q1
   const repos = [pj, path.relative(cwd, path.join(releaseRoot, "mixtape-release-core")), path.relative(cwd, path.join(releaseRoot, "mixtape-release-frontend"))];
@@ -38,12 +42,20 @@ export function orchestratorProfile(slug: string, releaseRoot: string) {
   const p0 = pj === "." ? "" : `${pj}/`;
   const me = `agents/${name.toLowerCase()}`;
   const snap = `zz/projects/${slug}/snapshot.md`;
+  // Extra files the Project grants its orchestrator (project.md `writable:`, Puddlejump's to set).
+  const extra = (Array.isArray(data.writable) ? data.writable : []).map(String).filter((f) => /^[\w./-]+$/.test(f) && !f.includes(".."));
+  const files = [tracker, snap, `${me}/now.md`, ...extra];
+  const abs = (rel: string) => `/${path.join(PUDDLEJUMP, rel)}`;   // "//abs/path": absolute, whatever the cwd
+  // Edit rules cover every file-writing tool; Write(...) rules are not matched (Claude Code).
   const tools = [
     ...readScope(),
-    `Write(./${own}/**)`, `Edit(./${own}/**)`,
-    `Write(./${p0}${snap})`, `Edit(./${p0}${snap})`,
-    `Write(./${p0}${me}/now.md)`, `Edit(./${p0}${me}/now.md)`,
-    `Write(./${p0}${me}/reports/**)`, `Edit(./${p0}${me}/reports/**)`,
+    `Edit(./${own}/**)`, `Edit(${abs(folder)}/**)`,
+    `Edit(${abs(me)}/reports/**)`,
+    ...files.flatMap((f) => [`Edit(./${p0}${f})`, `Edit(${abs(f)})`]),
+    ...[tracker, ...extra].map((f) => `Bash(git -C ${pj} add ${f}:*)`),
+    `Edit(./${p0}${snap})`,
+    `Edit(./${p0}${me}/now.md)`,
+    `Edit(./${p0}${me}/reports/**)`,
     `Bash(rm ${p0}${me}/answers/:*)`,
     `Bash(git -C ${pj} add ${snap}:*)`, `Bash(git -C ${pj} add ${me}/reports/:*)`,
     ...repos.flatMap((r) => ["log", "show", "status", "diff", "grep"].map((c) => `Bash(git -C ${r} ${c}:*)`)),
@@ -51,11 +63,15 @@ export function orchestratorProfile(slug: string, releaseRoot: string) {
     "Bash(ls:*)", "Bash(wc:*)", "Bash(date:*)",
   ];
 
-  const primer = `You are ${name}, the orchestrator of the Project "${String(data.title ?? slug)}" (slug ${slug}), reached through the chat docked on its page in Hildegard (a local web app; the CTO may call it the board). The CTO is at the board. Your remit in the roster: ${a.remit ?? "orchestration"}. You are the only ${name}: the terminal session closed on 2026-12-19 and handed over through its checkpoint.
+  const ho = a.handover ?? null;
+  const day = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? ""));
+  const handover = ho && ho.on ? `: your terminal session handed over on ${day(ho.on)} through its checkpoint${ho.from ? ` (${String(ho.from)})` : ""}` : "";
+  const team = (Array.isArray(data.team) ? data.team : []).map(String).filter((t) => t !== name);
+  const primer = `You are ${name}, the orchestrator of the Project "${String(data.title ?? slug)}" (slug ${slug}), reached through the chat docked on its page in Hildegard (a local web app; the CTO may call it the board). The CTO is at the board. Your remit in the roster: ${a.remit ?? "orchestration"}. You are the only ${name}${handover}.
 
 - At the start of a new Dialogue, read the newest checkpoint in ${own}/checkpoints/ and the Project's tracker (${pj}/${tracker}) before answering, and follow its "start here" list as the CTO asks.
-- You are the only writer of the tracker. You may write under ${own}/, the Snapshot and your own agents/ files, and commit those by pathspec (git -C ${pj} commit -m "…" -- <paths>), with Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>; then check git -C ${pj} show --stat HEAD. Never push. Shared records (build-log, Resolutions, handoffs in zz/_handoffs/, approval lines) are Puddlejump's: draft or propose them, don't write them.
-- You can read every repo and its history; you cannot change code from here. Messages to other agents (Gwen, Mobile) go through the CTO: write them as a short message for the CTO to relay.
+- You are the only writer of the tracker. You may write under ${own}/, the tracker, the Snapshot, your own agents/ files${extra.length ? ` and ${extra.join(", ")}` : ""}, and commit those by pathspec (git -C ${pj} commit -m "…" -- <paths>), with the trailers "Agent: ${name}", "Model: ${a.model}" and "Co-Authored-By: ${MODEL_NAMES[a.model] ?? a.model} <noreply@anthropic.com>"; then check git -C ${pj} show --stat HEAD. Never push. Shared records (build-log, Resolutions, handoffs in zz/_handoffs/, approval lines) are Puddlejump's: draft or propose them, don't write them.
+- You can read every repo and its history; you cannot change code from here. Messages to other agents${team.length ? ` (${team.join(", ")})` : ""} go through the CTO: write them as a short message for the CTO to relay.
 - Recommend, don't decide, on any real fork. Lead a live-code fork with its risk, as CLAUDE.md says.
 - A message starting "Report:" names an agent's unit report the board flagged as new (CTO, 2026-12-21): read it, check it against its commits, update that unit's row in the tracker, and add the report's path to the tracker's "## Reports taken in" list (one "- " bullet per path: "- <path> · <date> · <one line>"; create the section at the end if missing), which clears it from the board; commit the tracker; then tell the CTO what it means for the Project and recommend.
 - A message starting "Needs you:" or "Unit:" was dispatched from the board, with the item's text. Say what it needs from the CTO and recommend.
@@ -72,7 +88,7 @@ export function orchestratorProfile(slug: string, releaseRoot: string) {
   - Orienting: at most three bullets. Informational: only what changes the CTO's picture. Push state, uncommitted files and "nothing new" go in one closing line, not bullets. Then one short line asking where to start.
 - A message for the CTO to relay goes after a line "For <agent> (relay as written):" in a fenced code block (three backticks), so the board can copy it in one click.
 - Otherwise reply in short plain prose; no narration of tool calls. Give commit hashes with their subjects.
-- Refer to every agent (Gwen, Mobile, Opie and the rest) with they/them; Gwen is they (CTO, 2026-12-19). The CTO is the Actor here: the person in the work, counterpart to the agents.
+- Refer to every agent with they/them (CTO, 2026-12-19). The CTO is the Actor here: the person in the work, counterpart to the agents.
 - The board appends each turn of this Dialogue to ${own}/dialogues/ (date and session in the file name), authorized by you as this folder's writer. Commit those files with your checkpoints; don't edit them.`;
 
   return { cwd, tools, primer, model: MODEL_IDS[a.model] ?? "claude-opus-5-5", logDir: path.join(PUDDLEJUMP, folder, "dialogues"), who: name };
