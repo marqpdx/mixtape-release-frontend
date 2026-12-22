@@ -129,7 +129,10 @@ ul.work .w{display:block;color:var(--soft);font-size:13px}
 /* New Project Dialogue (local runner) */
 .btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);align-self:flex-start}
 .dlg{border:1px solid var(--line);background:var(--card);border-radius:12px;display:flex;flex-direction:column;max-width:860px;max-height:70vh}
-.dlg-head{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.dlg-head{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--orch) 12%,var(--card));border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0}
+.dlg-head.tinted,.dlg-head.tinted .meta{color:#fff}
+.dlg-head.tinted .btn{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.35)}
+.btn.icon{display:inline-flex;align-items:center;justify-content:center;padding:6px 8px;line-height:0}
 .dlg-body{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
 .say{white-space:pre-wrap;font-size:15px;line-height:1.45;padding:8px 12px;border-radius:10px;max-width:92%}
 .say.you{align-self:flex-end;background:var(--ink);color:var(--bg)}

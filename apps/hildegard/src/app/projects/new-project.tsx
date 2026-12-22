@@ -35,7 +35,6 @@ export default function NewProject() {
     setBusy(false);
   };
   const start = () => { setOpen(true); if (!lines.length) send(OPENER); };
-  const total = lines.reduce((n, l) => n + (l.cost ?? 0), 0);
 
   if (!open) return <button className="btn primary" onClick={start}>New Project</button>;
   return (<>
@@ -43,7 +42,7 @@ export default function NewProject() {
     <div className="dlg floating">
       <div className="dlg-head">
         <strong>New Project · with Puddlejump</strong>
-        <span className="meta grow">{session ? "Dialogue open" : "starting…"}{total ? ` · $${total.toFixed(2)} so far` : ""}</span>
+        <span className="meta grow">{session ? "Dialogue open" : "starting…"}{/* cost display off for now (CTO, 2026-12-21) */}</span>
         <button className="btn" onClick={() => { setOpen(false); setLines([]); setSession(undefined); setErr(null); }} title="End this Dialogue">Close</button>
       </div>
       <div className="dlg-body">

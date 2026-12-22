@@ -24,6 +24,7 @@ export type Gate = { gate: string; signs: string; target: string; state: string 
 export type Project = {
   slug: string; title: string; intent: string; client: string; orchestrator: string; team: string[];
   starts: string; ends: string; projectState: string; prefix: string;
+  color: string;        // the Project's colour, project.md `color:` (CTO, 2026-12-21); "" when unset
   path: string; tracker: string;
   gates: Gate[]; units: Unit[];
   waiting: string;
@@ -104,7 +105,7 @@ export function loadProjects(): Project[] {
       client: String(data.client ?? ""), orchestrator: String(data.orchestrator ?? "Puddlejump"),
       team: Array.isArray(data.team) ? data.team.map(String) : [],
       starts: day(data.starts), ends: day(data.ends), projectState: String(data.project_state ?? "opening"),
-      prefix: String(data.unit_prefix ?? ""), path: `zz/projects/${slug}/project.md`, tracker: trackerRel,
+      prefix: String(data.unit_prefix ?? ""), color: /^#[0-9a-fA-F]{6}$/.test(String(data.color ?? "")) ? String(data.color) : "", path: `zz/projects/${slug}/project.md`, tracker: trackerRel,
       gates, units, waiting, families,
       pendingHandoffs: pending.filter((h) => h.text.includes(String(data.slug ?? slug)) || (data.unit_prefix && h.text.includes(`unit ${data.unit_prefix}`)))
         .map(({ title, where }) => ({ title, where })),
