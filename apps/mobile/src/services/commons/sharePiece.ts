@@ -11,7 +11,8 @@ let pendingAndroidPhoto: string | null = null;
 export function shopfrontLink(slug: string): string {
   if (!config.commonsShopfrontBaseUrl) throw new Error('The public Shopfront sharing link is not configured yet.');
   const base = new URL(config.commonsShopfrontBaseUrl);
-  if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash) throw new Error('The public Shopfront sharing link must be a plain HTTPS address.');
+  const developmentHttp = typeof __DEV__ !== 'undefined' && __DEV__ && base.protocol === 'http:';
+  if ((base.protocol !== 'https:' && !developmentHttp) || base.username || base.password || base.search || base.hash) throw new Error('The public Shopfront sharing link must be a plain HTTPS address. HTTP is allowed only in development builds.');
   return `${base.href.replace(/\/$/, '')}/${encodeURIComponent(slug)}`;
 }
 export async function sharePlacedPhoto(photoUrl: string, slug: string): Promise<'closed' | 'dismissed'> {

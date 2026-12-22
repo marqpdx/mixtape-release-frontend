@@ -1,7 +1,7 @@
 // Run from apps/mobile: node pre-tests/commons-maker-client.cjs
 // Native transports are inert. No services, credentials, device or network.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
-function load(file,imports){const module={exports:{}};const code=ts.transpileModule(fs.readFileSync(path.resolve(file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;new Function('module','exports','require',code)(module,module.exports,name=>{assert(name in imports,'Unexpected '+name);return imports[name];});return module.exports;}
+function load(file,imports,development=false){const module={exports:{}};const code=ts.transpileModule(fs.readFileSync(path.resolve(file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;new Function('module','exports','require','__DEV__',code)(module,module.exports,name=>{assert(name in imports,'Unexpected '+name);return imports[name];},development);return module.exports;}
 (async()=>{
  const calls=[],deleted=[];let denied=false,cancel=false,broken=false;
  const photos=load('src/services/commons/photos.ts',{
@@ -49,6 +49,25 @@ function load(file,imports){const module={exports:{}};const code=ts.transpileMod
  config.commonsShopfrontBaseUrl='';await assert.rejects(sharing.sharePlacedPhoto('unused','shop'),/not configured/);
  config.commonsShopfrontBaseUrl='https://example.test/path?secret=bad';assert.throws(()=>sharing.shopfrontLink('shop'),/plain HTTPS/);
  console.log('PASS: iOS image+message/cancel, Android photo+copied link, missing-link feedback and temporary-file cleanup');
+ const linkImports={
+  '../../config/env':{config},'react-native':{},'expo-sharing':{},
+  'expo-file-system/legacy':{},'@react-native-clipboard/clipboard':{},
+ };
+ const developmentSharing=load('src/services/commons/sharePiece.ts',linkImports,true);
+ for(const prefix of ['http://127.0.0.1:3010/shops','http://localhost:3010/shops','http://192.168.1.20:3010/shops']) {
+  config.commonsShopfrontBaseUrl=prefix;
+  assert.equal(developmentSharing.shopfrontLink('shop slug'),prefix+'/shop%20slug');
+  assert.throws(()=>sharing.shopfrontLink('shop'),/HTTP is allowed only in development/);
+ }
+ config.commonsShopfrontBaseUrl='https://www.crossroads.place/shops/';
+ assert.equal(sharing.shopfrontLink('shop'),'https://www.crossroads.place/shops/shop');
+ assert.equal(developmentSharing.shopfrontLink('shop'),'https://www.crossroads.place/shops/shop');
+ for(const prefix of ['ftp://127.0.0.1/shops','javascript:alert(1)','http://user:pass@127.0.0.1:3010/shops','http://127.0.0.1:3010/shops?x=1','http://127.0.0.1:3010/shops#fragment']) {
+  config.commonsShopfrontBaseUrl=prefix;
+  assert.throws(()=>developmentSharing.shopfrontLink('shop'),/plain HTTPS/);
+  assert.throws(()=>sharing.shopfrontLink('shop'),/plain HTTPS/);
+ }
+ console.log('PASS: local HTTP links allowed only in development; release HTTPS, slug encoding and URL restrictions preserved');
  const types=load('src/services/commons/types.ts',{});assert.equal(types.pieceLabel(' First line\nsecond line '),'First line');assert.equal(types.priceLabel({price:1200,currency:'USD'}),'$12.00');assert.equal(types.priceLabel({price:1200,currency:'JPY'}),'¥1,200');
  console.log('PASS: description first-line label and currency minor units');
  const configPath=require.resolve('../app.config.js'),previous=process.env.EXPO_PUBLIC_PILOT_COMMONS;

@@ -37,12 +37,18 @@ physical-device, backend integration or live Instagram tests.
 6. Open Shopfront preview: confirm the public header, address/hours when returned,
    category filter, images, descriptions and returned prices. Empty/error/retry/loading
    states exist. It calls GET /api/commons/shopfronts/<slug>; no write or checkout action.
-7. Set `EXPO_PUBLIC_COMMONS_SHOPFRONT_BASE_URL` to the actual public Shopfront URL prefix
-   (without the final shop slug). No public URL is invented: the existing web Commons
-   detail page is not the new Shopfront. Missing/invalid configuration gives an error.
+7. Set `EXPO_PUBLIC_COMMONS_SHOPFRONT_BASE_URL=https://www.crossroads.place/shops`
+   for production, or `http://127.0.0.1:3010/shops` for local browser testing. The
+   selected `/shops/<slug>` shopper route is public; P-C2 still has to build the page.
+   On a phone use the laptop's reachable address instead of loopback (which points
+   to the phone). HTTP is accepted only when React Native's `__DEV__` is true;
+   release builds require HTTPS. Credentials, query strings and fragments are rejected.
+   Missing/invalid configuration gives an error. No environment file was edited.
    Share a placed piece. iOS uses native Share with the cached JPEG and link message;
    Android uses Expo Sharing for the photo and copies the link for pasting into the
-   Instagram caption. It does not call Instagram or prove a post was published. Return
+   Instagram caption. The CTO accepted this two-step Android flow on 2026-12-22;
+   actual attachment/link behavior still needs device verification. It does not call
+   Instagram or prove a post was published. Return
    to Counter: the same piece remains and a small return/cancel note is shown.
 8. Set the pilot switch off and confirm normal Notebook/Connect/Folio/Shuttle routes,
    existing dimmed tabs, profile/tools and last-tab behavior remain available. Try an
@@ -69,7 +75,7 @@ physical-device, backend integration or live Instagram tests.
 - Prices are read-only scalar offerings, with a price-editing placeholder until P-B2.
 - P-T1 replaces the tokens in src/screens/commons/theme.ts. No HL visual look is claimed.
 - The code was isolated on branch maxr/commons-pm2 in /private/tmp/mixtape-frontend-maxr.
-  Shared checkout code was not changed. The root yarn.lock has four minimal native
+  Integrated into local main as 43938c0f on 2026-12-22. The root yarn.lock has four minimal native
   dependency entries; Expo FileSystem was already locked and is now declared directly.
 - Dependency downloads went to an isolated temporary prefix. TypeScript used existing
   installed workspace dependencies and isolated new modules via ignored symlinks. No
