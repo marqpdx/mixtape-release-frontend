@@ -187,8 +187,12 @@ export function Chat({ who, role, slug, start, d, resetWidth, draft, setDraft, l
     <aside className="dock" ref={dockRef}>
       <div className="dlg-head">
         <strong>{who}</strong><span className="meta">{role}</span>
-        <span className="meta grow">{d.cost ? `$${d.cost.toFixed(2)}` : ""}</span>
-        <button className="btn" onClick={resetWidth} title="Put the chat back to its default width">Default size</button>
+        <span className="grow" />{/* cost display off for now (CTO, 2026-12-21); d.cost is still tracked */}
+        <button className="btn icon" onClick={resetWidth} title="Default size: put the chat back to its default width" aria-label="Default size">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M1.5 8h4.5M4 5.5 6.5 8 4 10.5M14.5 8H10M12 5.5 9.5 8l2.5 2.5M8 2.5v11" />
+          </svg>
+        </button>
       </div>
       <div className="dlg-wrap">
       <div className="dlg-body" ref={bodyRef}>
