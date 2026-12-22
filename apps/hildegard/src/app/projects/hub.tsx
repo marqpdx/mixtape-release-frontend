@@ -145,8 +145,8 @@ function families(units: Unit[], legend: Record<string, string> = {}) {
   return [...m.values()];
 }
 
-export function Chat({ who, role, slug, start, d, resetWidth, draft, setDraft, letsDo, hold, box }: {
-  who: string; role: string; slug: string; start: { blurb: string; message: string };
+export function Chat({ who, role, slug, start, d, resetWidth, draft, setDraft, letsDo, hold, box, color }: {
+  who: string; role: string; slug: string; color?: string; start: { blurb: string; message: string };
   d: ReturnType<typeof useDialogue>; resetWidth: () => void;
   draft: string; setDraft: (s: string) => void; letsDo: (k: Kind, t: string) => void;
   hold: (key: string, k: Kind, t: string) => void; box: React.RefObject<HTMLTextAreaElement | null>;
@@ -185,7 +185,7 @@ export function Chat({ who, role, slug, start, d, resetWidth, draft, setDraft, l
   const go = async () => { const t = draft.trim(); if (t && !d.busy) { setDraft(""); if (!(await d.send(t))) setDraft(t); } };
   return (
     <aside className="dock" ref={dockRef}>
-      <div className="dlg-head">
+      <div className={color ? "dlg-head tinted" : "dlg-head"} style={color ? { background: color } : undefined}>
         <strong>{who}</strong><span className="meta">{role}</span>
         <span className="grow" />{/* cost display off for now (CTO, 2026-12-21); d.cost is still tracked */}
         <button className="btn icon" onClick={resetWidth} title="Default size: put the chat back to its default width" aria-label="Default size">
@@ -478,7 +478,7 @@ export default function Hub({ p }: { p: Project }) {
         </div>
       </section>
       <div className="split" onPointerDown={drag} onDoubleClick={() => { setDockW(420); localStorage.removeItem("board.dockWidth"); }} title="Drag to resize the chat; double-click to reset" role="separator" aria-orientation="vertical" />
-      <Chat who={p.orchestrator} role="orchestrator" slug={p.slug} d={d}
+      <Chat who={p.orchestrator} role="orchestrator" slug={p.slug} color={p.color} d={d}
         start={{ blurb: `A Dialogue with ${p.orchestrator}. They start from their newest checkpoint and the tracker.`, message: "Start here: read your newest checkpoint and the tracker, then give me the Project's start-of-session picture in the four sections." }}
         draft={draft} setDraft={setDraft} letsDo={letsDo} hold={hold} box={box} resetWidth={() => { setDockW(420); localStorage.removeItem("board.dockWidth"); }} />
       {unit && <Drawer u={unit} p={p} onClose={() => setUnit(null)} discuss={discuss} />}
