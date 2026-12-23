@@ -6,6 +6,16 @@ const workspaceRoot = path.resolve(projectRoot, '../..');
 
 const config = getDefaultConfig(projectRoot);
 
+// Expo's development virtual env module reads .env files independently of the
+// CLI loader. Honor an explicit shell-only launch for that module as well.
+if (process.env.EXPO_NO_DOTENV === '1') {
+  const existing = config.resolver.blockList;
+  config.resolver.blockList = [
+    ...(Array.isArray(existing) ? existing : existing ? [existing] : []),
+    /[/\\]\.env(?:\.(?:local|development|production)(?:\.local)?)?$/,
+  ];
+}
+
 // Watch all files in the monorepo
 config.watchFolders = [workspaceRoot];
 
