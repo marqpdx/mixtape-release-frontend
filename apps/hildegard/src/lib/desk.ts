@@ -32,8 +32,14 @@ function nowOf(dir: string, a: Agent): Now {
     lastCommit: "", model: a.model, updated: "", ageMin: null, stale: false, answersPending, proposed: [], body: "" };
   if (!existsSync(file)) return empty;
   try {
-    const { data, content } = matter(read(file));
-    const updated = str(data.updated) || statSync(file).mtime.toISOString();
+    const raw = read(file);
+    const { data, content } = matter(raw);
+    // YAML reads a timestamp with no zone ("2026-12-23T10:13", "2026-12-23 09:40") as UTC, but
+    // agents write the laptop's local clock: read a zoneless value as local time instead.
+    const rawUpdated = raw.match(/^updated:\s*["']?([^"'\n]+?)["']?\s*$/m)?.[1] ?? "";
+    const zoneless = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?$/.test(rawUpdated);
+    const updated = (zoneless ? new Date(rawUpdated.replace(" ", "T")).toISOString() : str(data.updated))
+      || statSync(file).mtime.toISOString();
     const t = Date.parse(updated);
     const ageMin = Number.isNaN(t) ? null : Math.round((Date.now() - t) / 60_000);
     const state = (DESK_STATES.find((s) => s.key === data.state)?.key ?? "working") as DeskState;
