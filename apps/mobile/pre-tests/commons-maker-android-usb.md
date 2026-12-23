@@ -6,6 +6,28 @@ development app and start Metro. No store build, push or deployment is involved.
 The existing app package is com.mixtape.mobile. A signature conflict should be
 reported rather than resolved by uninstalling and losing device data.
 
+## 0. Local demo data and API
+
+Metro's address selects the JavaScript server, not the API/database. Never infer
+local API selection from the dev-client localhost label. On 2026-12-23 the running
+Metro bundle still selected https://api.crossroads.place despite a local native
+build. The explicit Metro command below prevents that environment mismatch.
+
+Gwen's P-F1 seed is implemented. Using an already migrated local database, the CTO
+runs these from mixtape-release-core (not apps/mobile):
+
+```bash
+env/bin/python app/manage.py demo_seed_commons --settings=mixtape.settings.demo_seed_commons
+env/bin/python app/manage.py changepassword demo_seed_commons_vintage_owner --settings=mixtape.settings.demo_seed_commons
+env/bin/python app/manage.py runserver 127.0.0.1:8010 --settings=mixtape.settings.demo_seed_commons
+```
+
+Set the demo owner's password interactively; no password belongs in these notes.
+This profile guards against nonlocal/production databases and serves generated
+demo media. Stop on a guard or migration error rather than overriding it. The seed
+is idempotent; do not use purge/reset for setup. It creates two made-up shops and
+30 pieces. Source: Gwen's agents/gwen/reports/2026-12-22-commons-demo-seed.md.
+
 ## 1. Dependencies
 
 From the frontend repository root:
@@ -57,6 +79,23 @@ the camera permission plugin is included. No --clean is used. Review generated
 changes before proceeding if native customizations need preservation. Expo builds
 and installs a debug development client and starts Metro. If Metro does not start,
 run `npx --no-install expo start --dev-client --localhost` with the same exports.
+
+## 4. Explicit local Metro launch
+
+If Metro is already running, stop it with Ctrl-C in its terminal first. From
+apps/mobile, this command carries all local settings directly into Metro without
+depending on exports used in a separate build terminal:
+
+```bash
+env EXPO_NO_DOTENV=1 EXPO_INCLUDE_DEV_CLIENT=true EXPO_PUBLIC_APP_ENV=development EXPO_PUBLIC_PILOT_COMMONS=true EXPO_PUBLIC_API_URL=http://127.0.0.1:8010 EXPO_PUBLIC_LIVEWIRE_URL=http://127.0.0.1:5001 EXPO_PUBLIC_COMMONS_SHOPFRONT_BASE_URL=http://127.0.0.1:3010/shops npx --no-install expo start --dev-client --localhost --clear
+```
+
+Fully reload the app and sign into demo_seed_commons_vintage_owner using the local
+password set above. A native rebuild is not needed merely to change these JS
+settings. Notebook still contains Seeds; tap Counter to open the maker flow and
+choose Moss & Moth Vintage. Shopfront preview reads the existing demo pieces.
+The full Counter catalog is still a P-M1b placeholder; it shows only this app
+session's confirmed receipts. Do not expect 30 demo products in the Notebook.
 
 Follow commons-maker-pre.md from sign-in onward after local demo data is ready.
 The Counter still requires a maker account; the public shopper page has no auth
