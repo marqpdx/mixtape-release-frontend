@@ -46,7 +46,16 @@ else
   APK_PATH="$ANDROID_DIR/app/build/outputs/apk/release/app-release.apk"
   GRADLE_TASK="assembleRelease"
   export NODE_ENV="production"
-  export EXPO_INCLUDE_DEV_CLIENT="${EXPO_INCLUDE_DEV_CLIENT:-false}"
+  # This is the everyday standalone app. Explicitly override pilot/local shell
+  # settings, including Expo's development dotenv handling, when restoring it.
+  export EXPO_NO_DOTENV="1"
+  export EXPO_INCLUDE_DEV_CLIENT="false"
+  export EXPO_PUBLIC_INCLUDE_DEV_CLIENT="false"
+  export EXPO_PUBLIC_PILOT_COMMONS="false"
+  export EXPO_PUBLIC_APP_ENV="production"
+  export EXPO_PUBLIC_API_URL="https://api.crossroads.place"
+  export EXPO_PUBLIC_LIVEWIRE_URL="https://chat.crossroads.place"
+  export EXPO_PUBLIC_COMMONS_SHOPFRONT_BASE_URL="https://www.crossroads.place/shops"
 fi
 
 export ANDROID_PUSH_NOTIFICATIONS_ENABLED="${ANDROID_PUSH_NOTIFICATIONS_ENABLED:-true}"
@@ -88,8 +97,14 @@ if [[ -z "$DEVICE_ID" ]]; then
   exit 1
 fi
 
-echo "Building release APK for device $DEVICE_ID..."
+echo "Building $BUILD_MODE APK for device $DEVICE_ID..."
 echo "Using build mode: $BUILD_MODE"
+if [[ "$BUILD_MODE" == "release" ]]; then
+  echo "Target: production API; Commons pilot OFF; standalone bundled JavaScript."
+  # Environment changes alone need not invalidate Gradle's previous JS output.
+  # Regenerate the release bundle before the incremental native build.
+  (cd "$ANDROID_DIR" && ./gradlew :app:createBundleReleaseJsAndAssets --rerun-tasks)
+fi
 (cd "$ANDROID_DIR" && ./gradlew "$GRADLE_TASK")
 
 if [[ ! -f "$APK_PATH" ]]; then
