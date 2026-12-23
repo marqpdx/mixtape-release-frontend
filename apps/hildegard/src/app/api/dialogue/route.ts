@@ -12,17 +12,17 @@
 //   else is refused in print mode (there is no one to ask).
 // - A per-turn spending cap (BOARD_TURN_BUDGET_USD, default 2).
 // On Cass this becomes the runner spike's job (see the build notes for BA2/BA3).
-import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { PUDDLEJUMP, RELEASE_ROOT, readScope } from "@/lib/sources";
 import { orchestratorProfile, puddlejumpProfile } from "@/lib/runner";
+import { claudeTurn } from "@/lib/agents/claude";
+import type { TurnOut } from "@/lib/agents/types";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const LOOPBACK = /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/;
-const CLAUDE = process.env.CLAUDE_BIN ?? "claude";
 const BUDGET = process.env.BOARD_TURN_BUDGET_USD ?? "2";
 
 const TOOLS = [
@@ -41,48 +41,27 @@ Purpose of this Dialogue: opening a new Project (zz/design-note-projects.md, §4
 - You may write only those paths. If something else is needed, say so and stop.
 - Replies are read in a small panel: plain short prose, no headings, no narration of tool calls. End with the commit hash and subject when you commit.`;
 
-type Out = { result?: string; session_id?: string; total_cost_usd?: number; is_error?: boolean; num_turns?: number };
-
 type Profile = { cwd: string; tools: string[]; primer: string; model: string; logDir?: string; who?: string };
 
 // The Dialogue log (CTO, 2026-12-19): each turn appended, both sides, in the orchestrator's
 // folder; the orchestrator authorizes it and commits it with its checkpoints.
-function logTurn(p: Profile, session: string, you: string, out: Out) {
+function logTurn(p: Profile, session: string, you: string, out: TurnOut) {
   if (!p.logDir || !session) return;
   const day = new Date().toISOString().slice(0, 10);
   const file = path.join(p.logDir, `${day}-${session.slice(0, 8)}.md`);
   if (!existsSync(p.logDir)) mkdirSync(p.logDir, { recursive: true });
   const t = new Date().toTimeString().slice(0, 5);
   const head = existsSync(file) ? "" : `# Dialogue ${day}, the CTO and ${p.who} (session ${session})\n\nAppended by the board after each turn; ${p.who} commits it with their checkpoints.\n`;
-  const cost = out.total_cost_usd != null ? ` · $${out.total_cost_usd.toFixed(2)}` : "";
-  appendFileSync(file, `${head}\n## ${t} · CTO\n\n${you}\n\n## ${t} · ${p.who}${cost}\n\n${out.result ?? "(no reply)"}\n`);
+  const cost = out.cost != null ? ` · $${out.cost.toFixed(2)}` : "";
+  appendFileSync(file, `${head}\n## ${t} · CTO\n\n${you}\n\n## ${t} · ${p.who}${cost}\n\n${out.reply || "(no reply)"}\n`);
 }
 const NEW_PROJECT: Profile = { cwd: PUDDLEJUMP, tools: TOOLS, primer: PRIMER, model: "claude-opus-5-5" };
 
-// The message goes in on stdin, never as an argument: a message starting with "---" (the
-// board's Let's do blocks) was read by the CLI as an option (CTO's first reply, 2026-12-19).
-function turn(p: Profile, message: string, session?: string): Promise<Out> {
-  const args = [
-    "-p", "--output-format", "json", "--model", p.model,
-    "--max-budget-usd", BUDGET, "--permission-mode", "default",
-    "--allowedTools", ...p.tools, "--append-system-prompt", p.primer,
-    ...(session ? ["--resume", session] : []),
-  ];
-  return new Promise((resolve, reject) => {
-    const child = spawn(CLAUDE, args, { cwd: p.cwd, stdio: ["pipe", "pipe", "pipe"] });
-    let stdout = "", stderr = "";
-    const timer = setTimeout(() => child.kill("SIGTERM"), 5 * 60_000);
-    child.stdout.on("data", (b) => { stdout += b; });
-    child.stderr.on("data", (b) => { stderr += b; });
-    child.on("error", (e) => { clearTimeout(timer); reject(e); });
-    child.on("close", (code) => {
-      clearTimeout(timer);
-      try { resolve(JSON.parse(stdout) as Out); }
-      catch { reject(new Error(`The runner stopped (exit ${code}). ${stderr}`.slice(0, 2000))); }
-    });
-    child.stdin.end(message);
-  });
-}
+// The CTO's own Claude Code, as before (lib/agents/claude.ts). The message goes in on stdin,
+// never as an argument: a message starting with "---" (the board's Let's do blocks) was read
+// by the CLI as an option (CTO's first reply, 2026-12-19).
+const turn = (p: Profile, message: string, session?: string) =>
+  claudeTurn(p.cwd, message, { model: p.model, budgetUsd: BUDGET, permissionMode: "default", allowedTools: p.tools, primer: p.primer, session });
 
 export async function POST(req: Request) {
   const host = req.headers.get("host") ?? "";
@@ -104,8 +83,8 @@ export async function POST(req: Request) {
     }
     const out = await turn(profile, message, session);
     // A bare /clear only starts a new session; it gets no log file of its own (CTO, 2026-12-21).
-    if (message !== "/clear") { try { logTurn(profile, out.session_id ?? session ?? "", message, out); } catch {} }
-    return Response.json({ reply: out.result ?? "", session: out.session_id, cost: out.total_cost_usd, error: out.is_error ? out.result : undefined });
+    if (message !== "/clear") { try { logTurn(profile, out.session ?? session ?? "", message, out); } catch {} }
+    return Response.json({ reply: out.reply, session: out.session, cost: out.cost, error: out.error });
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 502 });
   }

@@ -1,0 +1,144 @@
+#!/bin/bash
+# agentrun — the only command the board may run as the agent user (laptop, P2 of the board-runner plan).
+#
+# Installed root-owned at /usr/local/libexec/agentrun/bin/agentrun, beside board.sb one folder up.
+# The CTO's sudo rule names this file alone: marklilly ALL=(agentrunner) NOPASSWD: <this path>.
+# So every argument is checked here, and everything the agent can touch runs inside board.sb.
+#
+#   agentrun init   <project>                 stdin: a git bundle; clones it as the agent's working copy
+#   agentrun sync   <project>                 stdin: a git bundle; moves a clean copy to the bundle's main
+#   agentrun turn   <project> claude [opts]   stdin: the message; stdout: claude -p JSON
+#   agentrun turn   <project> codex  [opts]   stdin: the message; stdout: codex exec JSONL
+#   agentrun export <project> patch|bundle    stdout: the agent's work (staged diff) or its whole history
+#   agentrun accept <project>                 commits what the board took, so the next export starts clean
+#
+# Turn options, claude: --model ID  --resume UUID  --budget USD  --permission-mode MODE
+#                       --allowed-tool RULE (repeatable)  --append-system-prompt TEXT  --read-only
+# Turn options, codex:  --model ID  --resume ID  --effort low|medium|high|xhigh  --read-only
+#
+# Sources: puddlejump zz/finding-agent-confinement-escape-routes-2026-12.md §9.5–9.6 (Run C);
+# zz/build-plan-board-runner-codex-and-models.md. Exit codes: 2 usage, 3 refused, else the CLI's.
+set -u
+umask 077
+
+AREA=/Users/Shared/agentrun/projects
+AGENT_HOME=/Users/agentrunner
+TOKEN_FILE=$AGENT_HOME/.config/agentrun/claude-token
+CLAUDE=/usr/local/libexec/agentrun/claude.app/Contents/MacOS/claude
+CODEX=/usr/local/bin/codex
+HERE=$(cd "$(dirname "$0")" && pwd -P) || exit 3
+PROFILE=$HERE/../board.sb
+PATH_IN=/usr/local/bin:/usr/bin:/bin
+GITSAFE=(-c init.defaultBranch=main -c core.hooksPath=/dev/null -c core.fsmonitor=false -c core.sshCommand=/usr/bin/false)
+
+die() { echo "agentrun: $2" >&2; exit "$1"; }
+
+[ "$(id -un)" = agentrunner ] || die 3 "runs only as agentrunner"
+[ -r "$PROFILE" ] || die 3 "no profile at $PROFILE"
+
+cmd=${1:-}; name=${2:-}
+[[ "$name" =~ ^[a-z0-9][a-z0-9-]{0,62}$ ]] || die 2 "a Project name is lower-case letters, digits and hyphens"
+shift 2
+DIR=$AREA/$name
+REPO=$DIR/repo
+RUNTMP=$DIR/tmp
+
+# sudo keeps the caller's folder; one in the CTO's home is closed to us (Run B step 6).
+cd / || exit 3
+mkdir -p "$AREA" && chmod 770 "$AREA" || die 3 "cannot make $AREA"
+mkdir -p "$RUNTMP/xdg" || die 3 "cannot make $RUNTMP"
+
+# Run a command as the agent inside the profile, from the clone, with a clean environment.
+confined() {  # confined MODE CWD VAR=VALUE... -- argv...
+  local mode=$1 cwd=$2; shift 2
+  local envs=()
+  while [ "$1" != "--" ]; do envs+=("$1"); shift; done; shift
+  cd "$cwd" || die 3 "no folder $cwd"
+  exec /usr/bin/sandbox-exec -D PROJECT="$REPO" -D RUNTMP="$RUNTMP" -D MODE="$mode" -f "$PROFILE" \
+    /usr/bin/env -i HOME="$AGENT_HOME" USER=agentrunner LOGNAME=agentrunner PATH="$PATH_IN" \
+    GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 XDG_CONFIG_HOME="$RUNTMP/xdg" TMPDIR="$RUNTMP/" \
+    ${envs[@]+"${envs[@]}"} "$@"
+}
+
+ident=(-c user.name=agentrunner -c user.email=agentrunner@localhost)
+
+case $cmd in
+init)
+  [ $# -eq 0 ] || die 2 "init takes no options"
+  [ -e "$REPO" ] && die 3 "$name already has a working copy"
+  cat > "$RUNTMP/in.bundle" || die 3 "could not read the bundle"
+  # From the temp folder: the profile closes the Project's parent, and git needs its cwd (§9.6).
+  confined setup "$RUNTMP" -- /bin/sh -c 'git '"${GITSAFE[*]}"' clone -q --template= --no-checkout "$1" "$2" && cd "$2" && git '"${GITSAFE[*]}"' checkout -q -B main origin/main && rm -f "$1"' sh "$RUNTMP/in.bundle" "$REPO"
+  ;;
+sync)
+  [ $# -eq 0 ] || die 2 "sync takes no options"
+  [ -d "$REPO" ] || die 3 "$name has no working copy (init first)"
+  cat > "$RUNTMP/in.bundle" || die 3 "could not read the bundle"
+  confined write "$REPO" -- /bin/sh -c '
+    g="git '"${GITSAFE[*]}"'"
+    [ -z "$($g status --porcelain)" ] || { echo "agentrun: $0 has work not taken; export and accept it first" >&2; exit 3; }
+    $g fetch -q "$1" "+main:refs/remotes/board/main" && $g reset -q --hard board/main && rm -f "$1"' "$name" "$RUNTMP/in.bundle"
+  ;;
+turn)
+  harness=${1:-}; shift || true
+  [ -d "$REPO" ] || die 3 "$name has no working copy (init first)"
+  mode=write model="" resume="" budget="" effort="" perm=default primer=""
+  tools=()
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --model) model=${2:-}; [[ "$model" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]] || die 2 "bad --model"; shift 2 ;;
+      --resume) resume=${2:-}; [[ "$resume" =~ ^[A-Za-z0-9-]{8,64}$ ]] || die 2 "bad --resume"; shift 2 ;;
+      --budget) budget=${2:-}; [[ "$budget" =~ ^[0-9]{1,3}(\.[0-9]{1,2})?$ ]] || die 2 "bad --budget"; shift 2 ;;
+      --effort) effort=${2:-}; [[ "$effort" =~ ^(minimal|low|medium|high|xhigh)$ ]] || die 2 "bad --effort"; shift 2 ;;
+      --permission-mode) perm=${2:-}; [[ "$perm" =~ ^(default|acceptEdits|plan)$ ]] || die 2 "bad --permission-mode"; shift 2 ;;
+      --allowed-tool) [ -n "${2:-}" ] && [ ${#2} -le 300 ] || die 2 "bad --allowed-tool"; tools+=("$2"); shift 2 ;;
+      --append-system-prompt) primer=${2:-}; [ ${#primer} -le 40000 ] || die 2 "primer too long"; shift 2 ;;
+      --read-only) mode=read; shift ;;
+      *) die 2 "unknown option ${1:0:40}" ;;
+    esac
+  done
+  case $harness in
+  claude)
+    [ -z "$effort" ] || die 2 "--effort is for codex"
+    [ -r "$TOKEN_FILE" ] || die 3 "no Claude token for the agent"
+    token=$(cat "$TOKEN_FILE") || die 3 "cannot read the Claude token"
+    argv=("$CLAUDE" -p --output-format json --permission-mode "$perm")
+    [ -n "$model" ] && argv+=(--model "$model")
+    [ -n "$budget" ] && argv+=(--max-budget-usd "$budget")
+    [ ${#tools[@]} -gt 0 ] && argv+=(--allowedTools "${tools[@]}")
+    [ -n "$primer" ] && argv+=(--append-system-prompt "$primer")
+    [ -n "$resume" ] && argv+=(--resume "$resume")
+    confined "$mode" "$REPO" CLAUDE_CODE_TMPDIR="$RUNTMP" DISABLE_AUTOUPDATER=1 CLAUDE_CODE_OAUTH_TOKEN="$token" -- "${argv[@]}"
+    ;;
+  codex)
+    [ -z "$budget$primer" ] && [ ${#tools[@]} -eq 0 ] && [ "$perm" = default ] || die 2 "codex takes --model, --resume, --effort, --read-only"
+    # Codex's own sandbox cannot nest inside board.sb; the profile is the confinement (Run C).
+    opts=(--json --skip-git-repo-check -c approval_policy=\"never\" -c sandbox_mode=\"danger-full-access\")
+    [ -n "$model" ] && opts+=(-m "$model")
+    [ -n "$effort" ] && opts+=(-c "model_reasoning_effort=\"$effort\"")
+    if [ -n "$resume" ]; then argv=("$CODEX" exec resume "${opts[@]}" "$resume" -)
+    else argv=("$CODEX" exec "${opts[@]}" -C "$REPO" -); fi
+    confined "$mode" "$REPO" -- "${argv[@]}"
+    ;;
+  *) die 2 "turn takes claude or codex" ;;
+  esac
+  ;;
+export)
+  [ -d "$REPO" ] || die 3 "$name has no working copy"
+  case ${1:-} in
+    patch) g='git '"${GITSAFE[*]}"' add -A && git '"${GITSAFE[*]}"' diff --cached --binary --no-ext-diff --no-textconv' ;;
+    bundle) g='git '"${GITSAFE[*]}"' bundle create - --all' ;;
+    *) die 2 "export takes patch or bundle" ;;
+  esac
+  # As the agent, inside the profile: anything planted runs confined, and a file the agent
+  # cannot read (a hard link to one of the CTO's) cannot come out (finding §9.5). Write mode:
+  # `git add -A` writes the index, nothing else.
+  confined write "$REPO" -- /bin/sh -c "$g"
+  ;;
+accept)
+  [ $# -eq 0 ] || die 2 "accept takes no options"
+  [ -d "$REPO" ] || die 3 "$name has no working copy"
+  confined write "$REPO" -- /bin/sh -c 'git '"${GITSAFE[*]}"' add -A && git '"${GITSAFE[*]}"' '"${ident[*]}"' commit -q --no-verify --allow-empty -m "taken by the board"'
+  ;;
+*) die 2 "usage: agentrun init|sync|turn|export|accept <project> …" ;;
+esac

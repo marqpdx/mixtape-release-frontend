@@ -1,0 +1,58 @@
+;; board.sb — the kernel profile every board agent run is held in (laptop, macOS Seatbelt).
+;;
+;; Installed root-owned at /usr/local/libexec/agentrun/board.sb and used only by `agentrun`,
+;; which runs as the agent user `agentrunner`. Source and reasons: puddlejump
+;; zz/finding-agent-confinement-escape-routes-2026-12.md §8.6 (tested text) and §9 (Run C);
+;; Decision decisions/records/2026-12-20-agent-confinement-user-and-profile.md.
+;;
+;; Parameters (sandbox-exec -D):
+;;   PROJECT  the agent's clone, /Users/Shared/agentrun/projects/<name>/repo
+;;   RUNTMP   its temp folder,   /Users/Shared/agentrun/projects/<name>/tmp
+;;   MODE     "write" (the agent edits its clone), "read" (no writes to the clone),
+;;            or "setup" (agentrun init only: git may write the clone's own config and hooks)
+;; Seatbelt applies the last matching rule.
+(version 1)
+(allow default)
+
+(define project (param "PROJECT"))
+(define runtmp (param "RUNTMP"))
+(define home "/Users/agentrunner")
+(define (in-home p) (string-append home p))
+
+;; Reads: nothing in any home, shared temp or Shared except the read roots.
+(deny file-read-data (subpath home) (subpath "/Users/marklilly") (subpath "/private/tmp")
+  (subpath "/Users/Shared") (subpath "/Volumes"))
+(allow file-read-data (subpath project) (subpath runtmp)
+  (subpath (in-home "/.codex")) (subpath (in-home "/.claude")) (literal (in-home "/.claude.json"))
+  (subpath (in-home "/.local/share/claude")) (subpath (in-home "/.local/bin")) (subpath (in-home "/.local/state/claude"))
+  (literal (in-home "/.CFUserTextEncoding")))
+;; The agent's own Claude token stays outside: the wrapper reads it before entering the profile.
+(deny file-read-data (subpath (in-home "/.config")))
+
+;; Writes: the clone (not hooks or git config), runtime state (not what runs later), temp.
+(deny file-write*)
+(allow file-write* (subpath project) (subpath runtmp) (subpath "/private/var/folders") (subpath "/dev")
+  (subpath (in-home "/.codex")) (subpath (in-home "/.claude")) (literal (in-home "/.claude.json"))
+  (subpath (in-home "/.local/state/claude")))
+;; "setup" is agentrun init alone: cloning the board's bundle writes .git/config and .git/hooks,
+;; before any agent turn has run in the clone.
+(if (not (equal? (param "MODE") "setup"))
+  (deny file-write* (subpath (string-append project "/.git/hooks")) (literal (string-append project "/.git/config"))))
+(deny file-write* (literal (in-home "/.codex/config.toml")) (literal (in-home "/.codex/AGENTS.md")) (literal (in-home "/.codex/version.json"))
+  (subpath (in-home "/.codex/rules")) (subpath (in-home "/.codex/skills")) (subpath (in-home "/.codex/plugins"))
+  (subpath (in-home "/.codex/packages")) (subpath (in-home "/.codex/prompts")) (subpath (in-home "/.codex/memories"))
+  (literal (in-home "/.claude/settings.json")) (literal (in-home "/.claude/settings.local.json")) (literal (in-home "/.claude/CLAUDE.md"))
+  (subpath (in-home "/.claude/hooks")) (subpath (in-home "/.claude/commands")) (subpath (in-home "/.claude/skills"))
+  (subpath (in-home "/.claude/plugins")))
+(if (equal? (param "MODE") "read")
+  (deny file-write* (subpath project)))
+
+;; Network: internet and DNS only (Decision addendum Q1). No loopback, no local sockets, no keychain.
+(deny network-outbound (remote ip "localhost:*"))
+(deny network-outbound (remote unix-socket))
+(allow network-outbound (remote unix-socket (literal "/private/var/run/mDNSResponder")))
+(deny process-exec (literal "/bin/launchctl") (literal "/usr/bin/open") (literal "/usr/bin/osascript")
+  (literal "/usr/bin/sudo") (literal "/usr/bin/su"))
+(deny mach-lookup (global-name "com.apple.coreservices.appleevents")
+  (global-name "com.apple.coreservices.launchservicesd") (global-name "com.apple.metadata.mds"))
+(deny appleevent-send)
