@@ -7,10 +7,13 @@ const { spawnSync } = require('node:child_process');
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'maxr-release-target-'));
 const android = path.join(root, 'android');
 for (const dir of ['sdk', 'bin', 'node_modules/@react-native-clipboard/clipboard',
-  'android/app/build/outputs/apk/release', 'android/app/build/outputs/apk/debug']) {
+  'android/app/build/outputs/apk/release', 'android/app/build/outputs/apk/debug', 'android/app/src/main']) {
   fs.mkdirSync(path.join(root, dir), { recursive: true });
 }
 fs.copyFileSync(path.resolve('run_android_release_install.sh'), path.join(root, 'install.sh'));
+fs.symlinkSync(path.resolve('plugins'), path.join(root, 'plugins'), 'dir');
+const manifestPath = path.join(android, 'app/src/main/AndroidManifest.xml');
+fs.writeFileSync(manifestPath, '<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"><uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove"/><application/></manifest>');
 for (const mode of ['release', 'debug']) fs.writeFileSync(path.join(android, `app/build/outputs/apk/${mode}/app-${mode}.apk`), 'fixture');
 fs.writeFileSync(path.join(root, 'bin/adb'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
 fs.writeFileSync(path.join(android, 'gradlew'), `#!/usr/bin/env node
@@ -31,6 +34,7 @@ function run(debug) {
   return fs.readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse);
 }
 const release = run(false);
+assert(!fs.readFileSync(manifestPath, 'utf8').includes('tools:node="remove"'), 'release repairs the stale microphone removal directive');
 assert.deepEqual(release.map(row => row.args), [[':app:createBundleReleaseJsAndAssets', '--rerun-tasks'], ['assembleRelease']]);
 for (const { env } of release) {
   assert.equal(env.NODE_ENV, 'production');

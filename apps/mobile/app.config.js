@@ -76,11 +76,12 @@ module.exports = {
       ...(process.env.EXPO_PUBLIC_PILOT_COMMONS === 'true' ? [['expo-image-picker', {
         photosPermission: 'Choose photos of pieces for your shop.',
         cameraPermission: 'Take photos of pieces for your shop.',
-        microphonePermission: false,
+        microphonePermission: 'Mixtape uses your microphone so you can capture voice Seeds.',
       }]] : []),
       ...(includeDevClient ? ["expo-dev-client"] : []),
       ...(androidPushEnabled || iosPushEnabled ? [notificationsPlugin] : []),
       ...(iosPushEnabled ? [] : [withNoPushEntitlements]),
+      './plugins/withVoiceCapturePermission',
     ],
     extra: {
       eas: {

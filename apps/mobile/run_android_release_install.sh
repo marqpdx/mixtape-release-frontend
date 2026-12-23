@@ -84,6 +84,8 @@ if [[ ! -d "$ANDROID_DIR" ]]; then
   exit 1
 fi
 
+node "$ROOT_DIR/plugins/withVoiceCapturePermission.js" "$ANDROID_DIR/app/src/main/AndroidManifest.xml"
+
 cat > "$ANDROID_DIR/local.properties" <<EOF
 sdk.dir=$SDK_DIR
 EOF
