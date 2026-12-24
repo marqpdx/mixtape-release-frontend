@@ -51,7 +51,8 @@ export type MainTabParamList = {
 
 export type RootStackParamList = {
   CommonsMaker: undefined;
-  CommonsPost: { shop: MakerShop };
+  CommonsPost: { shop: MakerShop; leafId?: string };
+  CommonsToday: { shop: MakerShop };
   CommonsPreview: { shop: MakerShop };
   Login: undefined;
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
@@ -258,6 +259,7 @@ export default function AppNavigator() {
               <RootStack.Screen name="Profile" getComponent={() => require('../screens/commons/AccountScreen').default} options={{ headerShown: true, title: 'Account', headerTintColor: makerTheme.colors.text }} />
               <RootStack.Screen name="CommonsMaker" getComponent={() => require('../screens/commons/CounterScreen').default} options={{ headerShown: true, title: 'Counter', headerTintColor: makerTheme.colors.text }} />
               <RootStack.Screen name="CommonsPost" getComponent={() => require('../screens/commons/PostPieceScreen').default} options={{ headerShown: true, title: 'Post a piece', headerTintColor: makerTheme.colors.text }} />
+              <RootStack.Screen name="CommonsToday" getComponent={() => require('../screens/commons/TodayFiveScreen').default} options={{ headerShown: true, title: 'Today’s 5', headerTintColor: makerTheme.colors.text }} />
               <RootStack.Screen name="CommonsPreview" getComponent={() => require('../screens/commons/ShopfrontPreviewScreen').default} options={{ headerShown: true, title: 'Shopfront preview', headerTintColor: makerTheme.colors.text }} />
             </> : <>
             <RootStack.Screen

@@ -21,17 +21,18 @@ function load(file,imports,development=false){const module={exports:{}};const co
  const requests=[];let published=false;
  const leaf={id:'piece-1',body_text:'A piece\nDescription',published_at:null};
  const api=load('src/services/commons/commonsApi.ts',{
+  './media':{normalizeLeaf:x=>x,normalizeShopfront:x=>x},
   '@mixtape/api/lib/axiosInstance':{axiosInstance:{get:async url=>{requests.push({method:'GET',url});return {data:url.includes('/leaves/')?{...leaf,published_at:published?'now':null}:{header:{name:'Shop'},placements:[]}};},post:async(url,data)=>{requests.push({method:'POST',url,data});if(url.endsWith('/publish')){published=true;return{data:{...leaf,published_at:'now'}};}if(url.endsWith('/placements/create'))return{data:[{id:'appearance',status:'active',leaf:{...leaf,published_at:'now'}}]};if(url.endsWith('upload-image'))return{data:{id:'image-1'}};return{data:leaf};}}},
   '@mixtape/api/clients/group/groupApi':{fetchUserGroups:async()=>[{id:'s',title:'Shop',slug:'shop',user_roles:['owner']},{id:'not-admin',user_roles:['member']}]},
  });
  assert.equal((await api.fetchMakerShops()).length,1);
- await api.createPieceDraft('shop-id','A piece\nDescription','image-1');
- assert.deepEqual(requests[0].data,{sponsor_type:'group',sponsor_id:'shop-id',body_text:'A piece\nDescription',image_file:'image-1',kind:'image',publish:false});
+ await api.createPieceDraft('shop-id','A piece\nDescription',[{image_file:'image-1',thumbnail_file:'thumb-1'}]);
+ assert.deepEqual(requests[0].data,{sponsor_type:'group',sponsor_id:'shop-id',body_text:'A piece\nDescription',images:[{image_file:'image-1',thumbnail_file:'thumb-1'}],kind:'image',publish:false});
  await api.placePieceNow('piece-1','shop-id');assert(requests.some(r=>r.url==='/api/writing/placements/create'&&r.data.targets[0].id==='shop-id'));
  const count=requests.filter(r=>r.url.endsWith('/publish')).length;await api.placePieceNow('piece-1','shop-id');assert.equal(requests.filter(r=>r.url.endsWith('/publish')).length,count,'retry reads published state and avoids publishing again');
  await api.fetchShopfront('shop slug','furniture');assert.equal(requests.at(-1).url,'/api/commons/shopfronts/shop%20slug');
  const originalForm=global.FormData;global.FormData=class{constructor(){this.parts=[];}append(...args){this.parts.push(args);}};
- try{await api.uploadPhoto({uri:'file:///cache/2048.jpg',thumbnailUri:'file:///cache/400.jpg'});const form=requests.at(-1).data;assert.equal(form.parts.length,1);assert.deepEqual(form.parts[0][1],{uri:'file:///cache/2048.jpg',name:'piece.jpg',type:'image/jpeg'});}finally{global.FormData=originalForm;}
+ try{await api.uploadPhoto({uri:'file:///cache/2048.jpg',thumbnailUri:'file:///cache/400.jpg'});const forms=requests.slice(-2).map(row=>row.data);assert.equal(forms[0].parts.length,1);assert.deepEqual(forms[0].parts[0][1],{uri:'file:///cache/2048.jpg',name:'piece.jpg',type:'image/jpeg'});assert.deepEqual(forms[1].parts[0][1],{uri:'file:///cache/400.jpg',name:'piece-thumbnail.jpg',type:'image/jpeg'});}finally{global.FormData=originalForm;}
  console.log('PASS: authorized shop selection, Group draft payload, correct placement route, retry and preview; only processed JPEG uploaded');
  const nativeCalls=[];const config={commonsShopfrontBaseUrl:'https://shops.example.test/shopfronts'};const Platform={OS:'ios'};
  const sharing=load('src/services/commons/sharePiece.ts',{

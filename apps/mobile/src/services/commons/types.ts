@@ -8,7 +8,21 @@ export interface PreparedPhoto {
   height: number;
 }
 export interface Offering { price: number; currency: string; availability: string }
-export interface MakerLeaf extends Leaf { offering?: Offering | null }
+export interface GalleryImage {
+  id: string | null;
+  position: number;
+  image_file: string;
+  image_url: string | null;
+  thumbnail_file: string | null;
+  thumbnail_url: string | null;
+  shared?: boolean;
+}
+export interface ImageInput { image_file: string; thumbnail_file?: string | null; shared?: boolean }
+export interface MakerLeaf extends Leaf { offering?: Offering | null; images?: GalleryImage[] }
+export interface PlacementSummary { id: string; status: 'active' | 'scheduled' | 'rescinded'; scheduled_for: string | null; appeared_at: string | null }
+export type CatalogState = 'draft' | 'scheduled' | 'placed';
+export interface CatalogLeaf extends MakerLeaf { state: CatalogState; placements: PlacementSummary[] }
+export interface CatalogPage { count: number; next: string | null; previous: string | null; results: CatalogLeaf[] }
 export interface Placement { id: string; status: 'active' | 'scheduled' | 'rescinded'; leaf: MakerLeaf; scheduled_for: string | null }
 export interface SessionPiece {
   shopId: string;

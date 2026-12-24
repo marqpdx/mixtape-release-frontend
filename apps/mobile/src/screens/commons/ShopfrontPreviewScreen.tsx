@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Image } from 'react-native';
+import PieceGallery from './PieceGallery';
 import { useQuery } from '@tanstack/react-query';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/AppNavigator';
@@ -24,7 +25,7 @@ export default function ShopfrontPreviewScreen({ route }: NativeStackScreenProps
       {query.data.placements.length === 0 && <Copy>No placed pieces to show.</Copy>}
       {query.data.placements.map(row => <Card key={row.id}>
         <Heading>{pieceLabel(row.leaf.body_text)}</Heading>
-        {row.leaf.image_file && <Image source={{ uri: row.leaf.image_file }} style={styles.image} accessibilityLabel={pieceLabel(row.leaf.body_text)} />}
+        <PieceGallery leaf={row.leaf} />
         <Copy>{row.leaf.body_text}</Copy>{priceLabel(row.leaf.offering) && <Copy>{priceLabel(row.leaf.offering)}</Copy>}
       </Card>)}
     </>}

@@ -39,8 +39,8 @@ yarn install --frozen-lockfile
 Stop if installation fails or requests lockfile changes. The mobile package must
 resolve expo-image-picker, expo-image-manipulator and expo-sharing before building.
 The laptop has Java 17, Android Studio and the Android SDK. Its connected Samsung
-device was authorized in ADB and reported Android 13. Native build readiness has
-not been verified by an actual Gradle build.
+device was authorized in ADB and reported Android 13. Native debug build/install succeeded on the Note20 during the earlier setup;
+production Notebook and microphone were accepted on 2026-12-24.
 
 ## 2. Local config and USB forwarding
 
@@ -94,8 +94,9 @@ Fully reload the app and sign into demo_seed_commons_vintage_owner using the loc
 password set above. A native rebuild is not needed merely to change these JS
 settings. Notebook still contains Seeds; tap Counter to open the maker flow and
 choose Moss & Moth Vintage. Shopfront preview reads the existing demo pieces.
-The full Counter catalog is still a P-M1b placeholder; it shows only this app
-session's confirmed receipts. Do not expect 30 demo products in the Notebook.
+Counter now reads the persistent P-M1b catalog. Select Drafts, Scheduled or Placed;
+Placed and Shopfront preview show the demo photos. The client resolves relative
+media URLs against the local API. Do not expect demo products in Notebook.
 
 Follow commons-maker-pre.md from sign-in onward after local demo data is ready.
 The Counter still requires a maker account; the public shopper page has no auth
@@ -115,3 +116,33 @@ adb -d reverse --remove tcp:3010
 Close that terminal to discard its exports. The development app stays installed;
 returning to a previous app binary requires reinstalling that binary. Do not run
 git reset/restore/clean to undo generated files in the shared checkout.
+
+
+## 5. Return to the prepared demo after a production restore
+
+The local demo has already been migrated, seeded and cleared of synthetic Seeds.
+Do not reseed/reset or change its password just to reconnect. If core has stopped,
+the CTO restarts it from mixtape-release-core:
+
+```bash
+env/bin/python app/manage.py runserver 127.0.0.1:8010 --settings=mixtape.settings.demo_seed_commons
+```
+
+Connect the Note20. From apps/mobile, the CTO runs:
+
+```bash
+adb -d reverse tcp:8081 tcp:8081
+adb -d reverse tcp:8010 tcp:8010
+adb -d reverse tcp:3010 tcp:3010
+env EXPO_NO_DOTENV=1 EXPO_INCLUDE_DEV_CLIENT=true EXPO_PUBLIC_PILOT_COMMONS=true EXPO_PUBLIC_APP_ENV=development EXPO_PUBLIC_API_URL=http://127.0.0.1:8010 EXPO_PUBLIC_COMMONS_SHOPFRONT_BASE_URL=http://127.0.0.1:3010/shops ORG_GRADLE_PROJECT_reactNativeArchitectures=arm64-v8a bash run_android_release_install.sh --debug
+```
+
+Start Metro using section 4's explicit local command. Open the development app,
+fully reload, sign out of the production session and sign into the existing demo
+owner account. Inspect Counter -> Placed and Shopfront preview. This installs over
+the same package and retains app data; never uninstall to resolve a signature error.
+
+Undo the local test install by running `./run_android_release_install.sh` without
+flags, then sign back into the production account. The script forces production
+API/chat, pilot=false and a standalone JS bundle regardless of local shell exports.
+No database reset or environment-file change is part of either direction.
