@@ -11,7 +11,7 @@ export default function Twin({ project, workflow }: { project: ReactNode; workfl
   const pane = (side: Side, label: string, body: ReactNode) => {
     const big = focus === side;
     return (
-      <section className={`twin-pane ${big ? "big" : "small"}`} style={{ order: big ? 0 : 1 }} aria-label={label}>
+      <section className={`twin-pane ${big ? "t-big" : "t-small"}`} style={{ order: big ? 0 : 1 }} aria-label={label}>
         {!big && (
           <button className="twin-swap" onClick={() => setFocus(side)} title={`Open the ${label}`}>
             <span>{label} ⇄</span>

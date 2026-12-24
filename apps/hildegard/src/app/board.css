@@ -305,9 +305,9 @@ button.letsdo:hover{background:color-mix(in srgb,var(--orch) 20%,transparent)}
 .twin-main{padding-right:0}
 .twin{display:flex;gap:14px;align-items:stretch;min-height:calc(100vh - 80px)}
 .twin-pane{position:relative;min-width:0}
-.twin-pane.big{flex:0 0 calc(85% - 14px)}
-.twin-pane.small{flex:0 0 15%;overflow:hidden;max-height:calc(100vh - 80px);border-left:1px solid var(--line)}
-.twin-pane.small .twin-body{width:560%;transform:scale(.18);transform-origin:top left;opacity:.75;pointer-events:none}
+.twin-pane.t-big{flex:0 0 calc(85% - 14px)}
+.twin-pane.t-small{flex:0 0 15%;overflow:hidden;max-height:calc(100vh - 80px);border-left:1px solid var(--line)}
+.twin-pane.t-small .twin-body{width:560%;transform:scale(.18);transform-origin:top left;opacity:.75;pointer-events:none}
 .twin-swap{position:absolute;inset:0;z-index:2;background:transparent;border:0;cursor:pointer;display:flex;align-items:flex-start;justify-content:center;padding-top:10px}
 .twin-swap span{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:4px 12px;font-size:13px;color:var(--ink)}
 .twin-swap:hover span{border-color:var(--orch)}
