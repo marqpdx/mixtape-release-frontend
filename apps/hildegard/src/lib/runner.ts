@@ -3,7 +3,7 @@
 // The Project's `orchestrator` names an agent in the roster; the roster gives its harness,
 // model and working directory. The orchestrator may write only its Project's folder (the
 // directory of the Project's `tracker`) and commit there; it may read every file and the
-// history of puddlejump, core and frontend. No push. Codex orchestrators wait on spike 1.
+// history of puddlejump, core and frontend. No push. A Codex orchestrator runs confined (P3).
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
@@ -14,6 +14,9 @@ type RosterAgent = { name: string; cwd: string; harness: string; model: string; 
 
 const MODEL_IDS: Record<string, string> = { "claude-opus-5-5": "claude-opus-5-5", "claude-sonnet-5-5": "claude-sonnet-5-5" };
 const MODEL_NAMES: Record<string, string> = { "claude-opus-5-5": "Claude Opus 5.5", "claude-sonnet-5-5": "Claude Sonnet 5.5" };
+// Codex models the board may run, by id; the roster may write the name as spoken (GPT-6.1-Sol).
+// Hard-coded until P1's agents/runners.md (build plan §4); a model not here is refused, never replaced.
+const CODEX_MODELS: Record<string, string> = { "gpt-6.1-sol": "gpt-6.1-sol" };
 
 export function orchestratorProfile(slug: string, releaseRoot: string) {
   if (!/^[a-z0-9-]+$/.test(slug)) return { error: "Unknown Project." } as const;
@@ -25,9 +28,15 @@ export function orchestratorProfile(slug: string, releaseRoot: string) {
   const agents = (YAML.parse(roster.match(/```yaml\n([\s\S]*?)```/)?.[1] ?? "agents: []") as { agents: RosterAgent[] }).agents;
   const a = agents.find((x) => x.name === name);
   if (!a) return { error: `${name} is not on the roster.` } as const;
-  if (a.harness !== "Claude Code") return { error: `${name} runs on ${a.harness}; the board can't run that harness yet (spike 1).` } as const;
+  // Codex runs only confined, as the agent user in its own copy of puddlejump (P3; Decision
+  // 2026-12-20 F1): it reads and writes that copy alone, and the board takes its work.
+  const confined = a.harness === "Codex";
+  if (!confined && a.harness !== "Claude Code") return { error: `${name} runs on ${a.harness}; the board can't run that harness.` } as const;
+  const codexModel = confined ? CODEX_MODELS[String(a.model).toLowerCase()] : undefined;
+  if (confined && !codexModel) return { error: `${name}'s model ${a.model} is not one the board runs on Codex.` } as const;
+  if (confined && !/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug)) return { error: `The slug ${slug} can't name a confined copy.` } as const;
 
-  const cwd = path.resolve(releaseRoot, a.cwd === "puddlejump" ? "puddlejump" : a.cwd);
+  const cwd = confined ? PUDDLEJUMP : path.resolve(releaseRoot, a.cwd === "puddlejump" ? "puddlejump" : a.cwd);
   const tracker = typeof data.tracker === "string" ? data.tracker : `zz/projects/${slug}/project.md`;
   // The orchestrator's own folder: the tracker's folder when it is a Project's own (zz/pilot/q1),
   // else the Project folder. A tracker loose in zz/ must never grant all of zz/ (CTO, 2026-12-21).
@@ -91,7 +100,17 @@ export function orchestratorProfile(slug: string, releaseRoot: string) {
 - Refer to every agent with they/them (CTO, 2026-12-19). The CTO is the Actor here: the person in the work, counterpart to the agents.
 - The board appends each turn of this Dialogue to ${own}/dialogues/ (date and session in the file name), authorized by you as this folder's writer. Commit those files with your checkpoints; don't edit them.`;
 
-  return { cwd, tools, primer, model: MODEL_IDS[a.model] ?? "claude-opus-5-5", logDir: path.join(PUDDLEJUMP, folder, "dialogues"), who: name };
+  const logDir = path.join(PUDDLEJUMP, folder, "dialogues");
+  if (confined) {
+    // The confined copy is puddlejump itself (pj is "."), so the primer's paths hold. What differs:
+    const note = `
+
+Confined (this overrides the lines above where they differ): you run as a separate user in your own copy of puddlejump, the folder you start in. You can read only this copy: core, frontend and the rest of the machine are closed to you, so say so when a question needs them. Do not run git commit or git add: the board takes your changed files after each turn and commits them in its own clone with your Agent: and Model: trailers. It commits only ${own}/, the tracker, the Snapshot, your reports and extra files, and holds any other change for the CTO (none of the turn's work is taken until it is removed). ${me}/now.md and answers/ stay in your copy: the board cannot see them yet, so put anything the CTO must see in your reply. Never touch .git.`;
+    // The roster's model value is the Model: trailer, copied exactly (decisions/records/2026-12-21-model-trailer-from-roster.md).
+    const commit = [`${folder}/`, tracker, snap, `${me}/reports/`, ...extra];
+    return { harness: "codex" as const, project: slug, cwd, tools: [], primer: primer + note, model: codexModel!, rosterModel: String(a.model), logDir, who: name, commit };
+  }
+  return { harness: "claude" as const, cwd, tools, primer, model: MODEL_IDS[a.model] ?? "claude-opus-5-5", logDir, who: name };
 }
 
 // Puddlejump at /puddlejump (CTO, 2026-12-20): the librarian and the one writer of the shared
@@ -117,5 +136,5 @@ export function puddlejumpProfile() {
 - "/clear" starts a new session; the board shows it. Then read the newest checkpoint first.
 - Short plain prose otherwise; no narration of tool calls; commit hashes with subjects. Agents take they/them.
 - The board appends each turn to agents/puddlejump/dialogues/; commit those with your checkpoints.`;
-  return { cwd: PUDDLEJUMP, tools, primer, model: "claude-opus-5-5", logDir: path.join(PUDDLEJUMP, "agents/puddlejump/dialogues"), who: "Puddlejump" };
+  return { harness: "claude" as const, cwd: PUDDLEJUMP, tools, primer, model: "claude-opus-5-5", logDir: path.join(PUDDLEJUMP, "agents/puddlejump/dialogues"), who: "Puddlejump" };
 }

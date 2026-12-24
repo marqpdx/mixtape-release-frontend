@@ -27,19 +27,33 @@ async function git(clone: string, args: string[], input?: Buffer) {
 export type Taken = { commit: string; files: string[] } | { nothing: true } | { held: string[] };
 
 /**
- * Take a Project agent's work: export it, check its paths, apply and commit it in `boardClone`
- * with `message` (subject, body and trailers), then mark it taken. A patch that touches a held
- * path is not applied; the board shows the paths and the CTO decides.
+ * Which of the agent's paths the board may commit (a folder ends in "/"), and files the board
+ * itself wrote (the Dialogue log) to add to the same commit. Files git ignores (an agent's
+ * now.md) never leave the agent's copy: export goes through `git add -A`.
  */
-export async function takeWork(project: string, boardClone: string, message: string): Promise<Taken> {
+export type Scope = { commit: string[]; board?: string[] };
+
+const inList = (p: string, list: string[]) => list.some((s) => (s.endsWith("/") ? p.startsWith(s) : p === s));
+
+/**
+ * Take a Project agent's work: export it, check its paths, apply it in `boardClone`, commit it
+ * with `message` (subject, body and trailers), then mark it taken. The commit names its paths:
+ * the board's clone may be a shared checkout whose index holds other agents' staged files. A
+ * patch with any path outside the scope, or a held one, is not applied at all; the board shows
+ * the paths and the CTO decides.
+ */
+export async function takeWork(project: string, boardClone: string, message: string, scope?: Scope): Promise<Taken> {
   const patch = await exportPatch(project);
   if (patch.length === 0) return { nothing: true };
   const files = (await git(boardClone, ["apply", "--numstat", "-z", "-"], patch)).split("\0")
     .map((l) => l.split("\t").pop() ?? "").filter(Boolean);
-  const held = heldPaths(files);
+  const out = scope ? files.filter((f) => !inList(f, scope.commit)) : [];
+  const held = [...new Set([...heldPaths(files), ...out])];
   if (held.length) return { held };
   await git(boardClone, ["apply", "--index", "-"], patch);
-  await git(boardClone, ["commit", "-q", "--no-verify", "-F", "-"], Buffer.from(message));
+  const board = (scope?.board ?? []).filter((f) => !files.includes(f));
+  if (board.length) await git(boardClone, ["add", "--", ...board]);
+  await git(boardClone, ["commit", "-q", "--no-verify", "-F", "-", "--", ...files, ...board], Buffer.from(message));
   const commit = (await git(boardClone, ["rev-parse", "--short", "HEAD"])).trim();
   await acceptWork(project);
   return { commit, files };
