@@ -2,6 +2,20 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
 function load(file,imports){const m={exports:{}};new Function('module','exports','require',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(m,m.exports,name=>{assert(name in imports,name);return imports[name];});return m.exports;}
 (async()=>{
+ // Verify the installed query library's cache lifecycle used by the editor guard.
+ const {QueryClient,QueryObserver}=require('@tanstack/react-query');
+ const client=new QueryClient({defaultOptions:{queries:{retry:false,gcTime:Infinity}}});
+ const key=['commons','piece','maker','shop','piece'];client.setQueryData(key,{body_text:'Cached old bowl'});
+ let finishRead;const read=new Promise(resolve=>finishRead=resolve);
+ const observer=new QueryObserver(client,{queryKey:key,queryFn:()=>read,refetchOnMount:'always'});
+ assert.equal(observer.getCurrentResult().data.body_text,'Cached old bowl');
+ assert.equal(observer.getCurrentResult().isFetchedAfterMount,false);
+ const unsubscribe=observer.subscribe(()=>{});
+ finishRead({body_text:'Latest saved bowl'});await observer.refetch({cancelRefetch:false});
+ assert.equal(observer.getCurrentResult().isFetchedAfterMount,true);
+ assert.equal(observer.getCurrentResult().data.body_text,'Latest saved bowl');
+ unsubscribe();client.clear();
+ console.log('PASS: actual query cache distinguishes cached content from a completed fresh mount read');
  const config={apiUrl:'http://127.0.0.1:8010'};
  const media=load('src/services/commons/media.ts',{'../../config/env':{config}});
  assert.equal(media.mediaUrl('/demo_seed_media/piece.jpg'),'http://127.0.0.1:8010/demo_seed_media/piece.jpg');

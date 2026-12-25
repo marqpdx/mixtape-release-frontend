@@ -45,6 +45,8 @@ command. No environment files need changing.
    small photos are not enlarged. Originals are never uploaded or deleted from
    the library. Save as draft; confirm it appears under Drafts after reopening.
 5. Edit an existing piece: change description, reorder/remove/add photos, save.
+   Save, leave, and edit the same piece again: the latest saved description and gallery
+   must return. A loading/failed latest read must never open an old cached form.
    Existing private gallery entries keep their sharing flags. The first shared
    image is the public cover. Price setting remains a marked later feature.
 6. Place a draft now, then find it under Placed. If placement fails after the Leaf

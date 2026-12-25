@@ -5,6 +5,7 @@ import type { CatalogLeaf, CatalogPage, CatalogState, ImageInput, MakerLeaf, Mak
 
 export const commonsKeys = {
   catalog: (accountId?: string | number, slug?: string) => ['commons', 'catalog', accountId, slug] as const,
+  piece: (accountId: string | number | undefined, slug: string, leafId: string | undefined) => ['commons', 'piece', accountId, slug, leafId] as const,
   shopfront: (slug: string) => ['commons', 'shopfront', slug] as const,
 };
 export async function fetchMakerShops(): Promise<MakerShop[]> {

@@ -24,24 +24,26 @@ export default function PostPieceScreen({ route, navigation }: NativeStackScreen
   const [dirty, setDirty] = useState(false);
   const mounted = useRef(true);
   const heldPhotos = useRef<PreparedPhoto[]>([]);
-  const initialized = useRef(false);
+  const [initialized, setInitialized] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState<MakerLeaf | null>(null);
   const flight = useRef(false);
   const [done, setDone] = useState(false);
-  const existing = useQuery({ queryKey: ['commons', 'piece', accountId, shop.slug, leafId], enabled: !!leafId && !!accountId,
+  const existing = useQuery({ queryKey: commonsKeys.piece(accountId, shop.slug, leafId), enabled: !!leafId && !!accountId,
+    refetchOnMount: 'always',
     queryFn: async () => ({ leaf: await fetchPiece(leafId!), catalog: await findCatalogPiece(shop.slug, leafId!) }) });
   useEffect(() => {
-    if (initialized.current || !existing.data) return;
-    initialized.current = true;
+    // Cached data can predate the last save; initialize only after this mount reads successfully.
+    if (initialized || !existing.data || !existing.isFetchedAfterMount || existing.error) return;
+    setInitialized(true);
     const { leaf, catalog } = existing.data;
     setDescription(leaf.body_text);
     setPhotos((leaf.images ?? []).map(image => ({ key: image.image_file, existing: image, receipt: {} })));
     const scheduled = catalog.placements.filter(row => row.status === 'scheduled' && !row.appeared_at);
     setPending(scheduled);
     if (scheduled.length === 1) { setScheduleId(scheduled[0].id); setWhen(localTime(scheduled[0].scheduled_for)); }
-  }, [existing.data]);
+  }, [initialized, existing.data, existing.isFetchedAfterMount, existing.error]);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; heldPhotos.current.forEach(photo => void discardPhoto(photo)); }; }, []);
   usePreventRemove(!done && (busy || dirty), ({ data }) => {
     if (busy) return;
@@ -92,19 +94,20 @@ export default function PostPieceScreen({ route, navigation }: NativeStackScreen
       setDirty(false); setDone(true);
     } catch (error) { setError(makerError(error)); }
     finally {
+      if (leafId) void client.invalidateQueries({ queryKey: commonsKeys.piece(accountId, shop.slug, leafId) });
       void client.invalidateQueries({ queryKey: commonsKeys.catalog(accountId, shop.slug) });
       void client.invalidateQueries({ queryKey: commonsKeys.shopfront(shop.slug) });
       flight.current = false; if (mounted.current) setBusy(false);
     }
   }
   const locked = busy || !!saved;
-  const canSubmit = !!description.trim() && (photos.length > 0 || !!leafId) && (!leafId || initialized.current);
+  const canSubmit = !!description.trim() && (photos.length > 0 || !!leafId) && (!leafId || initialized);
   const placed = existing.data?.catalog.state === 'placed';
   return <Screen>
     <Heading>{leafId ? 'Edit piece' : 'Post a piece'}</Heading><Copy>{shop.title}</Copy>
-    {existing.isLoading && leafId && <Busy />}
+    {leafId && !initialized && !existing.error && <Busy />}
     {existing.error && <Failure message={makerError(existing.error)} retry={() => void existing.refetch()} />}
-    {(!leafId || initialized.current) && <>
+    {(!leafId || initialized) && <>
       <Copy>The first line of your description is the name shown in Counter.</Copy>
       <TextInput accessibilityLabel="Piece description" placeholder="Describe your piece" multiline maxLength={4000} value={description} onChangeText={text => { setDescription(text); setDirty(true); }} editable={!locked} style={styles.input} />
       {photos.map((photo, index) => <Card key={photo.key}>
