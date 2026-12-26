@@ -13,7 +13,7 @@ import {
   DeliverableStatus,
 } from '@mixtape/core/types/groupTypes';
 import { axiosInstance } from "@mixtape/api/lib/axiosInstance";
-import { unwrapListResponse } from '../../lib/utils';
+import { collectOffsetPages, unwrapListResponse } from '../../lib/utils';
 
 // ============================================================================
 // GROUP API FUNCTIONS
@@ -110,8 +110,12 @@ export async function fetchGroups(options: FetchGroupsOptions = {}): Promise<Gro
  * Fetch user's groups (groups where current user is a member)
  */
 export async function fetchUserGroups(): Promise<Group[]> {
-  const response = await axiosInstance.get<GroupsListResponse>('/api/groups/my');
-  return unwrapListResponse<Group>(response.data);
+  return collectOffsetPages<Group>(async (offset) => {
+    const { data } = await axiosInstance.get<GroupsListResponse | Group[]>('/api/groups/my', {
+      params: { offset },
+    });
+    return data;
+  });
 }
 
 /**

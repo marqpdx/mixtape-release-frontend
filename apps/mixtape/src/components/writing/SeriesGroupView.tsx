@@ -11,6 +11,7 @@ import {
   Spinner,
   Button,
   Input,
+  Link,
 } from '@chakra-ui/react'
 import { useColorModeValue } from '@components/ui/color-mode'
 import {
@@ -42,6 +43,7 @@ interface SeriesItem {
   pieceId: string
   pieceSlug: string
   title: string
+  publicReadUrl?: string
   status: 'published' | 'scheduled' | 'draft'
   seriesId: string | null
   seriesTitle: string | null
@@ -55,6 +57,7 @@ function placementToItem(p: FlattenedPlacement): SeriesItem {
     pieceId: p.piece_id,
     pieceSlug: p.piece_slug,
     title: p.piece_title,
+    publicReadUrl: p.public_read_url,
     status: p.piece_status === 'scheduled' ? 'scheduled' : 'published',
     seriesId: p.series_id ?? null,
     seriesTitle: p.series_title ?? null,
@@ -212,7 +215,18 @@ function SortableRow({
         </Badge>
 
         {/* Actions */}
-        <HStack gap={1} flexShrink={0}>
+        <HStack className="sgv-piece-actions" gap={1} flexShrink={0}>
+          {item.publicReadUrl && (
+            <Link
+              href={item.publicReadUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`View published: ${item.title} (opens in a new tab)`}
+              fontSize="sm"
+            >
+              View published ↗
+            </Link>
+          )}
           {item.status !== 'draft' && onDetail && (
             <Box
               as="button"

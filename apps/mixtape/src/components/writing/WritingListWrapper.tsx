@@ -459,10 +459,10 @@ export default function WritingListWrapper({
         };
       }
 
-      const sourceType = placement.sponsor_content_type;
       const sourceId = placement.sponsor_object_id;
-      if (sourceType === "group" && sourceId) {
-        const group = groupById.get(sourceId);
+      const group = sourceId ? groupById.get(sourceId) : undefined;
+      const sourceType = placement.sponsor_content_type;
+      if (sourceId && (group || sourceType === "group")) {
         const imageUrl =
           getBestEmblemUrl(group?.emblem, 48) ||
           group?.profile_image_url ||
@@ -470,13 +470,18 @@ export default function WritingListWrapper({
           undefined;
         return {
           key: `group:${sourceId}`,
-          label: group?.title || "Group",
+          label: group?.title || "Unknown group",
           imageUrl,
         };
       }
+      // The published list can omit the sponsor type. An unmatched ID alone
+      // does not prove that a piece belongs to the member.
+      if (sourceId && sourceId !== user?.id && !["member", "user", "customuser"].includes(sourceType ?? "")) {
+        return { key: `source:${sourceId}`, label: "Unknown source" };
+      }
       return personalSponsorMeta;
     },
-    [groupById, personalSponsorMeta, sponsor.displayName, sponsor.slug, sponsor.type]
+    [groupById, personalSponsorMeta, sponsor.displayName, sponsor.slug, sponsor.type, user?.id]
   );
 
   const getDraftSponsorMeta = useCallback(
@@ -492,15 +497,16 @@ export default function WritingListWrapper({
         sponsor_content_type?: string;
         sponsor_object_id?: string;
       };
-      if (pieceUnknown.sponsor_content_type === "group" && pieceUnknown.sponsor_object_id) {
-        const group = groupById.get(pieceUnknown.sponsor_object_id);
+      const sourceId = pieceUnknown.sponsor_object_id;
+      const group = sourceId ? groupById.get(sourceId) : undefined;
+      if (sourceId && (group || pieceUnknown.sponsor_content_type === "group")) {
         const imageUrl =
           getBestEmblemUrl(group?.emblem, 48) ||
           group?.profile_image_url ||
           group?.profile_image ||
           undefined;
         return {
-          key: `group:${pieceUnknown.sponsor_object_id}`,
+          key: `group:${sourceId}`,
           label: group?.title || "Group",
           imageUrl,
         };
@@ -553,7 +559,23 @@ export default function WritingListWrapper({
   }, []);
 
 
-  const processedPieces = typedPlacements
+  const placementsWithReader = typedPlacements.map((placement) => {
+    if (placement.piece_status !== "published" || !["public", "unlisted"].includes(placement.visibility)) {
+      return placement;
+    }
+
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://www.crossroads.place";
+    const groupSlug = sponsor.type === "group"
+      ? sponsor.slug
+      : groupById.get(placement.sponsor_object_id ?? "")?.slug;
+    const path = groupSlug
+      ? `/groups/${encodeURIComponent(groupSlug)}/reading/${encodeURIComponent(placement.piece_slug)}`
+      : `/members/${encodeURIComponent(sponsor.slug)}/reading/${encodeURIComponent(placement.piece_id)}`;
+
+    return { ...placement, public_read_url: new URL(path, siteUrl).href };
+  });
+
+  const processedPieces = placementsWithReader
     .filter((p: FlattenedPlacement) => p.piece_status === 'published')
     .sort((a: FlattenedPlacement, b: FlattenedPlacement) => {
       // Member view: newest updates first.
@@ -999,7 +1021,7 @@ export default function WritingListWrapper({
       { value: 'by-series', label: 'Series' },
       { value: 'by-category', label: 'Category' },
       { value: 'by-tag', label: 'Tag' },
-      { value: 'by-where', label: 'Where' },
+      { value: 'by-where', label: 'Source' },
     ],
   }), []);
 
@@ -1479,7 +1501,7 @@ export default function WritingListWrapper({
               {/* Series group view */}
               <Box flex={1} minW={0}>
                 <SeriesGroupView
-                  placements={typedPlacements}
+                  placements={placementsWithReader}
                   drafts={Array.isArray(drafts) ? drafts : []}
                   onEdit={onNavigateToEditor}
                   onDetail={(slug: string) => onNavigateToDetail({ id: '', slug })}

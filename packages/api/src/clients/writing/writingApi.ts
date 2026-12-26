@@ -19,7 +19,7 @@ import {
 } from "@mixtape/core/types/writingTypes";
 import type { WritingPiece } from "@mixtape/core/types/writingTypes";
 import { axiosInstance } from "@mixtape/api/lib/axiosInstance";
-import { unwrapListResponse } from "../../lib/utils";
+import { collectOffsetPages, unwrapListResponse } from "../../lib/utils";
 
 
 export async function upsertWorkingCopy(pieceId: string, data: any) {
@@ -180,13 +180,14 @@ export async function fetchRecentDrafts(limit = 20): Promise<RecentDraft[]> {
 /**
  * Fetch published pieces for the current author
  */
-export async function fetchPublishedPieces(): Promise<WritingPiece[]> {
-  const response = await axiosInstance.get('/api/writing/pieces', {
-    params: {
-      status: 'published',
-    },
+export async function fetchPublishedPieces(signal?: AbortSignal): Promise<WritingPiece[]> {
+  return collectOffsetPages<WritingPiece>(async (offset) => {
+    const { data } = await axiosInstance.get('/api/writing/pieces', {
+      params: { status: 'published', offset },
+      signal,
+    });
+    return data;
   });
-  return unwrapListResponse<WritingPiece>(response.data);
 }
 
 /**

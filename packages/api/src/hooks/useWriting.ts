@@ -109,7 +109,7 @@ export function useWriting(
     refetch: refetchPublished,
   } = useQuery<WritingPiece[]>({
     queryKey: ['writing', 'published', sponsorType, sponsorSlug],
-    queryFn: () => writingApi.fetchPublishedPieces(),
+    queryFn: ({ signal }) => writingApi.fetchPublishedPieces(signal),
     enabled: !!sponsorSlug && sponsorType === 'member',
   });
 
@@ -145,7 +145,9 @@ export function useWriting(
       published_at: piece.published_at || piece.updated_at,
       pinned_at: piece.pinned_at,
       author_name: authorName,
-      visibility: 'public',
+      visibility: piece.addressed_to === 'self' ? 'private'
+        : piece.addressed_to === 'crossroads' ? 'members'
+        : 'public',
       is_pinned: Boolean(piece.pinned_at),
       is_announcement: piece.writing_kind === 'announcement',
       order: 0,

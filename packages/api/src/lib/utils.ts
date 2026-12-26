@@ -36,3 +36,25 @@ export function unwrapListResponse<T>(data: any): T[] {
   // Fallback: empty array
   return [];
 }
+
+/** Follow DRF offsets through the original endpoint and request parameters. */
+export async function collectOffsetPages<T extends { id: string }>(
+  fetchPage: (offset: number) => Promise<T[] | { results: T[]; next: string | null }>,
+): Promise<T[]> {
+  const items = new Map<string, T>();
+  let offset = 0;
+
+  while (true) {
+    const page = await fetchPage(offset);
+    for (const item of unwrapListResponse<T>(page)) {
+      items.set(item.id, item);
+    }
+    if (Array.isArray(page) || !page.next) return Array.from(items.values());
+
+    const nextOffset = Number(new URL(page.next, 'http://localhost').searchParams.get('offset'));
+    if (!Number.isSafeInteger(nextOffset) || nextOffset <= offset) {
+      throw new Error('Invalid list pagination offset');
+    }
+    offset = nextOffset;
+  }
+}

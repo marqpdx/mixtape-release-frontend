@@ -1,7 +1,7 @@
 // src/components/groups/tabs/columns/postsColumns.tsx
 
 import { createColumnHelper, ColumnDef } from '@tanstack/react-table'
-import { HStack, VStack, Text, Badge, Box, IconButton, Wrap, WrapItem } from '@chakra-ui/react'
+import { HStack, VStack, Text, Badge, Box, IconButton, Link, Wrap, WrapItem } from '@chakra-ui/react'
 import { formatDistanceToNow } from 'date-fns'
 import { FlattenedPlacement } from '@mixtape/core/types/writingTypes'
 import { IconEdit } from '@tabler/icons-react'
@@ -26,6 +26,7 @@ function PostCell({
 
   return (
     <Box
+      className="pst-row"
       cursor={onRowClick ? 'pointer' : 'default'}
       onClick={() => onRowClick?.(placement)}
       _hover={onRowClick ? {
@@ -60,7 +61,7 @@ function PostCell({
         ) : null}
 
         <VStack align="start" gap={1} flex={1}>
-          <HStack gap={2} w="full" justify="space-between">
+          <HStack className="pst-title-actions" gap={2} w="full" justify="space-between">
             <HStack gap={2} minW={0} flex={1}>
               <Text fontWeight="semibold" fontSize="md" lineClamp={1}>
                 {placement.piece_title}
@@ -75,6 +76,19 @@ function PostCell({
                 <Badge colorScheme="blue" fontSize="xs">Announcement</Badge>
               )}
             </HStack>
+            {placement.public_read_url && (
+              <Link
+                href={placement.public_read_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`View published: ${placement.piece_title} (opens in a new tab)`}
+                fontSize="sm"
+                flexShrink={0}
+                onClick={(event) => event.stopPropagation()}
+              >
+                View published ↗
+              </Link>
+            )}
             {onEdit && (
               <IconButton
                 aria-label="Edit"
