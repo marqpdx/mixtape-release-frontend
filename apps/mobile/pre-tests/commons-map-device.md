@@ -41,8 +41,16 @@ MAXR_LOCAL_MAP_CHECK=1 node pre-tests/commons-map-client.cjs
 ## CTO-run servers, shared by iPad and phone
 
 The iPad cannot use the Mac's loopback address over a normal USB build connection.
-Use the same local network for the devices and Mac. The Mac was 10.0.0.48 when
-checked; update that address if it changes. No environment file needs editing.
+Use the same local network for the devices and Mac. Discover the address again
+after changing networks; do not reuse an address from an earlier session. In each
+terminal below, set `MAP_HOST` before its command. No environment file needs editing.
+
+```bash
+MAP_HOST=$(ipconfig getifaddr en0)
+```
+
+If Wi-Fi uses another interface, use that interface’s address instead. Local demo
+services remain CTO-run steps; no servers or devices are needed just to compile.
 
 In mixtape-release-core, stop the existing localhost-only server, then run:
 
@@ -57,16 +65,16 @@ The supplied Group workspace is at port 3011 under /app/groups/eagle-school.
 Public Group homes belong to the Crossroads website on port 3010. In apps/crossroads:
 
 ```bash
-env NEXT_PUBLIC_ROOT_API_URL=http://10.0.0.48:8010 npx --no-install next dev --hostname 0.0.0.0 --port 3010
+env NEXT_PUBLIC_ROOT_API_URL=http://${MAP_HOST}:8010 npx --no-install next dev --hostname 0.0.0.0 --port 3010
 ```
 
-Check http://10.0.0.48:3010/groups/eagle-school. Do not substitute the authenticated
+Open the current Mac LAN address on port 3010 at `/groups/eagle-school`. Do not substitute the authenticated
 workspace URL. Undo: Ctrl-C; no source or database changes.
 
 In apps/mobile, start Metro explicitly (stop an old instance first):
 
 ```bash
-env EXPO_NO_DOTENV=1 EXPO_INCLUDE_DEV_CLIENT=true EXPO_PUBLIC_INCLUDE_DEV_CLIENT=true EXPO_PUBLIC_APP_ENV=development EXPO_PUBLIC_PILOT_COMMONS=true EXPO_PUBLIC_COMMONS_MAP_PREVIEW=true EXPO_PUBLIC_COMMONS_MAP_SHOP_SLUG=demo-seed-commons-vintage EXPO_PUBLIC_COMMONS_MAP_GROUP_SLUG=eagle-school EXPO_PUBLIC_COMMONS_PUBLIC_WEB_BASE_URL=http://10.0.0.48:3010 EXPO_PUBLIC_API_URL=http://10.0.0.48:8010 EXPO_PUBLIC_COMMONS_SHOPFRONT_BASE_URL=http://10.0.0.48:3010/shops npx --no-install expo start --dev-client --lan --clear
+env EXPO_NO_DOTENV=1 EXPO_INCLUDE_DEV_CLIENT=true EXPO_PUBLIC_INCLUDE_DEV_CLIENT=true EXPO_PUBLIC_APP_ENV=development EXPO_PUBLIC_PILOT_COMMONS=true EXPO_PUBLIC_COMMONS_MAP_PREVIEW=true EXPO_PUBLIC_COMMONS_MAP_SHOP_SLUG=demo-seed-commons-vintage EXPO_PUBLIC_COMMONS_MAP_GROUP_SLUG=eagle-school EXPO_PUBLIC_COMMONS_PUBLIC_WEB_BASE_URL=http://${MAP_HOST}:3010 EXPO_PUBLIC_API_URL=http://${MAP_HOST}:8010 EXPO_PUBLIC_COMMONS_SHOPFRONT_BASE_URL=http://${MAP_HOST}:3010/shops npx --no-install expo start --dev-client --lan --clear
 ```
 
 For an Android map with its native key configured, also add
@@ -130,3 +138,17 @@ env EXPO_NO_DOTENV=1 EXPO_INCLUDE_DEV_CLIENT=true EXPO_PUBLIC_PILOT_COMMONS=true
 
 Production discovery still needs a public bounded marker endpoint. No map endpoint,
 Group, Place, Seed, commerce data, production deployment or checkout was changed here.
+
+## Prepared artifacts (2026-12-27)
+
+The existing iPad Debug device target compiled successfully with the Maps pod.
+The first link encountered a stale React Native prebuilt framework; selecting the
+SDK’s existing Debug archive repaired generated Pods cache without changing source
+or signing. Android compilation and platform JavaScript bundle checks are recorded
+in MaxR’s unit report. These are preparation checks, not device visual acceptance.
+
+Debug binaries still need the CTO-run Metro server when installed. JavaScript bundle
+validation artifacts under `/private/tmp/maxr-map-bundles/` use loopback demo URLs
+and are not an installable standalone device preview. Regenerate with the current
+desk network address before making any standalone demo build. No production app
+was replaced while devices were disconnected.
