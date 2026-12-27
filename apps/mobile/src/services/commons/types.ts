@@ -1,6 +1,7 @@
 import type { Leaf } from '@mixtape/core/types/leaf';
 
 export interface MakerShop { id: string; slug: string; title: string }
+export type PublicShop = Pick<MakerShop, 'slug' | 'title'>;
 export interface PreparedPhoto {
   uri: string;
   thumbnailUri: string;
@@ -31,7 +32,7 @@ export interface SessionPiece {
 }
 export interface Shopfront {
   header: { slug: string; name: string; tagline: string; banner_url: string | null };
-  place: { name: string; address?: string; hours?: string } | null;
+  place: { name: string; latitude: number | null; longitude: number | null; address?: string; hours?: string } | null;
   categories: { id: string | number; slug: string; name: string }[];
   placements: Placement[];
 }

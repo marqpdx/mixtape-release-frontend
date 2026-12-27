@@ -52,6 +52,7 @@ else
   export EXPO_INCLUDE_DEV_CLIENT="false"
   export EXPO_PUBLIC_INCLUDE_DEV_CLIENT="false"
   export EXPO_PUBLIC_PILOT_COMMONS="false"
+  export EXPO_PUBLIC_COMMONS_MAP_PREVIEW="false"
   export EXPO_PUBLIC_APP_ENV="production"
   export EXPO_PUBLIC_API_URL="https://api.crossroads.place"
   export EXPO_PUBLIC_LIVEWIRE_URL="https://chat.crossroads.place"
@@ -85,6 +86,7 @@ if [[ ! -d "$ANDROID_DIR" ]]; then
 fi
 
 node "$ROOT_DIR/plugins/withVoiceCapturePermission.js" "$ANDROID_DIR/app/src/main/AndroidManifest.xml"
+node "$ROOT_DIR/plugins/withCommonsAndroidMap.js" "$ANDROID_DIR/app/src/main/AndroidManifest.xml"
 
 cat > "$ANDROID_DIR/local.properties" <<EOF
 sdk.dir=$SDK_DIR

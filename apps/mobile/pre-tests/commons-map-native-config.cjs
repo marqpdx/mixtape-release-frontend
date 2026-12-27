@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict');
+const {configureAndroidMap}=require('../plugins/withCommonsAndroidMap');
+const manifest={manifest:{application:[{$:{'android:name':'.MainApplication'},'meta-data':[{$:{'android:name':'other.config','android:value':'keep'}}]}]}};
+assert.equal(configureAndroidMap(manifest),false);
+assert.equal(configureAndroidMap(manifest,'synthetic-map-test-key'),true);
+const once=JSON.stringify(manifest);assert.equal(configureAndroidMap(manifest),true);assert.equal(JSON.stringify(manifest),once);
+assert.equal(configureAndroidMap(manifest,'synthetic-map-test-key'),true);assert.equal(JSON.stringify(manifest),once);
+assert.equal(manifest.manifest.application[0]['meta-data'].find(x=>x.$['android:name']==='other.config').$['android:value'],'keep');
+console.log('PASS: Android map metadata is idempotent, retains existing configuration, and reports presence without printing credentials');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawnSync}=require('node:child_process');
+const file=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'maxr-map-config-')),'AndroidManifest.xml');
+fs.writeFileSync(file,'<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:name=".MainApplication"/></manifest>');
+const args=[path.resolve('plugins/withCommonsAndroidMap.js'),file];
+const env={...process.env,GOOGLE_MAPS_ANDROID_API_KEY:'',EXPO_PUBLIC_PILOT_COMMONS:'true',EXPO_PUBLIC_COMMONS_MAP_PREVIEW:'true',EXPO_PUBLIC_ANDROID_MAPS_CONFIGURED:'true'};
+const absent=spawnSync(process.execPath,args,{env,encoding:'utf8'});assert.equal(absent.status,1);assert.match(absent.stderr,/absent/);
+const present=spawnSync(process.execPath,args,{env:{...env,GOOGLE_MAPS_ANDROID_API_KEY:'synthetic-map-test-key'},encoding:'utf8'});
+assert.equal(present.status,0,present.stderr);assert.match(present.stdout,/present/);assert(!present.stdout.includes('synthetic-map-test-key'));
+console.log('PASS: native install helper refuses an enabled Android map without metadata, writes a supplied test value without logging it');

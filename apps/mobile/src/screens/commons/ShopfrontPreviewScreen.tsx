@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { PublicShop } from '../../services/commons/types';
 import { Image } from 'react-native';
 import PieceGallery from './PieceGallery';
 import { useQuery } from '@tanstack/react-query';
@@ -9,11 +10,16 @@ import { pieceLabel, priceLabel } from '../../services/commons/types';
 import { Action, Busy, Card, Copy, Failure, Heading, Screen, styles } from './ui';
 
 export default function ShopfrontPreviewScreen({ route }: NativeStackScreenProps<RootStackParamList, 'CommonsPreview'>) {
-  const { shop } = route.params;
+  return <ShopfrontContents shop={route.params.shop} preview />;
+}
+export function PublicShopfrontScreen({ route }: NativeStackScreenProps<RootStackParamList, 'CommonsShopfront'>) {
+  return <ShopfrontContents shop={route.params.shop} />;
+}
+function ShopfrontContents({ shop, preview = false }: { shop: PublicShop; preview?: boolean }) {
   const [category, setCategory] = useState<string | undefined>();
   const query = useQuery({ queryKey: ['commons', 'shopfront', shop.slug, category], queryFn: () => fetchShopfront(shop.slug, category) });
   return <Screen>
-    <Heading>Shopfront preview</Heading><Copy>This is a read-only view of what shoppers see.</Copy>
+    {preview && <><Heading>Shopfront preview</Heading><Copy>This is a read-only view of what shoppers see.</Copy></>}
     {query.isLoading && <Busy />}
     {query.error && <Failure message={makerError(query.error)} retry={() => void query.refetch()} />}
     {!query.error && query.data && <>

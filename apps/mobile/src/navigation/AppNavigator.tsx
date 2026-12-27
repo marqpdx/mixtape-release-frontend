@@ -9,7 +9,7 @@ import type { NavigatorScreenParams } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { config } from '../config/env';
-import type { MakerShop } from '../services/commons/types';
+import type { MakerShop, PublicShop } from '../services/commons/types';
 import { makerTheme } from '../screens/commons/theme';
 import { useAuthStore } from '../stores/authStore';
 import { useChatStore } from '../stores/chatStore';
@@ -50,6 +50,8 @@ export type MainTabParamList = {
 };
 
 export type RootStackParamList = {
+  CommonsExplore: undefined;
+  CommonsShopfront: { shop: PublicShop };
   CommonsMaker: undefined;
   CommonsPost: { shop: MakerShop; leafId?: string };
   CommonsToday: { shop: MakerShop };
@@ -248,6 +250,10 @@ export default function AppNavigator() {
       {isAuthenticated && !config.pilotCommons && <ChatStateManager />}
 
       <RootStack.Navigator key={config.pilotCommons ? `pilot-${accountId ?? "guest"}` : "standard"} screenOptions={{ headerShown: false }}>
+        {config.pilotCommons && config.commonsMapPreview && <>
+          <RootStack.Screen name="CommonsExplore" getComponent={() => require('../screens/commons/CommonsMapScreen').default} options={{ headerShown: true, title: 'Explore Portland', headerTintColor: makerTheme.colors.text }} />
+          <RootStack.Screen name="CommonsShopfront" getComponent={() => require('../screens/commons/ShopfrontPreviewScreen').PublicShopfrontScreen} options={{ headerShown: true, title: 'Shopfront', headerTintColor: makerTheme.colors.text }} />
+        </>}
         {!isAuthenticated ? (
           <RootStack.Screen name="Login">
             {() => <LoginScreen onLoginSuccess={() => {}} />}

@@ -1,0 +1,132 @@
+# Commons map first slice — local demo
+
+P-C1 visual preview: one vintage Shopfront plus Eagle School, which the CTO created
+in the existing demo database. The Group has no fixed address. Its marker uses the
+Elk Rock Island area anchor and says approximate; no Group/Place/address is written.
+The marker opens the Group's public home, not its member workspace.
+
+Map preview is gated by both EXPO_PUBLIC_PILOT_COMMONS=true and
+EXPO_PUBLIC_COMMONS_MAP_PREVIEW=true. Ordinary production navigation is unchanged.
+Anonymous map/Shopfront requests omit retained login tokens and cookies.
+
+## Sources and checks
+
+- Expo's installed SDK 54 map version: react-native-maps 1.20.1; archive integrity
+  checked against npm metadata. Apple Maps on iOS; Google Maps on Android.
+- Elk Rock visual anchor: https://www.openstreetmap.org/?mlat=45.4359072&mlon=-122.6484555
+  (Nominatim island centroid, checked 2026-12-27). This is not the Group's address.
+- Native map library: https://github.com/react-native-maps/react-native-maps/tree/v1.20.1
+
+From apps/mobile:
+
+```bash
+npx --no-install tsc --noEmit
+node pre-tests/commons-map-client.cjs
+node pre-tests/commons-map-native-config.cjs
+node pre-tests/commons-maker-client.cjs
+node pre-tests/commons-maker-catalog.cjs
+node pre-tests/commons-maker-ui.cjs
+node pre-tests/voice-capture-permission.cjs
+node pre-tests/android-release-target.cjs
+```
+
+Browser checks use inert native maps; they prove state/navigation, not tiles or
+physical-device visuals. With core already running, this optional check reads the
+actual two public destinations and makes no writes:
+
+```bash
+MAXR_LOCAL_MAP_CHECK=1 node pre-tests/commons-map-client.cjs
+```
+
+## CTO-run servers, shared by iPad and phone
+
+The iPad cannot use the Mac's loopback address over a normal USB build connection.
+Use the same local network for the devices and Mac. The Mac was 10.0.0.48 when
+checked; update that address if it changes. No environment file needs editing.
+
+In mixtape-release-core, stop the existing localhost-only server, then run:
+
+```bash
+env/bin/python app/manage.py runserver 0.0.0.0:8010 --settings=mixtape.settings.demo_seed_commons
+```
+
+This uses the existing guarded local demo settings/database and serves demo media.
+It neither reseeds nor resets data. Undo: Ctrl-C and restart on 127.0.0.1:8010.
+
+The supplied Group workspace is at port 3011 under /app/groups/eagle-school.
+Public Group homes belong to the Crossroads website on port 3010. In apps/crossroads:
+
+```bash
+env NEXT_PUBLIC_ROOT_API_URL=http://10.0.0.48:8010 npx --no-install next dev --hostname 0.0.0.0 --port 3010
+```
+
+Check http://10.0.0.48:3010/groups/eagle-school. Do not substitute the authenticated
+workspace URL. Undo: Ctrl-C; no source or database changes.
+
+In apps/mobile, start Metro explicitly (stop an old instance first):
+
+```bash
+env EXPO_NO_DOTENV=1 EXPO_INCLUDE_DEV_CLIENT=true EXPO_PUBLIC_INCLUDE_DEV_CLIENT=true EXPO_PUBLIC_APP_ENV=development EXPO_PUBLIC_PILOT_COMMONS=true EXPO_PUBLIC_COMMONS_MAP_PREVIEW=true EXPO_PUBLIC_COMMONS_MAP_SHOP_SLUG=demo-seed-commons-vintage EXPO_PUBLIC_COMMONS_MAP_GROUP_SLUG=eagle-school EXPO_PUBLIC_COMMONS_PUBLIC_WEB_BASE_URL=http://10.0.0.48:3010 EXPO_PUBLIC_API_URL=http://10.0.0.48:8010 EXPO_PUBLIC_COMMONS_SHOPFRONT_BASE_URL=http://10.0.0.48:3010/shops npx --no-install expo start --dev-client --lan --clear
+```
+
+For an Android map with its native key configured, also add
+EXPO_PUBLIC_ANDROID_MAPS_CONFIGURED=true to that command. This public boolean
+contains no credential. Without it Android offers the place list without loading
+Google Maps. iOS uses Apple Maps without the Google key.
+
+## Native builds
+
+The map adds a native module, so an old development binary needs rebuilding.
+Do not use a clean prebuild: preserve the existing native projects and signing.
+The existing iOS project is Mixtape; its development bundle ID differs from the
+store config. Keep that project’s existing identity/team. No certificate, account,
+Apple/Google console or provisioning changes are authorized by these batches.
+
+For iOS, from apps/mobile:
+
+```bash
+env EXPO_NO_DOTENV=1 EXPO_INCLUDE_DEV_CLIENT=true EXPO_PUBLIC_PILOT_COMMONS=true EXPO_PUBLIC_COMMONS_MAP_PREVIEW=true IOS_PUSH_NOTIFICATIONS_ENABLED=false pod install --project-directory=ios --no-repo-update
+```
+
+The Expo config declares local-network usage. When preserving an older generated
+Info.plist which lacks it, add NSLocalNetworkUsageDescription with the description
+from app.config.js before the development build. This is an Info.plist permission
+description, not an entitlement/signing change.
+
+Once Xcode recognizes the trusted, unlocked iPad (Developer Mode enabled if asked):
+
+```bash
+env EXPO_NO_DOTENV=1 EXPO_INCLUDE_DEV_CLIENT=true EXPO_PUBLIC_PILOT_COMMONS=true EXPO_PUBLIC_COMMONS_MAP_PREVIEW=true IOS_PUSH_NOTIFICATIONS_ENABLED=false npx --no-install expo run:ios --device --no-install --no-bundler
+```
+
+Select the physical iPad. Metro stays a CTO-run step. On a signing/provisioning error,
+stop and let the CTO resolve it in Xcode; do not change team/bundle ID or unregister
+anything. Simulator checks can use an available iPad simulator instead.
+
+For Android, authorize the USB-debugging prompt. A Google Maps Android key must be
+configured for com.mixtape.mobile and the development signing certificate before
+showing tiles. Do not put a credential in these notes. The build helper accepts an
+existing GOOGLE_MAPS_ANDROID_API_KEY process variable and writes native metadata
+without printing its value or changing signing. Existing native metadata is retained.
+Set EXPO_PUBLIC_ANDROID_MAPS_CONFIGURED=true only once that setup exists, then:
+
+```bash
+env EXPO_NO_DOTENV=1 EXPO_INCLUDE_DEV_CLIENT=true EXPO_PUBLIC_PILOT_COMMONS=true EXPO_PUBLIC_COMMONS_MAP_PREVIEW=true EXPO_PUBLIC_ANDROID_MAPS_CONFIGURED=true ORG_GRADLE_PROJECT_reactNativeArchitectures=arm64-v8a bash run_android_release_install.sh --debug
+```
+
+## Acceptance
+
+1. Open the local development client. Map is available without sign-in. It frames
+   the two destinations; no location/GPS permission is requested.
+2. Select the shop: real public address, image, Open Shopfront. Browse its gallery.
+3. Select Eagle School: approximate area/no fixed address, Open Group home launches
+   the public Crossroads page. No checkout or fake address.
+4. Check phone and iPad: visible markers, scrollable card, usable touch targets and
+   Show all places. Test page/network failures and return from the browser.
+5. Signed-in pilot users can reach Notebook and Counter; ordinary mode retains the
+   normal app. Empty/partial public data gives explicit retry, not invented entries.
+6. Restore everyday Android production with ./run_android_release_install.sh with
+   no flags. Pilot and map preview turn off; check real Seeds and voice recording.
+
+Production discovery still needs a public bounded marker endpoint. No map endpoint,
+Group, Place, Seed, commerce data, production deployment or checkout was changed here.

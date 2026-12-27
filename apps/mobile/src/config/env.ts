@@ -30,6 +30,11 @@ if (typeof process !== 'undefined' && process.env) {
 }
 
 export const config = {
+  commonsMapPreview: process.env.EXPO_PUBLIC_COMMONS_MAP_PREVIEW === 'true',
+  commonsMapShopSlug: process.env.EXPO_PUBLIC_COMMONS_MAP_SHOP_SLUG || 'demo-seed-commons-vintage',
+  commonsMapGroupSlug: process.env.EXPO_PUBLIC_COMMONS_MAP_GROUP_SLUG || '',
+  commonsPublicWebBaseUrl: process.env.EXPO_PUBLIC_COMMONS_PUBLIC_WEB_BASE_URL || 'https://www.crossroads.place',
+  androidMapsConfigured: process.env.EXPO_PUBLIC_ANDROID_MAPS_CONFIGURED === 'true',
   commonsShopfrontBaseUrl: process.env.EXPO_PUBLIC_COMMONS_SHOPFRONT_BASE_URL || '',
   pilotCommons: process.env.EXPO_PUBLIC_PILOT_COMMONS === 'true',
   apiUrl: process.env.EXPO_PUBLIC_API_URL || 'http://10.0.2.2:8010',

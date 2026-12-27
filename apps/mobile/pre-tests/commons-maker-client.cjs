@@ -22,6 +22,7 @@ function load(file,imports,development=false){const module={exports:{}};const co
  const leaf={id:'piece-1',body_text:'A piece\nDescription',published_at:null};
  const api=load('src/services/commons/commonsApi.ts',{
   './media':{normalizeLeaf:x=>x,normalizeShopfront:x=>x},
+  './publicApi':{publicCommonsGet:async(url,params)=>{requests.push({method:'PUBLIC_GET',url,params});return{header:{name:'Shop'},placements:[]};}},
   '@mixtape/api/lib/axiosInstance':{axiosInstance:{get:async url=>{requests.push({method:'GET',url});return {data:url.includes('/leaves/')?{...leaf,published_at:published?'now':null}:{header:{name:'Shop'},placements:[]}};},post:async(url,data)=>{requests.push({method:'POST',url,data});if(url.endsWith('/publish')){published=true;return{data:{...leaf,published_at:'now'}};}if(url.endsWith('/placements/create'))return{data:[{id:'appearance',status:'active',leaf:{...leaf,published_at:'now'}}]};if(url.endsWith('upload-image'))return{data:{id:'image-1'}};return{data:leaf};}}},
   '@mixtape/api/clients/group/groupApi':{fetchUserGroups:async()=>[{id:'s',title:'Shop',slug:'shop',user_roles:['owner']},{id:'not-admin',user_roles:['member']}]},
  });

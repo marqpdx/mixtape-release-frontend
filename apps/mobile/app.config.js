@@ -50,6 +50,7 @@ module.exports = {
       bundleIdentifier: "place.crossroads.mixtape",
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
+        NSLocalNetworkUsageDescription: 'Mixtape connects to your local development server for testing.',
         NSMicrophoneUsageDescription:
           "Mixtape uses your microphone so you can capture voice Seeds.",
       },
@@ -82,6 +83,7 @@ module.exports = {
       ...(androidPushEnabled || iosPushEnabled ? [notificationsPlugin] : []),
       ...(iosPushEnabled ? [] : [withNoPushEntitlements]),
       './plugins/withVoiceCapturePermission',
+      './plugins/withCommonsAndroidMap',
     ],
     extra: {
       eas: {

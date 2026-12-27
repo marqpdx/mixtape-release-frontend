@@ -100,6 +100,7 @@ export default function NotebookScreen({ navigation }: NotebookScreenProps) {
         />
       </View>
 
+      {config.pilotCommons && config.commonsMapPreview && <Button title="Explore Portland" color={makerTheme.colors.action} onPress={() => navigation.getParent<NativeStackNavigationProp<RootStackParamList>>()?.navigate('CommonsExplore')} />}
       {config.pilotCommons && <Button title="Counter" color={makerTheme.colors.action} onPress={() => navigation.getParent<NativeStackNavigationProp<RootStackParamList>>()?.navigate('CommonsMaker')} />}
       <SeedNotebook
         keyboardVerticalOffset={0}

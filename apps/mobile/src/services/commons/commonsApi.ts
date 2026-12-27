@@ -1,6 +1,7 @@
 import { axiosInstance } from '@mixtape/api/lib/axiosInstance';
 import { fetchUserGroups } from '@mixtape/api/clients/group/groupApi';
 import { normalizeLeaf, normalizeShopfront } from './media';
+import { publicCommonsGet } from './publicApi';
 import type { CatalogLeaf, CatalogPage, CatalogState, ImageInput, MakerLeaf, MakerShop, Placement, PlacementSummary, PreparedPhoto, Shopfront } from './types';
 
 export const commonsKeys = {
@@ -97,9 +98,7 @@ export async function reschedulePiece(id: string, when: string): Promise<Placeme
   return (await axiosInstance.patch<PlacementSummary>(`/api/writing/placements/${encodeURIComponent(id)}`, { scheduled_for: when })).data;
 }
 export async function fetchShopfront(slug: string, category?: string): Promise<Shopfront> {
-  return normalizeShopfront((await axiosInstance.get<Shopfront>(`/api/commons/shopfronts/${encodeURIComponent(slug)}`, {
-    params: category ? { category } : undefined,
-  })).data);
+  return normalizeShopfront(await publicCommonsGet<Shopfront>(`/api/commons/shopfronts/${encodeURIComponent(slug)}`, category ? { category } : undefined));
 }
 export function makerError(error: unknown): string {
   if (error instanceof Error) return error.message;

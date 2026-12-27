@@ -52,7 +52,7 @@ function load(file,imports){const m={exports:{}};new Function('module','exports'
   },
   patch:async(url,data)=>{requests.push({method:'PATCH',url,data});storedWhen=data.scheduled_for;return {data:{...pending[0],scheduled_for:storedWhen}};},
  };
- const api=load('src/services/commons/commonsApi.ts',{'./media':media,'@mixtape/api/lib/axiosInstance':{axiosInstance:axios},'@mixtape/api/clients/group/groupApi':{fetchUserGroups:async()=>[{id:'s',user_roles:['steward'],slug:'shop',title:'Shop'},{id:'no',user_roles:['member']}]}});
+ const api=load('src/services/commons/commonsApi.ts',{'./publicApi':{},'./media':media,'@mixtape/api/lib/axiosInstance':{axiosInstance:axios},'@mixtape/api/clients/group/groupApi':{fetchUserGroups:async()=>[{id:'s',user_roles:['steward'],slug:'shop',title:'Shop'},{id:'no',user_roles:['member']}]}});
  assert.equal((await api.fetchMakerShops()).length,1);
  assert.equal(api.nextCatalogPage('https://foreign.invalid/x?page=2'),2);assert.equal(api.nextCatalogPage('?page=0'),undefined);assert.equal(api.nextCatalogPage(null),undefined);
  const shop={id:'s',slug:'shop slug',title:'Shop'},when='2099-01-05T18:00:00Z';
