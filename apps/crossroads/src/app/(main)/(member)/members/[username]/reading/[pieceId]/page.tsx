@@ -1,5 +1,6 @@
-import type { PublicWritingPiece } from "@mixtape/api/clients/public/publicApi";
-import { notFound } from "next/navigation";
+import { fetchAnonymousMemberWriting, publicWritingPath, type PublicWritingPiece } from "@mixtape/api/clients/public/publicApi";
+import { buildApiUrl } from "@mixtape/api/lib/axiosInstance";
+import { notFound, redirect } from "next/navigation";
 import { PieceBody } from "@/app/(main)/(group-landing)/groups/[slug]/reading/[articleSlug]/PieceBody";
 
 export default async function MemberReadingPage({
@@ -7,12 +8,17 @@ export default async function MemberReadingPage({
 }: {
   params: Promise<{ username: string; pieceId: string }>;
 }) {
-  const { username, pieceId } = await params;
-  const baseUrl = process.env.NEXT_PUBLIC_ROOT_API_URL ?? "";
+  const { username, pieceId: slugOrLegacyId } = await params;
+  const catalog = await fetchAnonymousMemberWriting(username);
+  const entry = catalog?.find(piece => !piece.sponsor_group && piece.slug === slugOrLegacyId)
+    ?? catalog?.find(piece => piece.id === slugOrLegacyId);
+  if (!entry) notFound();
+  if (entry.sponsor_group || entry.slug !== slugOrLegacyId) redirect(publicWritingPath(username, entry));
+
   const query = new URLSearchParams({ owner: username });
   const response = await fetch(
-    `${baseUrl}/api/public/sites/writing/${encodeURIComponent(pieceId)}?${query}`,
-    { cache: "no-store" },
+    buildApiUrl(`/api/public/sites/writing/${encodeURIComponent(entry.id)}?${query}`),
+    { credentials: "omit", cache: "no-store" },
   );
   if (response.status === 404) notFound();
   if (!response.ok) throw new Error("Could not load the published piece.");

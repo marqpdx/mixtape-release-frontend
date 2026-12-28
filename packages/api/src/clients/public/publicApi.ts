@@ -3,7 +3,7 @@
 // Lean public API client for anonymous + logged-in reader surface.
 // These endpoints never require authentication.
 
-import { axiosInstance } from "@mixtape/api/lib/axiosInstance";
+import { axiosInstance, buildApiUrl } from "@mixtape/api/lib/axiosInstance";
 
 // --- Types ---
 
@@ -321,6 +321,28 @@ export async function fetchPublicMemberWriting(
     `/api/public/members/${username}/writing`
   );
   return response.data;
+}
+
+/** Check what a reader can open without a signed-in session. */
+export async function fetchAnonymousMemberWriting(
+  username: string,
+  signal?: AbortSignal,
+): Promise<PublicLibraryPiece[] | null> {
+  const response = await fetch(buildApiUrl(`/api/public/members/${encodeURIComponent(username)}/writing`), {
+    credentials: "omit",
+    cache: "no-store",
+    signal,
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error("Could not load public writing.");
+  return response.json();
+}
+
+export function publicWritingPath(username: string, piece: { slug: string; sponsor_group: { slug: string } | null }): string {
+  const slug = encodeURIComponent(piece.slug);
+  return piece.sponsor_group
+    ? `/groups/${encodeURIComponent(piece.sponsor_group.slug)}/reading/${slug}`
+    : `/members/${encodeURIComponent(username)}/reading/${slug}`;
 }
 
 export async function fetchPublicGroupWriting(

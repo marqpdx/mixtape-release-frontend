@@ -56,6 +56,7 @@ import UniversalDataTable from "@components/common/UniversalDataTable";
 import { formatDistanceToNow } from "date-fns";
 import { useWriting, useWritingMutations } from "@hooks/useWriting";
 import { useGroupWelcomePin, useUserGroups } from "@mixtape/api/hooks/groups/useGroups";
+import { fetchAnonymousMemberWriting, publicWritingPath } from "@mixtape/api/clients/public/publicApi";
 import { FlattenedPlacement, WorkingDocument } from "@mixtape/core/types/writingTypes";
 import { getBestEmblemUrl } from "@mixtape/core/types/emblemTypes";
 import { postsColumns } from "../groups/tabs/columns/postsColumns";
@@ -368,6 +369,15 @@ export default function WritingListWrapper({
   const draftsLoading = draftQueryLoading || (activeTab === "drafts" && draftSearch !== searchFilter.trim());
   const { deleteDraft } = useWritingMutations(sponsor.type, sponsor.slug);
   const { groups: userGroups = [] } = useUserGroups();
+  const { data: publicWriting } = useQuery({
+    queryKey: ["writing", "anonymous-member-catalog", sponsor.slug],
+    queryFn: ({ signal }) => fetchAnonymousMemberWriting(sponsor.slug, signal),
+    enabled: sponsor.type === "member" && !!sponsor.slug,
+  });
+  const publicWritingById = useMemo(
+    () => new Map((publicWriting ?? []).map(piece => [piece.id, piece])),
+    [publicWriting],
+  );
   const groupSlugForWelcomePin = sponsor.type === "group" ? sponsor.slug : null;
   const { pin: welcomePin } = useGroupWelcomePin(groupSlugForWelcomePin);
   const welcomePinnedPieceId = welcomePin?.piece?.id || null;
@@ -560,18 +570,17 @@ export default function WritingListWrapper({
 
 
   const placementsWithReader = typedPlacements.map((placement) => {
-    if (placement.piece_status !== "published" || !["public", "unlisted"].includes(placement.visibility)) {
-      return placement;
-    }
+    if (placement.piece_status !== "published") return placement;
 
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://www.crossroads.place";
-    const groupSlug = sponsor.type === "group"
-      ? sponsor.slug
-      : groupById.get(placement.sponsor_object_id ?? "")?.slug;
-    const path = groupSlug
-      ? `/groups/${encodeURIComponent(groupSlug)}/reading/${encodeURIComponent(placement.piece_slug)}`
-      : `/members/${encodeURIComponent(sponsor.slug)}/reading/${encodeURIComponent(placement.piece_id)}`;
+    if (sponsor.type === "member") {
+      const publicPiece = publicWritingById.get(placement.piece_id);
+      if (!publicPiece) return placement;
+      return { ...placement, public_read_url: new URL(publicWritingPath(sponsor.slug, publicPiece), siteUrl).href };
+    }
 
+    if (!["public", "unlisted"].includes(placement.visibility)) return placement;
+    const path = publicWritingPath("", { slug: placement.piece_slug, sponsor_group: sponsor });
     return { ...placement, public_read_url: new URL(path, siteUrl).href };
   });
 
