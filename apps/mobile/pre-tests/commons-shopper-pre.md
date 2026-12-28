@@ -61,7 +61,8 @@ running as a separate environment. Proposed names are `demo.crossroads.place` an
 `demo-api.crossroads.place`; neither has been registered or deployed here.
 
 - Separate API process/settings with DEBUG disabled, its own allowed hosts and
-  origin-scoped CORS/CSRF. Do not deploy the laptop-only demo_seed_commons profile.
+  origin-scoped CORS/CSRF, distinct signing secrets and host-only demo cookies.
+  Do not deploy the laptop-only demo_seed_commons profile or reuse production env files.
 - Separate PostgreSQL database and database role. The role has access only to demo
   data; no production database credential is available to the demo process.
 - Dedicated filesystem volume outside production Stash, or a separate media
