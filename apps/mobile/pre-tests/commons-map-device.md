@@ -82,15 +82,17 @@ In apps/mobile, start Metro explicitly (stop an old instance first):
 env EXPO_NO_DOTENV=1 EXPO_INCLUDE_DEV_CLIENT=true EXPO_PUBLIC_INCLUDE_DEV_CLIENT=true EXPO_PUBLIC_APP_ENV=development EXPO_PUBLIC_PILOT_COMMONS=true EXPO_PUBLIC_COMMONS_MAP_PREVIEW=true EXPO_PUBLIC_COMMONS_MAP_SHOP_SLUG=demo-seed-commons-vintage EXPO_PUBLIC_COMMONS_MAP_GROUP_SLUG=eagle-school EXPO_PUBLIC_COMMONS_PUBLIC_WEB_BASE_URL=http://${MAP_HOST}:3010 EXPO_PUBLIC_API_URL=http://${MAP_HOST}:8010 EXPO_PUBLIC_COMMONS_SHOPFRONT_BASE_URL=http://${MAP_HOST}:3010/shops npx --no-install expo start --dev-client --lan --clear
 ```
 
-Demo photos can come from the existing local SeaweedFS S3 service on port 9000,
-separate from Django on 8010. If stopped, the CTO runs `docker start seaweedfs`
-(undo: `docker stop seaweedfs`); do not reseed/reset the DB to fix connectivity.
-Keep returned signed image URLs intact rather than rewriting their host or port.
+The API must run with `--settings=mixtape.settings.demo_seed_commons`, not just
+`runserver 0.0.0.0:8010`. Demo photos live in the dedicated filesystem and should
+return `/demo_seed_media/` paths served by the same API. If the response instead
+contains S3 links on port 9000, correct the API settings and restart it; starting
+SeaweedFS or forwarding its port does not recover filesystem-owned demo photos.
+Do not rewrite signed image URLs or reseed/reset the DB to fix this mismatch.
 
 The old EXPO_PUBLIC_ANDROID_MAPS_CONFIGURED flag is no longer needed.
 For an Android USB-only check, run `adb reverse tcp:8081 tcp:8081`,
-`adb reverse tcp:8010 tcp:8010`, `adb reverse tcp:3010 tcp:3010`,
-and `adb reverse tcp:9000 tcp:9000` for demo images.
+`adb reverse tcp:8010 tcp:8010`, and `adb reverse tcp:3010 tcp:3010`.
+The correctly configured demo API serves photos through the 8010 forward too.
 Use MAP_HOST=127.0.0.1 for the mobile command, change --lan to --localhost,
 and press `a`. The website's own API URL must remain reachable from the Mac.
 Reapply forwards after disconnecting USB/restarting ADB. iPad still uses LAN.
