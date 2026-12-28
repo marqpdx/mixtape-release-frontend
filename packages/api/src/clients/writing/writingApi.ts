@@ -106,6 +106,16 @@ export async function unpublishPiece(pieceId: string) {
   return res.data;
 }
 
+export async function archivePiece(pieceId: string) {
+  const res = await axiosInstance.post(`/api/writing/pieces/${pieceId}/archive`);
+  return res.data;
+}
+
+export async function restorePiece(pieceId: string) {
+  const res = await axiosInstance.post(`/api/writing/pieces/${pieceId}/restore`);
+  return res.data;
+}
+
 /**
  * Fetch placements for a sponsor (group or member)
  */
@@ -146,7 +156,8 @@ export async function fetchDrafts(
   sponsorSlug: string,
   filter?: 'all' | 'solo' | 'collab',
   search = '',
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  status?: 'archived'
 ): Promise<WorkingDocument[]> {
   // Backend expects: my | shared | all
   const backendFilter =
@@ -160,6 +171,7 @@ export async function fetchDrafts(
       sponsor_slug: sponsorSlug,
       filter: backendFilter,
       ...(search ? { search } : {}),
+      ...(status ? { status } : {}),
     },
     signal,
   });

@@ -40,6 +40,8 @@ import {
   IconClock,
   IconEdit,
   IconArticle,
+  IconArchive,
+  IconArchiveOff,
   IconFileText,
   IconUsersGroup,
   IconUser,
@@ -304,7 +306,7 @@ export default function WritingListWrapper({
   // Save tab to localStorage when it changes
   const handleTabChange = useCallback((value: string) => {
     setActiveTab(value);
-    if (typeof window !== "undefined") {
+    if (value !== "archived" && typeof window !== "undefined") {
       try {
         window.localStorage.setItem("writing_active_tab", value);
       } catch (error) {
@@ -367,7 +369,19 @@ export default function WritingListWrapper({
     refetch,
   } = useWriting(sponsor.type, sponsor.slug, activeTab === "drafts" ? draftSearch : "");
   const draftsLoading = draftQueryLoading || (activeTab === "drafts" && draftSearch !== searchFilter.trim());
-  const { deleteDraft } = useWritingMutations(sponsor.type, sponsor.slug);
+  const { deleteDraft, archivePiece, restorePiece } = useWritingMutations(sponsor.type, sponsor.slug);
+
+  // Archived drafts are fetched only while their tab is open.
+  const {
+    data: archived,
+    isLoading: archivedLoading,
+    error: archivedError,
+    refetch: refetchArchived,
+  } = useQuery<WorkingDocument[]>({
+    queryKey: ["writing", "archived", sponsor.type, sponsor.slug, draftSearch],
+    queryFn: ({ signal }) => writingApi.fetchDrafts(sponsor.type, sponsor.slug, "all", draftSearch, signal, "archived"),
+    enabled: activeTab === "archived" && !!sponsor.slug,
+  });
   const { groups: userGroups = [] } = useUserGroups();
   const { data: publicWriting } = useQuery({
     queryKey: ["writing", "anonymous-member-catalog", sponsor.slug],
@@ -616,6 +630,14 @@ export default function WritingListWrapper({
       return new Date(b.last_saved_at).getTime() - new Date(a.last_saved_at).getTime();
     });
 
+  const archiveAction = {
+    label: "Move to Archive",
+    icon: <IconArchive size={16} />,
+    onClick: ((draft: WorkingDocument) => archivePiece.mutate(draft.piece.id)) as any, // eslint-disable-line @typescript-eslint/no-explicit-any
+    variant: "ghost" as const,
+    colorScheme: "gray",
+  };
+
   // Custom renderers for drafts
   const renderDraftTitle = (draft: WorkingDocument) => {
     const displayTitle = draft.title || "Untitled Draft";
@@ -647,7 +669,7 @@ export default function WritingListWrapper({
         </Text>
 
         <Badge size="sm" bg={badgeBg} color={badgeColor} px={2} py={1} rounded="full">
-          Draft
+          {activeTab === "archived" ? "Archived" : "Draft"}
         </Badge>
         {draft.draft_content_mismatch && (
           <Tooltip content="Draft content is saved, but its WritingPiece is marked empty." portalled={false}>
@@ -1085,6 +1107,11 @@ export default function WritingListWrapper({
             <IconFileText size={16} />
             Drafts ({processedDrafts.length})
           </Tabs.Trigger>
+          <Box className="wlw-archive-separator" aria-hidden="true" alignSelf="center" h="1.25rem" w="1px" mx={2} bg="border.emphasized" />
+          <Tabs.Trigger value="archived">
+            <IconArchive size={16} />
+            Archived{archived ? ` (${archived.length})` : ""}
+          </Tabs.Trigger>
           <Tabs.Indicator />
         </Tabs.List>
 
@@ -1100,14 +1127,14 @@ export default function WritingListWrapper({
           <HStack>
             <IconSearch size={16} color="gray" />
             <Input
-              placeholder={activeTab === "drafts" ? "Search drafts..." : "Search published..."}
+              placeholder={activeTab === "published" ? "Search published..." : activeTab === "drafts" ? "Search drafts..." : "Search archived..."}
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value)}
               variant="subtle"
             />
           </HStack>
 
-          <Box display="flex" justifyContent="flex-end" minW={0}>
+          <Box display={activeTab === "archived" ? "none" : "flex"} justifyContent="flex-end" minW={0}>
             <HStack gap={3} wrap="wrap" justify="flex-end" w="full">
               <DraftFilterToolbar
                 showSolo={showSolo}
@@ -1531,7 +1558,51 @@ export default function WritingListWrapper({
           ) : null}
         </Tabs.Content>
 
+        <Tabs.Content value="archived" className="wlw-archived-content">
+          {(archivePiece.error || restorePiece.error) && (
+            <Text role="alert" color="red.500" mb={3}>{(restorePiece.error || archivePiece.error)?.message}</Text>
+          )}
+          {archivedError ? (
+            <Box role="alert">
+              <Text color="red.500" mb={3}>Could not load archived drafts. Please try again.</Text>
+              <Button onClick={() => void refetchArchived()}>Try again</Button>
+            </Box>
+          ) : (
+            <UniversalDataTable<WorkingDocument>
+              data={archived ?? []}
+              title=""
+              isLoading={archivedLoading}
+              emptyStateMessage="Nothing archived"
+              emptyStateSubtitle="Drafts you move to the Archive appear here"
+              actions={[
+                {
+                  label: "Restore to Drafts",
+                  icon: <IconArchiveOff size={16} />,
+                  onClick: ((draft: WorkingDocument) => restorePiece.mutate(draft.piece.id)) as any, // eslint-disable-line @typescript-eslint/no-explicit-any
+                  variant: "ghost",
+                  colorScheme: "green",
+                },
+                {
+                  label: "Delete Draft",
+                  icon: <IconTrash size={16} />,
+                  onClick: handleDeleteDraft as any, // eslint-disable-line @typescript-eslint/no-explicit-any
+                  variant: "ghost",
+                  colorScheme: "red",
+                },
+              ]}
+              showCreateButton={false}
+              canEdit={() => false}
+              canView={() => false}
+              renderTitle={renderDraftTitle}
+              renderDescription={renderDraftDescription}
+              renderMetadata={renderDraftMetadata}
+              defaultSort={{ field: "item_info", order: "desc" }}
+            />
+          )}
+        </Tabs.Content>
+
         <Tabs.Content value="drafts" className="wrl-drafts-content">
+          {archivePiece.error && <Text role="alert" color="red.500" mb={3}>{archivePiece.error.message}</Text>}
           {draftsLoading ? (
             <Text role="status" color={textSecondary}>Loading drafts...</Text>
           ) : draftsError ? (
@@ -1567,6 +1638,7 @@ export default function WritingListWrapper({
                   variant: "ghost",
                   colorScheme: "green",
                 },
+                archiveAction,
                 {
                   label: "Delete Draft",
                   icon: <IconTrash size={16} />,
@@ -1622,6 +1694,7 @@ export default function WritingListWrapper({
                           )}
                           actions={[
                             { label: "Edit Draft", icon: <IconEdit size={16} />, onClick: handleDraftClick as any, variant: "ghost", colorScheme: "green" }, // eslint-disable-line @typescript-eslint/no-explicit-any
+                            archiveAction,
                             { label: "Delete Draft", icon: <IconTrash size={16} />, onClick: handleDeleteDraft as any, variant: "ghost", colorScheme: "red" }, // eslint-disable-line @typescript-eslint/no-explicit-any
                           ]}
                           onRowClick={handleDraftClick as any} // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -1695,6 +1768,7 @@ export default function WritingListWrapper({
                               variant: "ghost",
                               colorScheme: "green",
                             },
+                                        archiveAction,
                                         {
                               label: "Delete Draft",
                               icon: <IconTrash size={16} />,
@@ -1753,6 +1827,7 @@ export default function WritingListWrapper({
                         variant: "ghost" as const,
                         colorScheme: "blue",
                       }] : []),
+                      archiveAction,
                       {
                         label: "Delete Draft",
                         icon: <IconTrash size={16} />,
@@ -1822,6 +1897,7 @@ export default function WritingListWrapper({
                               variant: "ghost",
                               colorScheme: "green",
                             },
+                                        archiveAction,
                                         {
                               label: "Delete Draft",
                               icon: <IconTrash size={16} />,

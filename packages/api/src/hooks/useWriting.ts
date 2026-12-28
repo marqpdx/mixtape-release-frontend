@@ -267,7 +267,25 @@ export function useWritingMutations(sponsorType: 'group' | 'member', sponsorSlug
       queryClient.invalidateQueries({
         queryKey: ['writing', 'drafts', sponsorType, sponsorSlug],
       });
+      queryClient.invalidateQueries({
+        queryKey: ['writing', 'archived', sponsorType, sponsorSlug],
+      });
     },
+  });
+
+  const invalidateDraftsAndArchive = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: ['writing', 'drafts', sponsorType, sponsorSlug] }),
+    queryClient.invalidateQueries({ queryKey: ['writing', 'archived', sponsorType, sponsorSlug] }),
+  ]);
+
+  const archivePiece = useMutation({
+    mutationFn: (pieceId: string) => writingApi.archivePiece(pieceId),
+    onSuccess: invalidateDraftsAndArchive,
+  });
+
+  const restorePiece = useMutation({
+    mutationFn: (pieceId: string) => writingApi.restorePiece(pieceId),
+    onSuccess: invalidateDraftsAndArchive,
   });
 
   /**
@@ -337,6 +355,8 @@ export function useWritingMutations(sponsorType: 'group' | 'member', sponsorSlug
 
   return {
     deleteDraft,
+    archivePiece,
+    restorePiece,
     publishPiece,
     publishAndPlace,
     unpublishPiece,
