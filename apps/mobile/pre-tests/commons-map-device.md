@@ -11,11 +11,16 @@ Anonymous map/Shopfront requests omit retained login tokens and cookies.
 
 ## Sources and checks
 
-- Expo's installed SDK 54 map version: react-native-maps 1.20.1; archive integrity
-  checked against npm metadata. Apple Maps on iOS; Google Maps on Android.
+- MapLibre React Native 11.5.2: Expo >=54, React Native >=0.80, new architecture.
+  Compatible with this app's Expo 54 / RN 0.81.5; archive SHA512 verified against npm.
+  Both platforms use MapLibre with OSM raster tiles for the local preview, no Google key.
 - Elk Rock visual anchor: https://www.openstreetmap.org/?mlat=45.4359072&mlon=-122.6484555
   (Nominatim island centroid, checked 2026-12-27). This is not the Group's address.
-- Native map library: https://github.com/react-native-maps/react-native-maps/tree/v1.20.1
+- Native map library: https://maplibre.org/maplibre-react-native/docs/setup/expo/
+- Interactive preview tile policy: https://operations.osmfoundation.org/policies/tiles/
+  Visible attribution stays above the selection card. Requests identify Crossroads,
+  use native HTTP caching and make no offline/prefetch downloads. Production tile
+  hosting remains open; this is not a production service availability commitment.
 
 From apps/mobile:
 
@@ -77,10 +82,16 @@ In apps/mobile, start Metro explicitly (stop an old instance first):
 env EXPO_NO_DOTENV=1 EXPO_INCLUDE_DEV_CLIENT=true EXPO_PUBLIC_INCLUDE_DEV_CLIENT=true EXPO_PUBLIC_APP_ENV=development EXPO_PUBLIC_PILOT_COMMONS=true EXPO_PUBLIC_COMMONS_MAP_PREVIEW=true EXPO_PUBLIC_COMMONS_MAP_SHOP_SLUG=demo-seed-commons-vintage EXPO_PUBLIC_COMMONS_MAP_GROUP_SLUG=eagle-school EXPO_PUBLIC_COMMONS_PUBLIC_WEB_BASE_URL=http://${MAP_HOST}:3010 EXPO_PUBLIC_API_URL=http://${MAP_HOST}:8010 EXPO_PUBLIC_COMMONS_SHOPFRONT_BASE_URL=http://${MAP_HOST}:3010/shops npx --no-install expo start --dev-client --lan --clear
 ```
 
-For an Android map with its native key configured, also add
-EXPO_PUBLIC_ANDROID_MAPS_CONFIGURED=true to that command. This public boolean
-contains no credential. Without it Android offers the place list without loading
-Google Maps. iOS uses Apple Maps without the Google key.
+The old EXPO_PUBLIC_ANDROID_MAPS_CONFIGURED flag is no longer needed.
+For an Android USB-only check, run `adb reverse tcp:8081 tcp:8081`,
+`adb reverse tcp:8010 tcp:8010`, and `adb reverse tcp:3010 tcp:3010`.
+Use MAP_HOST=127.0.0.1 for the mobile command, change --lan to --localhost,
+and press `a`. The website's own API URL must remain reachable from the Mac.
+Reapply forwards after disconnecting USB/restarting ADB. iPad still uses LAN.
+The flags belong to the Metro command: passing them only to Gradle does not
+configure the JavaScript Metro serves. Check logs for the local API base.
+Add EXPO_PUBLIC_ENABLE_PUSH_REGISTRATION=false to suppress demo token registration
+and EXPO_PUBLIC_LIVEWIRE_URL=http://${MAP_HOST}:5001 to avoid the production chat default.
 
 ## Native builds
 
@@ -95,6 +106,11 @@ For iOS, from apps/mobile:
 ```bash
 env EXPO_NO_DOTENV=1 EXPO_INCLUDE_DEV_CLIENT=true EXPO_PUBLIC_PILOT_COMMONS=true EXPO_PUBLIC_COMMONS_MAP_PREVIEW=true IOS_PUSH_NOTIFICATIONS_ENABLED=false pod install --project-directory=ios --no-repo-update
 ```
+
+With a preserved native iOS project, add `$MLRN.post_install(installer)` immediately
+inside the Podfile's `post_install do |installer|` block before running pod install.
+The MapLibre Expo config plugin maintains the same hook for future prebuilds.
+Do not use a clean prebuild to apply it.
 
 The Expo config declares local-network usage. When preserving an older generated
 Info.plist which lacks it, add NSLocalNetworkUsageDescription with the description
@@ -111,15 +127,11 @@ Select the physical iPad. Metro stays a CTO-run step. On a signing/provisioning 
 stop and let the CTO resolve it in Xcode; do not change team/bundle ID or unregister
 anything. Simulator checks can use an available iPad simulator instead.
 
-For Android, authorize the USB-debugging prompt. A Google Maps Android key must be
-configured for com.mixtape.mobile and the development signing certificate before
-showing tiles. Do not put a credential in these notes. The build helper accepts an
-existing GOOGLE_MAPS_ANDROID_API_KEY process variable and writes native metadata
-without printing its value or changing signing. Existing native metadata is retained.
-Set EXPO_PUBLIC_ANDROID_MAPS_CONFIGURED=true only once that setup exists, then:
+For Android, authorize the USB-debugging prompt. No Google Maps credential or
+console setup is needed. The existing install script builds the MapLibre dependency:
 
 ```bash
-env EXPO_NO_DOTENV=1 EXPO_INCLUDE_DEV_CLIENT=true EXPO_PUBLIC_PILOT_COMMONS=true EXPO_PUBLIC_COMMONS_MAP_PREVIEW=true EXPO_PUBLIC_ANDROID_MAPS_CONFIGURED=true ORG_GRADLE_PROJECT_reactNativeArchitectures=arm64-v8a bash run_android_release_install.sh --debug
+env EXPO_NO_DOTENV=1 EXPO_INCLUDE_DEV_CLIENT=true EXPO_PUBLIC_INCLUDE_DEV_CLIENT=true EXPO_PUBLIC_PILOT_COMMONS=true EXPO_PUBLIC_COMMONS_MAP_PREVIEW=true ORG_GRADLE_PROJECT_reactNativeArchitectures=arm64-v8a bash run_android_release_install.sh --debug
 ```
 
 ## Acceptance
@@ -129,8 +141,12 @@ env EXPO_NO_DOTENV=1 EXPO_INCLUDE_DEV_CLIENT=true EXPO_PUBLIC_PILOT_COMMONS=true
 2. Select the shop: real public address, image, Open Shopfront. Browse its gallery.
 3. Select Eagle School: approximate area/no fixed address, Open Group home launches
    the public Crossroads page. No checkout or fake address.
-4. Check phone and iPad: visible markers, scrollable card, usable touch targets and
-   Show all places. Test page/network failures and return from the browser.
+4. Check phone and iPad: OSM streets/labels, visible markers, scrollable card, usable
+   touch targets, Show all places and visible © OpenStreetMap contributors attribution
+   above the card. Test imagery/page/network failures and return from the browser.
+   MapLibre uses HTTP caching; inspect actual OSM requests for the Crossroads
+   User-Agent and caching before accepting the native tile integration. No offline
+   download or headless pan/zoom checks against the public OSM tile service.
 5. Signed-in pilot users can reach Notebook and Counter; ordinary mode retains the
    normal app. Empty/partial public data gives explicit retry, not invented entries.
 6. Restore everyday Android production with ./run_android_release_install.sh with
@@ -141,7 +157,8 @@ Group, Place, Seed, commerce data, production deployment or checkout was changed
 
 ## Prepared artifacts (2026-12-27)
 
-The existing iPad Debug device target compiled successfully with the Maps pod.
+The earlier iPad Debug device target compiled successfully with the former Maps pod.
+That build predates this MapLibre change; it must be rebuilt before iPad acceptance.
 The first link encountered a stale React Native prebuilt framework; selecting the
 SDK’s existing Debug archive repaired generated Pods cache without changing source
 or signing. Android compilation and platform JavaScript bundle checks are recorded

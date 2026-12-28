@@ -86,7 +86,7 @@ if [[ ! -d "$ANDROID_DIR" ]]; then
 fi
 
 node "$ROOT_DIR/plugins/withVoiceCapturePermission.js" "$ANDROID_DIR/app/src/main/AndroidManifest.xml"
-node "$ROOT_DIR/plugins/withCommonsAndroidMap.js" "$ANDROID_DIR/app/src/main/AndroidManifest.xml"
+# Commons uses MapLibre with OSM tiles; no Google Maps key is required.
 
 cat > "$ANDROID_DIR/local.properties" <<EOF
 sdk.dir=$SDK_DIR

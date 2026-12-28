@@ -83,7 +83,7 @@ module.exports = {
       ...(androidPushEnabled || iosPushEnabled ? [notificationsPlugin] : []),
       ...(iosPushEnabled ? [] : [withNoPushEntitlements]),
       './plugins/withVoiceCapturePermission',
-      './plugins/withCommonsAndroidMap',
+      '@maplibre/maplibre-react-native',
     ],
     extra: {
       eas: {

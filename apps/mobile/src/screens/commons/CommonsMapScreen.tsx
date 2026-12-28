@@ -4,10 +4,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/AppNavigator';
-import type MapViewType from 'react-native-maps';
+import type { CameraRef } from '@maplibre/maplibre-react-native';
 import { config } from '../../config/env';
 import { useAuthStore } from '../../stores/authStore';
 import { fetchCommonsMap, PORTLAND_REGION, type CommonsMapEntry } from '../../services/commons/map';
+import { mapBounds, OSM_COPYRIGHT_URL, OSM_PREVIEW_STYLE, OSM_TILE_IDENTITY } from '../../services/commons/mapStyle';
 import { makerError } from '../../services/commons/commonsApi';
 import { makerTheme as t } from './theme';
 import { Action, Busy, Copy, Failure, Heading, Notice } from './ui';
@@ -21,27 +22,48 @@ function MapCanvas({ entries, selected, onSelect, inset, fitSignal }: {
   entries: CommonsMapEntry[]; selected?: string; onSelect: (id: string) => void; inset: number; fitSignal: number;
 }) {
   // Loading here keeps native maps outside the ordinary production Notebook path.
-  const { default: MapView, Marker } = require('react-native-maps') as typeof import('react-native-maps');
-  const map = useRef<MapViewType>(null);
+  const { Map, Camera, Marker, TransformRequestManager } = require('@maplibre/maplibre-react-native') as typeof import('@maplibre/maplibre-react-native');
+  const camera = useRef<CameraRef>(null);
+  const [identified, setIdentified] = useState(false);
   const [ready, setReady] = useState(false);
+  const [tileError, setTileError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const { width, height } = useWindowDimensions();
-  const coordinates = entries.map(row => row.point);
-  const boundsKey = coordinates.map(point => `${point.latitude},${point.longitude}`).join(';');
+  const bounds = mapBounds(entries);
+  const boundsKey = bounds?.join(',');
   useEffect(() => {
-    if (ready && coordinates.length) map.current?.fitToCoordinates(coordinates, {
-      edgePadding: { top: 135, right: 45, bottom: inset + 30, left: 45 }, animated: false,
+    // Install identity before mounting a map that can request OSM tiles.
+    const id = TransformRequestManager.addHeader(OSM_TILE_IDENTITY);
+    setIdentified(true);
+    return () => TransformRequestManager.removeHeader(id);
+  }, [TransformRequestManager]);
+  useEffect(() => {
+    if (ready && bounds) camera.current?.fitBounds(bounds, {
+      padding: { top: 135, right: 45, bottom: inset + 65, left: 45 }, duration: 0,
     });
   // Positions, viewport and the explicit Show all action control framing, not selected marker.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, boundsKey, width, height, inset, fitSignal]);
-  return <MapView ref={map} style={StyleSheet.absoluteFillObject} initialRegion={PORTLAND_REGION}
-    onMapReady={() => setReady(true)} showsUserLocation={false} showsMyLocationButton={false}
+  return <>{identified && <Map key={attempt} style={StyleSheet.absoluteFillObject} mapStyle={OSM_PREVIEW_STYLE}
+    onDidFinishLoadingStyle={() => setReady(true)} onDidFailLoadingMap={() => setTileError(true)}
+    attributionPosition={{ bottom: inset + 8, left: 8 }} logo={false}
     accessibilityLabel="Crossroads Commons Portland map" testID="commons-map">
-    {entries.map(row => <Marker key={row.id} coordinate={row.point} title={row.title}
-      description={row.kind === 'group' ? 'Portland-based; approximate area, no fixed address' : row.address || 'Shopfront'}
-      identifier={row.id} accessibilityLabel={`Select ${row.title}`} testID={`commons-marker-${row.kind}`}
-      pinColor={row.id === selected ? t.colors.action : t.colors.muted} onPress={() => onSelect(row.id)} />)}
-  </MapView>;
+    <Camera ref={camera} initialViewState={{ center: [PORTLAND_REGION.longitude, PORTLAND_REGION.latitude], zoom: 10 }} />
+    {entries.map(row => <Marker key={row.id} id={row.id} lngLat={[row.point.longitude, row.point.latitude]}
+      accessibilityLabel={`Select ${row.title}`} testID={`commons-marker-${row.kind}`}
+      onPress={() => onSelect(row.id)}>
+      <View style={[mapStyles.marker, { backgroundColor: row.id === selected ? t.colors.action : t.colors.muted }]}>
+        <Text style={mapStyles.markerText}>{row.kind === 'shop' ? 'S' : 'G'}</Text>
+      </View>
+    </Marker>)}
+  </Map>}
+    <View style={[mapStyles.attribution, { bottom: inset + 8 }]}>
+      <Text accessibilityRole="link" onPress={() => void Linking.openURL(OSM_COPYRIGHT_URL).catch(() => {})}>© OpenStreetMap contributors</Text>
+    </View>
+    {tileError && <View style={[mapStyles.tileError, { bottom: inset + 44 }]}>
+      <Failure message="Map imagery could not load. You can still open a place below." retry={() => { setTileError(false); setReady(false); setAttempt(value => value + 1); }} />
+    </View>}
+  </>;
 }
 export default function CommonsMapScreen({ navigation }: NativeStackScreenProps<RootStackParamList, 'CommonsExplore'>) {
   const authenticated = useAuthStore(state => state.isAuthenticated);
@@ -52,7 +74,7 @@ export default function CommonsMapScreen({ navigation }: NativeStackScreenProps<
   const query = useQuery({ queryKey: ['commons', 'map-preview', config.apiUrl, config.commonsMapShopSlug, config.commonsMapGroupSlug, config.commonsPublicWebBaseUrl], queryFn: fetchCommonsMap });
   const entries = query.data?.entries ?? [];
   const selected = entries.find(row => row.id === selectedId) ?? entries[0];
-  const nativeAvailable = Platform.OS === 'ios' || (Platform.OS === 'android' && config.androidMapsConfigured);
+  const nativeAvailable = Platform.OS === 'ios' || Platform.OS === 'android';
   async function open() {
     if (!selected) return;
     setLinkError('');
@@ -94,6 +116,10 @@ export default function CommonsMapScreen({ navigation }: NativeStackScreenProps<
 }
 const mapStyles = StyleSheet.create({
   root: { flex: 1, backgroundColor: t.colors.background },
+  marker: { width: 40, height: 40, borderRadius: 20, borderWidth: 2, borderColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
+  markerText: { color: '#ffffff', fontWeight: '700' },
+  attribution: { position: 'absolute', right: 8, backgroundColor: t.colors.background, padding: 6, borderRadius: 4 },
+  tileError: { position: 'absolute', width: '94%', maxWidth: 560, alignSelf: 'center', backgroundColor: t.colors.background, padding: t.space.small },
   fallback: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: t.space.large },
   toolbar: { position: 'absolute', top: t.space.small, width: '94%',
     maxWidth: 560, alignSelf: 'center', backgroundColor: t.colors.background, padding: t.space.small, borderRadius: 8, borderWidth: 1, borderColor: t.colors.border },

@@ -5,7 +5,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const rootRequire=require('node:module').createRequire(path.resolve('../../package.json'));
 const {chromium,expect}=rootRequire('@playwright/test'),sources={};
 for(const [key,pkg,file] of [['react','react','react.development.js'],['react/jsx-runtime','react','react-jsx-runtime.development.js'],['react-dom','react-dom','react-dom.development.js'],['react-dom/client','react-dom','react-dom-client.development.js'],['scheduler','scheduler','scheduler.development.js']])sources[key]=fs.readFileSync(path.join(path.dirname(rootRequire.resolve(pkg+'/package.json')),'cjs',file),'utf8');
-for(const [key,file] of Object.entries({Map:'src/screens/commons/CommonsMapScreen.tsx',Navigator:'src/navigation/AppNavigator.tsx',Post:'src/screens/commons/PostPieceScreen.tsx',Counter:'src/screens/commons/CounterScreen.tsx',Preview:'src/screens/commons/ShopfrontPreviewScreen.tsx','./ui':'src/screens/commons/ui.tsx','./theme':'src/screens/commons/theme.ts','../../services/commons/types':'src/services/commons/types.ts','./PieceGallery':'src/screens/commons/PieceGallery.tsx','Today':'src/screens/commons/TodayFiveScreen.tsx','../../services/commons/schedule':'src/services/commons/schedule.ts','../../services/commons/media':'src/services/commons/media.ts'}))sources[key]=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+for(const [key,file] of Object.entries({'../../services/commons/mapStyle':'src/services/commons/mapStyle.ts',Map:'src/screens/commons/CommonsMapScreen.tsx',Navigator:'src/navigation/AppNavigator.tsx',Post:'src/screens/commons/PostPieceScreen.tsx',Counter:'src/screens/commons/CounterScreen.tsx',Preview:'src/screens/commons/ShopfrontPreviewScreen.tsx','./ui':'src/screens/commons/ui.tsx','./theme':'src/screens/commons/theme.ts','../../services/commons/types':'src/services/commons/types.ts','./PieceGallery':'src/screens/commons/PieceGallery.tsx','Today':'src/screens/commons/TodayFiveScreen.tsx','../../services/commons/schedule':'src/services/commons/schedule.ts','../../services/commons/media':'src/services/commons/media.ts'}))sources[key]=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText;
 const bootstrap=`
 const sources=${JSON.stringify(sources)},modules={};
 function require(name){if(modules[name])return modules[name].exports;if(!sources[name])throw Error('Unexpected import '+name);const m={exports:{}};modules[name]=m;new Function('module','exports','require','process',sources[name])(m,m.exports,require,{env:{NODE_ENV:'development'}});return m.exports;}
@@ -25,7 +25,7 @@ const api={commonsKeys:{catalog:(...args)=>['commons','catalog',...args],piece:(
 modules['../../services/commons/commonsApi']={exports:api};
 modules['../../config/env']={exports:{config:window.config}};
 modules['../../services/commons/map']={exports:{fetchCommonsMap:async()=>window.mapData,PORTLAND_REGION:{latitude:45.48,longitude:-122.65,latitudeDelta:0.15,longitudeDelta:0.15}}};
-modules['react-native-maps']={exports:{default:React.forwardRef((props,ref)=>{React.useImperativeHandle(ref,()=>({fitToCoordinates:(...args)=>window.fitCalls.push(args)}));React.useEffect(()=>props.onMapReady(),[]);return el('div',{'aria-label':props.accessibilityLabel},props.children);}),Marker:props=>el('button',{'aria-label':props.accessibilityLabel,onClick:props.onPress},props.title)}};
+modules['@maplibre/maplibre-react-native']={exports:{TransformRequestManager:{addHeader:options=>{window.mapIdentity=options;return options.id;},removeHeader:()=>{}},Map:props=>{if(window.failNativeMap)throw Error('Native map unavailable');React.useEffect(()=>props.onDidFinishLoadingStyle(),[]);return el('div',{'aria-label':props.accessibilityLabel},props.children);},Camera:React.forwardRef((props,ref)=>{React.useImperativeHandle(ref,()=>({fitBounds:(...args)=>window.fitCalls.push(args)}));return null;}),Marker:props=>el('button',{'aria-label':props.accessibilityLabel,onClick:props.onPress},props.id)}};
 
 modules['../../services/commons/photos']={exports:{pickPiecePhoto:async()=>{if(window.pickFails)throw Error('Camera denied');if(window.pickCanceled)return null;window.photoNumber=(window.photoNumber||0)+1;return{uri:'file:///cache/main-'+window.photoNumber+'.jpg',thumbnailUri:'file:///cache/thumb-'+window.photoNumber+'.jpg',width:2048,height:1536};},discardPhoto:async photo=>window.discarded.push(photo.uri)}};
 modules['../../services/commons/sharePiece']={exports:{copyShopfrontLink:()=>{},sharePlacedPhoto:async()=> 'closed'}};
@@ -59,7 +59,7 @@ window.mountPreview=()=>mounted.render(el(require('Preview').default,{key:++seri
 (async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  const page=await browser.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
+  const page=await browser.newPage(),errors=[];page.on('pageerror',error=>{if(!error.message.includes('Native map unavailable'))errors.push(error.message);});
   await page.setContent('<div id="root"></div>');await page.addScriptTag({content:bootstrap});
   await page.evaluate(()=>window.mountNavigator(true));
   await expect.poll(()=>page.evaluate(()=>window.tabRoutes)).toEqual(['Notebook']);
@@ -94,12 +94,18 @@ window.mountPreview=()=>mounted.render(el(require('Preview').default,{key:++seri
   await page.evaluate(()=>window.linkFails=true);
   await page.getByRole('button',{name:'Open Group home',exact:true}).click();
   await expect(page.getByText(/public home could not be opened/)).toBeVisible();
-  assert((await page.evaluate(()=>window.fitCalls)).some(row=>row[0].length===2));
-  await page.evaluate(()=>{window.platform.OS='android';window.config.androidMapsConfigured=false;window.mountMap();});
-  await expect(page.getByText(/map is not available on this device yet/)).toBeVisible();
+  assert((await page.evaluate(()=>window.fitCalls)).some(row=>row[0].length===4));
+  await expect(page.getByText('© OpenStreetMap contributors')).toBeVisible();
+  assert.equal(await page.evaluate(()=>window.mapIdentity.name),'User-Agent');
+  await page.evaluate(()=>{window.platform.OS='android';window.mountMap();});
+  await expect(page.getByLabel('Crossroads Commons Portland map')).toBeVisible();
+  await page.getByRole('button',{name:'Select Existing Portland group',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Open Group home',exact:true})).toBeVisible();
+  await page.evaluate(()=>{window.failNativeMap=true;window.mountMap();});
+  await expect(page.getByText(/map could not be displayed/)).toBeVisible();
   await page.getByRole('button',{name:'Existing Portland group',exact:true}).click();
   await expect(page.getByRole('button',{name:'Open Group home',exact:true})).toBeVisible();
-  await page.evaluate(()=>{window.platform.OS='ios';window.config.commonsMapPreview=false;window.linkFails=false;window.setSignedIn(true);});
+  await page.evaluate(()=>{window.failNativeMap=false;window.platform.OS='ios';window.config.commonsMapPreview=false;window.linkFails=false;window.setSignedIn(true);});
   console.log('PASS: guest map navigation, two-marker framing, Shopfront target, approximate Group home target, failed-link feedback and unavailable-map fallback');
   await page.evaluate(()=>window.mountPost());
   await expect(page.getByRole('button',{name:'Save as draft',exact:true})).toBeDisabled();
