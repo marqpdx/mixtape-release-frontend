@@ -5,7 +5,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const rootRequire=require('node:module').createRequire(path.resolve('../../package.json'));
 const {chromium,expect}=rootRequire('@playwright/test'),sources={};
 for(const [key,pkg,file] of [['react','react','react.development.js'],['react/jsx-runtime','react','react-jsx-runtime.development.js'],['react-dom','react-dom','react-dom.development.js'],['react-dom/client','react-dom','react-dom-client.development.js'],['scheduler','scheduler','scheduler.development.js']])sources[key]=fs.readFileSync(path.join(path.dirname(rootRequire.resolve(pkg+'/package.json')),'cjs',file),'utf8');
-for(const [key,file] of Object.entries({'../../services/commons/mapStyle':'src/services/commons/mapStyle.ts',Map:'src/screens/commons/CommonsMapScreen.tsx',Navigator:'src/navigation/AppNavigator.tsx',Post:'src/screens/commons/PostPieceScreen.tsx',Counter:'src/screens/commons/CounterScreen.tsx',Preview:'src/screens/commons/ShopfrontPreviewScreen.tsx','./ui':'src/screens/commons/ui.tsx','./theme':'src/screens/commons/theme.ts','../../services/commons/types':'src/services/commons/types.ts','./PieceGallery':'src/screens/commons/PieceGallery.tsx','Today':'src/screens/commons/TodayFiveScreen.tsx','../../services/commons/schedule':'src/services/commons/schedule.ts','../../services/commons/media':'src/services/commons/media.ts'}))sources[key]=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+for(const [key,file] of Object.entries({Piece:'src/screens/commons/CommonsPieceScreen.tsx','../../services/commons/shopper':'src/services/commons/shopper.ts','../../services/commons/mapStyle':'src/services/commons/mapStyle.ts',Map:'src/screens/commons/CommonsMapScreen.tsx',Navigator:'src/navigation/AppNavigator.tsx',Post:'src/screens/commons/PostPieceScreen.tsx',Counter:'src/screens/commons/CounterScreen.tsx',Preview:'src/screens/commons/ShopfrontPreviewScreen.tsx','./ui':'src/screens/commons/ui.tsx','./theme':'src/screens/commons/theme.ts','../../services/commons/types':'src/services/commons/types.ts','./PieceGallery':'src/screens/commons/PieceGallery.tsx','Today':'src/screens/commons/TodayFiveScreen.tsx','../../services/commons/schedule':'src/services/commons/schedule.ts','../../services/commons/media':'src/services/commons/media.ts'}))sources[key]=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText;
 const bootstrap=`
 const sources=${JSON.stringify(sources)},modules={};
 function require(name){if(modules[name])return modules[name].exports;if(!sources[name])throw Error('Unexpected import '+name);const m={exports:{}};modules[name]=m;new Function('module','exports','require','process',sources[name])(m,m.exports,require,{env:{NODE_ENV:'development'}});return m.exports;}
@@ -23,6 +23,7 @@ modules['../../stores/commonsStore']={exports:{useCommonsStore:selector=>selecto
 const leaf={id:'piece-1',body_text:'Blue coat\\nSoft wool',image_file:'https://images.test/2048.jpg',published_at:null};
 const api={commonsKeys:{catalog:(...args)=>['commons','catalog',...args],piece:(account,slug,id)=>['commons','piece',account,slug,id],shopfront:slug=>['commons','shopfront',slug]},fetchPiece:async()=>window.editLeaf,findCatalogPiece:async()=>window.editLeaf,updatePiece:async(id,description,images)=>{window.updatedImages=images;window.calls.push('update');return {...window.editLeaf,body_text:description};},reschedulePiece:async(id,when)=>{window.schedules.push({id,when});return {id,status:'scheduled'};},schedulePiece:async(id,shop,when)=>{window.schedules.push({id,when});if(window.scheduleFails===id)throw Error('Schedule unavailable');return{id,status:'scheduled'};},fetchMakerShops:async()=>[],fetchShopfront:async()=>({}),makerError:error=>error.message,uploadPhoto:async()=>{window.calls.push('upload');return {image_file:'image-1',thumbnail_file:'thumb-1'};},createPieceDraft:async()=>{window.calls.push('draft');return leaf;},placePieceNow:async()=>{window.calls.push('place');if(window.placeFails)throw Error('Placement unavailable');return{id:'placement',status:'active',leaf:{...leaf,published_at:'now'}};}};
 modules['../../services/commons/commonsApi']={exports:api};
+modules['./commonsApi']=modules['../../services/commons/commonsApi'];
 modules['../../config/env']={exports:{config:window.config}};
 modules['../../services/commons/map']={exports:{fetchCommonsMap:async()=>window.mapData,PORTLAND_REGION:{latitude:45.48,longitude:-122.65,latitudeDelta:0.15,longitudeDelta:0.15}}};
 modules['@maplibre/maplibre-react-native']={exports:{TransformRequestManager:{addHeader:options=>{window.mapIdentity=options;return options.id;},removeHeader:()=>{}},Map:props=>{if(window.failNativeMap)throw Error('Native map unavailable');React.useEffect(()=>props.onDidFinishLoadingStyle(),[]);return el('div',{'aria-label':props.accessibilityLabel},props.children);},Camera:React.forwardRef((props,ref)=>{React.useImperativeHandle(ref,()=>({fitBounds:(...args)=>window.fitCalls.push(args)}));return null;}),Marker:props=>el('button',{'aria-label':props.accessibilityLabel,onClick:props.onPress},props.id)}};
@@ -30,7 +31,7 @@ modules['@maplibre/maplibre-react-native']={exports:{TransformRequestManager:{ad
 modules['../../services/commons/photos']={exports:{pickPiecePhoto:async()=>{if(window.pickFails)throw Error('Camera denied');if(window.pickCanceled)return null;window.photoNumber=(window.photoNumber||0)+1;return{uri:'file:///cache/main-'+window.photoNumber+'.jpg',thumbnailUri:'file:///cache/thumb-'+window.photoNumber+'.jpg',width:2048,height:1536};},discardPhoto:async photo=>window.discarded.push(photo.uri)}};
 modules['../../services/commons/sharePiece']={exports:{copyShopfrontLink:()=>{},sharePlacedPhoto:async()=> 'closed'}};
 modules['../../hooks/useMakerCatalog']={exports:{useMakerCatalog:(account,slug,filter)=>{window.filter=filter;return {pieces:window.catalog.filter(row=>!filter||row.state===filter),isLoading:false,isFetching:false,isFetchingNextPage:false,hasNextPage:!!window.moreCatalog,fetchNextPage:async()=>{window.catalog.push(...window.moreCatalog);window.moreCatalog=null;window.mountCounter();},refetch:async()=>{}};}}};
-modules['@tanstack/react-query']={exports:{useQueryClient:()=>({invalidateQueries:async key=>window.invalidations.push(key)}),useQuery:options=>options.queryKey[1]==='map-preview'?{data:window.mapData,isLoading:false,error:null,refetch:async()=>{}}:options.queryKey[1]==='piece'?{data:window.editLeaf?{leaf:window.editLeaf,catalog:window.editLeaf}:undefined,isLoading:false,isFetching:!!window.editFetching,isFetchedAfterMount:!window.editFetching,error:window.editError||null}:options.queryKey[1]==='shopfront'?{isLoading:false,data:window.publicDemo||{header:{name:'Demo shop',tagline:'Local pieces'},place:null,categories:[],placements:[]},error:null}:{isLoading:false,data:[{id:'shop-id',title:'Demo shop',slug:'demo-shop'}],error:null}}};
+modules['@tanstack/react-query']={exports:{useQueryClient:()=>({invalidateQueries:async key=>window.invalidations.push(key)}),useQuery:options=>options.queryKey[1]==='public-piece'?{data:window.publicPiece,isFetchedAfterMount:!window.publicPieceLoading,isFetching:!!window.publicPieceLoading,error:window.publicPieceError||null,refetch:async()=>{window.publicRefetched=(window.publicRefetched||0)+1;}}:options.queryKey[1]==='map-preview'?{data:window.mapData,isLoading:false,error:null,refetch:async()=>{}}:options.queryKey[1]==='piece'?{data:window.editLeaf?{leaf:window.editLeaf,catalog:window.editLeaf}:undefined,isLoading:false,isFetching:!!window.editFetching,isFetchedAfterMount:!window.editFetching,error:window.editError||null}:options.queryKey[1]==='shopfront'?{isLoading:false,data:window.publicDemo||{header:{name:'Demo shop',tagline:'Local pieces'},place:null,categories:[],placements:[]},error:null}:{isLoading:false,data:[{id:'shop-id',title:'Demo shop',slug:'demo-shop'}],error:null}}};
 const navRef={isReady:()=>true,navigate:(...args)=>window.nav.push(args)};
 modules['@react-navigation/native']={exports:{NavigationContainer:primitive('div'),createNavigationContainerRef:()=>navRef,usePreventRemove:()=>{}}};
 function routeChildren(children){const result=[];React.Children.forEach(children,child=>{if(!React.isValidElement(child))return;if(child.props.name)result.push(child.props);else if(child.props.children)result.push(...routeChildren(child.props.children));});return result;}
@@ -54,6 +55,8 @@ window.mountNavigator=pilot=>{window.config.pilotCommons=pilot;mounted.render(el
 let postProps;window.mountPost=(leafId)=>{postProps={key:++serial,route:{params:{shop:{id:'shop-id',slug:'demo-shop',title:'Demo shop'},leafId}},navigation:{goBack:()=>{window.back++;mounted.render(null);},dispatch:()=>{}}};mounted.render(el(require('Post').default,postProps));};window.refreshPost=()=>mounted.render(el(require('Post').default,{...postProps}));
 window.mountCounter=()=>mounted.render(el(require('Counter').default,{key:++serial,navigation:{navigate:(...args)=>window.nav.push(args)}}));
 window.mountMap=()=>mounted.render(el(require('Map').default,{key:++serial,navigation:{navigate:(...args)=>window.nav.push(args)}}));
+window.mountPublicShopfront=()=>mounted.render(el(require('Preview').PublicShopfrontScreen,{key:++serial,route:{params:{shop:{slug:'demo-shop',title:'Demo shop'}}},navigation:{navigate:(...args)=>window.nav.push(args)}}));
+window.mountPiece=()=>mounted.render(el(require('Piece').default,{key:++serial,route:{params:{shop:{slug:'demo-shop',title:'Demo shop'},leafId:'public-piece'}},navigation:{goBack:()=>window.back++}}));
 window.mountPreview=()=>mounted.render(el(require('Preview').default,{key:++serial,route:{params:{shop:{slug:'demo-shop',title:'Demo shop'}}}}));
 `;
 (async()=>{
@@ -82,7 +85,7 @@ window.mountPreview=()=>mounted.render(el(require('Preview').default,{key:++seri
   assert.deepEqual(restored.routes.map(route=>route.name),['Notebook']);
   console.log('PASS: real navigator registers Notebook only in pilot, ignores notification targets, rejects stale/hidden tab targets; normal routes and remembered tab restored');
   await page.evaluate(()=>{window.config.commonsMapPreview=true;window.setSignedIn(false);window.mountNavigator(true);});
-  await expect.poll(()=>page.evaluate(()=>window.stackRoutes)).toEqual(['CommonsExplore','CommonsShopfront','Login']);
+  await expect.poll(()=>page.evaluate(()=>window.stackRoutes)).toEqual(['CommonsExplore','CommonsShopfront','CommonsPiece','Login']);
   await page.evaluate(()=>{window.mapData={entries:[{id:'shop:vintage',kind:'shop',title:'Demo vintage',summary:'Vintage pieces',image:null,point:{latitude:45.51,longitude:-122.64},address:'Demo street',shop:{slug:'demo-vintage',title:'Demo vintage'}},{id:'group:existing',kind:'group',title:'Existing Portland group',summary:'Local community',image:null,point:{latitude:45.4359,longitude:-122.6485},approximate:true,slug:'existing-group',publicUrl:'http://127.0.0.1:3010/groups/existing-group'}],errors:[]};window.mountMap();});
   await expect(page.getByText('Demo street')).toBeVisible();
   await page.getByRole('button',{name:'Open Shopfront',exact:true}).click();
@@ -107,6 +110,32 @@ window.mountPreview=()=>mounted.render(el(require('Preview').default,{key:++seri
   await expect(page.getByRole('button',{name:'Open Group home',exact:true})).toBeVisible();
   await page.evaluate(()=>{window.failNativeMap=false;window.platform.OS='ios';window.config.commonsMapPreview=false;window.linkFails=false;window.setSignedIn(true);});
   console.log('PASS: guest map navigation, two-marker framing, Shopfront target, approximate Group home target, failed-link feedback and unavailable-map fallback');
+  // Shopper detail uses public data and never exposes a buy action before checkout exists.
+  await page.evaluate(()=>{window.publicDemo={header:{name:'Demo shop',tagline:'Local pieces'},place:null,categories:[],placements:[{id:'placed',status:'active',leaf:{id:'public-piece',body_text:'Blue jacket\nSoft wool',images:[{image_url:'https://images.test/front.jpg'},{image_url:'https://images.test/back.jpg'}],offering:{price:5300,currency:'USD',availability:'available'}}}]};window.mountPublicShopfront();});
+  await page.getByRole('button',{name:'View piece: Blue jacket',exact:true}).click();
+  assert.deepEqual(await page.evaluate(()=>window.nav.at(-1)),['CommonsPiece',{shop:{slug:'demo-shop',title:'Demo shop'},leafId:'public-piece'}]);
+  await page.evaluate(()=>{window.publicPiece={shopfront:window.publicDemo,placement:window.publicDemo.placements[0]};window.mountPiece();});
+  await expect(page.getByText('$53.00',{exact:true})).toBeVisible();
+  await expect(page.getByText('Available',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Next photo',exact:true}).click();
+  await expect(page.getByText('Photo 2 of 2',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Refresh availability',exact:true}).click();
+  assert.equal(await page.evaluate(()=>window.publicRefetched),1);
+  for(const [availability,label]of [['on_hold','On hold'],['sold','Sold']]){
+    await page.evaluate(value=>{window.publicPiece.placement.leaf.offering.availability=value;window.mountPiece();},availability);
+    await expect(page.getByText(label,{exact:true})).toBeVisible();
+  }
+  await page.evaluate(()=>{window.publicPiece.placement.leaf.offering=null;window.mountPiece();});
+  await expect(page.getByText('Not offered for sale',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:/buy|pay|checkout/i})).toHaveCount(0);
+  await page.evaluate(()=>{window.publicPieceError=Error('This piece is no longer on this Shopfront.');window.mountPiece();});
+  await expect(page.getByText('This piece is no longer on this Shopfront.',{exact:true})).toBeVisible();
+  await expect(page.getByText('Not offered for sale',{exact:true})).toHaveCount(0);
+  await page.evaluate(()=>{window.publicPieceError=null;window.publicPieceLoading=true;window.mountPiece();});
+  await expect(page.getByText('Loading…',{exact:true})).toBeVisible();
+  await expect(page.getByText('Blue jacket',{exact:true})).toHaveCount(0);
+  await page.evaluate(()=>{window.publicPieceLoading=false;window.publicDemo=null;});
+  console.log('PASS: public Shopfront opens piece by identity, gallery paging, price and available/held/sold/unpriced states, refresh, and no stale detail during latest-read/error states');
   await page.evaluate(()=>window.mountPost());
   await expect(page.getByRole('button',{name:'Save as draft',exact:true})).toBeDisabled();
   await page.getByLabel('Piece description').fill('Blue coat\nSoft wool');
