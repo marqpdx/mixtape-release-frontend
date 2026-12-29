@@ -92,21 +92,28 @@ const kindOf = (k: string | null) => TURN_KINDS.find((x) => x.key === k);
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MO = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const dayLabel = (day: string) => { const d = new Date(`${day}T12:00:00Z`); return Number.isNaN(d.getTime()) ? "" : `${WD[d.getUTCDay()]} ${d.getUTCDate()} ${MO[d.getUTCMonth()]}`; };
 
-function TurnBox({ t }: { t: Turn }) {
+// Hover shows the whole turn: the reply the hook kept, else the summary and the rules digest.
+type Hover = { text: string; x: number; y: number } | null;
+const turnText = (t: Turn) => t.reply || [t.summary, t.digest && `Rules digest: ${t.digest}`].filter(Boolean).join("\n\n") || "No text kept for this turn.";
+
+function TurnBox({ t, latest, hover }: { t: Turn; latest: boolean; hover: (h: Hover) => void }) {
   const k = kindOf(t.kind);
+  const enter = (e: React.MouseEvent<HTMLDivElement>) => { const r = e.currentTarget.getBoundingClientRect(); hover({ text: turnText(t), x: r.left, y: r.bottom + 6 }); };
+  const on = { onMouseEnter: enter, onMouseLeave: () => hover(null) };
   if (t.line !== "ok" || !k) {
     const why = t.line === "none" ? "rules digest" : t.line === "missing" ? "rules digest · no turn line" : "rules digest · turn line malformed";
     return (
-      <div className="flw-turn nodigest" title={`${why}${t.asked ? " (asked once)" : ""} · via ${t.via}`}>
+      <div className="flw-turn nodigest" {...on}>
         <span className="flw-tag">{why}</span>
         <span className="flw-sum">{t.digest || "no digest"}</span>
       </div>
     );
   }
+  // The latest turn is almost only its ~30-word summary (CTO, 2026-12-28); older ones keep their signals.
   return (
-    <div className={`flw-turn k-${k.key}`} title={`${k.name}${t.long ? " · summary past 40 words" : ""} · via ${t.via}`}>
-      <span className="flw-kind">{k.mark} {k.key}</span>
-      {t.signals.length > 0 && <span className="flw-sigs">{t.signals.map((g, i) => <span className="flw-sig" key={i}>{g}</span>)}</span>}
+    <div className={`flw-turn k-${k.key} ${latest ? "latest" : ""}`} {...on}>
+      <span className="flw-kind">{k.mark}{latest ? "" : ` ${k.key}`}</span>
+      {!latest && t.signals.length > 0 && <span className="flw-sigs">{t.signals.map((g, i) => <span className="flw-sig" key={i}>{g}</span>)}</span>}
       <span className="flw-sum">{t.summary}</span>
     </div>
   );
@@ -114,11 +121,13 @@ function TurnBox({ t }: { t: Turn }) {
 
 // Row height slopes down with quiet (CTO, 2026-12-28): every row the same height when equally recent,
 // shorter the longer since the agent last moved, from ROW_MAX (today) to ROW_MIN (QUIET_DAYS or more).
-// Boxes are clipped to the row and fade out; the whole text is in the agent's panel.
+// Boxes are clipped to the row and fade out; the whole text is on hover, or in the agent's panel.
 const ROW_MAX = 150, ROW_MIN = 72, QUIET_DAYS = 7;
 const rowHeight = (days: number | null) => days == null ? ROW_MIN : Math.round(ROW_MAX - (ROW_MAX - ROW_MIN) * Math.min(days, QUIET_DAYS) / QUIET_DAYS);
 
-function FlowRow({ s, open }: { s: Seat; open: () => void }) {
+// The left anchor (CTO, 2026-12-28): a stripe in the agent's colour with the name, then the agent's
+// intent, then space. Intent is now.md's `intent`; until agents write one, what they are doing.
+function FlowRow({ s, open, hover }: { s: Seat; open: () => void; hover: (h: Hover) => void }) {
   const n = s.now, st = stateOf(n.state);
   const track = useRef<HTMLDivElement>(null);
   useEffect(() => { const el = track.current; if (el) el.scrollLeft = el.scrollWidth; }, [s.turns.length]);
@@ -126,16 +135,15 @@ function FlowRow({ s, open }: { s: Seat; open: () => void }) {
   let day = "";
   s.turns.forEach((t, i) => {
     if (t.day !== day) { day = t.day; items.push(<span className="flw-day" key={`d${i}`}>{dayLabel(day)}</span>); }
-    items.push(<TurnBox t={t} key={`t${i}`} />);
+    items.push(<TurnBox t={t} latest={i === s.turns.length - 1} hover={hover} key={`t${i}`} />);
   });
-  const work = n.doing || n.on || s.current || "";
+  const intent = n.intent || n.doing || n.on || s.current || "";
   return (
     <div className={`flw-row ${n.stale ? "stale" : ""}`}
-      style={{ "--agent": s.tile?.bg ?? "var(--soft)", "--rowh": `${rowHeight(s.quietDays)}px` } as React.CSSProperties}>
-      <div className="flw-head">
-        <strong><span className="flw-dot" />{s.name}</strong>
-        {work && <span className="flw-work">{work}</span>}
-        <span className="meta">{s.remit}</span>
+      style={{ "--agent": s.tile?.bg ?? "var(--soft)", "--agent-fg": s.tile?.fg ?? "#fff", "--rowh": `${rowHeight(s.quietDays)}px` } as React.CSSProperties}>
+      <div className="flw-head" title={`${s.name}: ${s.remit}`}>
+        <strong className="flw-name">{s.name}</strong>
+        {intent && <span className={`flw-intent ${n.intent ? "" : "fallback"}`}>{intent}</span>}
       </div>
       <div className="flw-track" ref={track}>
         {items.length ? items : <span className="flw-none meta">no turns</span>}
@@ -152,6 +160,7 @@ function FlowRow({ s, open }: { s: Seat; open: () => void }) {
 
 function Flow({ seats, open }: { seats: Seat[]; open: (s: Seat) => void }) {
   const [hideIdle, setHideIdleS] = useState(false);
+  const [hover, setHover] = useState<Hover>(null);
   useEffect(() => { setHideIdleS(localStorage.getItem("board.flowHideIdle") === "1"); }, []);
   const setHideIdle = (v: boolean) => { setHideIdleS(v); localStorage.setItem("board.flowHideIdle", v ? "1" : "0"); };
   const idle = (s: Seat) => s.now.state === "idle" || s.status === "inactive";
@@ -163,7 +172,8 @@ function Flow({ seats, open }: { seats: Seat[]; open: (s: Seat) => void }) {
       <h4>Agent flow <span className="n">{shown.length}</span>
         <label className="flw-ctl" title="Hide agents whose live state is idle"><input type="checkbox" checked={hideIdle} onChange={(e) => setHideIdle(e.target.checked)} /> hide idle{hideIdle && hidden ? ` (${hidden})` : ""}</label>
       </h4>
-      {shown.map((s) => <FlowRow s={s} key={`${s.name}-${s.host}`} open={() => open(s)} />)}
+      {shown.map((s) => <FlowRow s={s} key={`${s.name}-${s.host}`} open={() => open(s)} hover={setHover} />)}
+      {hover && <div className="flw-hover" style={{ left: Math.min(hover.x, window.innerWidth - 500), top: Math.min(hover.y, window.innerHeight - 160) }}>{hover.text}</div>}
     </div>
   );
 }

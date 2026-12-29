@@ -13,6 +13,7 @@ export type DeskState = (typeof DESK_STATES)[number]["key"];
 
 export type Now = {
   state: DeskState; on: string; doing: string; asks: string[]; blockedBy: string; waitingOn: string;
+  intent: string;                // now.md's intent: what the agent means to do now, temporal (CTO, 2026-12-28); "" if unset
   lastCommit: string; model: string; updated: string; ageMin: number | null; stale: boolean;
   answersPending: number; proposed: string[]; body: string;
 };
@@ -37,6 +38,7 @@ export type Turn = {
   kind: TurnKind | null; signals: string[]; summary: string;
   digest: string;                // the rules digest (zz/agent-workflow-findings.md §3)
   asked: boolean; long: boolean; via: string;
+  reply: string;                 // the whole reply, up to 8000 characters, for the hover ("" for older events)
 };
 // An ask in now.md, struck when the records show it answered (/sts rules, zz/agent-workflow-findings.md §5).
 export type FlowAsk = { text: string; struck: string | null };

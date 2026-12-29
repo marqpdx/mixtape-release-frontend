@@ -29,7 +29,7 @@ function nowOf(dir: string, a: Agent): Now {
   const file = path.join(PUDDLEJUMP, "agents", dir, "now.md");
   const ans = path.join(PUDDLEJUMP, "agents", dir, "answers");
   const answersPending = existsSync(ans) ? readdirSync(ans).filter((f) => f.endsWith(".md")).length : 0;
-  const empty: Now = { state: a.status === "inactive" ? "idle" : "unreported", on: a.current ?? "", doing: "", asks: [], blockedBy: "", waitingOn: "",
+  const empty: Now = { state: a.status === "inactive" ? "idle" : "unreported", on: a.current ?? "", doing: "", asks: [], intent: "", blockedBy: "", waitingOn: "",
     lastCommit: "", model: a.model, updated: "", ageMin: null, stale: false, answersPending, proposed: [], body: "" };
   if (!existsSync(file)) return empty;
   try {
@@ -45,7 +45,7 @@ function nowOf(dir: string, a: Agent): Now {
     const ageMin = Number.isNaN(t) ? null : Math.round((Date.now() - t) / 60_000);
     const state = (DESK_STATES.find((s) => s.key === data.state)?.key ?? "working") as DeskState;
     return {
-      state, on: str(data.on), doing: str(data.doing),
+      state, on: str(data.on), doing: str(data.doing), intent: str(data.intent),
       asks: Array.isArray(data.asks) ? data.asks.map(str).filter(Boolean) : [],
       blockedBy: str(data.blocked_by), waitingOn: str(data.waiting_on), lastCommit: str(data.last_commit),
       model: str(data.model) || a.model, updated, ageMin,
@@ -75,7 +75,7 @@ function turnsOf(dir: string): Turn[] {
     turns.push({
       at: str(e.at), day: dayOf(str(e.at)), line, kind: line === "ok" ? kind : null,
       signals: Array.isArray(e.signals) ? e.signals.map(str) : [], summary: line === "ok" ? str(e.summary) : "",
-      digest: str(e.digest), asked: e.asked === true, long: e.long === true, via: str(e.via) || "terminal",
+      digest: str(e.digest), asked: e.asked === true, long: e.long === true, via: str(e.via) || "terminal", reply: str(e.reply),
     });
   }
   return turns.slice(-TURNS_SHOWN);
