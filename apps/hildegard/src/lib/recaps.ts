@@ -16,6 +16,7 @@ const PROJECTS = process.env.BOARD_TRANSCRIPTS_DIR ?? path.join(os.homedir(), ".
 const ASK_MAX = 2000, REPLY_MAX = 6000, EXCHANGES_MAX = 40;
 const dayOf = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-CA"); };
 
+const ago = (iso: string) => { const t = Date.parse(iso); return Number.isNaN(t) ? null : Math.max(0, Math.round((Date.now() - t) / 60_000)); };
 type Span = { at: string; day: string; text: string; exchanges: Exchange[] };
 type Parsed = { key: string; recaps: Span[]; tail: Exchange[] };
 const cache = new Map<string, Parsed>();
@@ -85,9 +86,9 @@ export function recapsOf(sessions: string[], shown: number): { recaps: Recap[]; 
     try { p = parse(f); } catch { continue; }
     if (!p.recaps.length) continue;
     covered.push(session);
-    all.push(...p.recaps.map((r) => ({ at: r.at, day: r.day, text: r.text, session, n: r.exchanges.length, lead: lead(r.exchanges) })));
+    all.push(...p.recaps.map((r) => ({ at: r.at, day: r.day, text: r.text, session, n: r.exchanges.length, lead: lead(r.exchanges), ageMin: ago(r.at) })));
     const t = p.tail.at(-1);
-    if (t && (!newest || t.at > newest.at)) newest = { at: t.at, day: dayOf(t.at), text: "", session, n: p.tail.length, lead: lead(p.tail) };
+    if (t && (!newest || t.at > newest.at)) newest = { at: t.at, day: dayOf(t.at), text: "", session, n: p.tail.length, lead: lead(p.tail), ageMin: ago(t.at) };
   }
   all.sort((x, y) => x.at.localeCompare(y.at));
   if (newest && newest.at > (all.at(-1)?.at ?? "")) all.push(newest);

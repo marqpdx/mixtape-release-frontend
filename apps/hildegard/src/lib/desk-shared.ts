@@ -40,13 +40,14 @@ export type Turn = {
   asked: boolean; long: boolean; via: string;
   reply: string;                 // the whole reply, up to 8000 characters, for the hover ("" for older events)
   session: string;               // the session id the hook recorded ("" if none)
+  ageMin: number | null;         // minutes before the desk was read, worked out on the server
 };
 // A recap (CTO, 2026-12-28): Claude Code's one- or two-sentence "where we are" in a session's
 // transcript, with the conversation turns since the recap before. text "" marks the turns after the
 // newest recap, which has none yet. The turns themselves are fetched on click (/api/recap), not sent
 // with the desk: `n` counts them and `lead` is the last reply's first line, for the box with no recap.
 export type Exchange = { at: string; ask: string; reply: string };
-export type Recap = { at: string; day: string; text: string; session: string; n: number; lead: string };
+export type Recap = { at: string; day: string; text: string; session: string; n: number; lead: string; ageMin: number | null };
 // An ask in now.md, struck when the records show it answered (/sts rules, zz/agent-workflow-findings.md §5).
 export type FlowAsk = { text: string; struck: string | null };
 export type Seat = Agent & {

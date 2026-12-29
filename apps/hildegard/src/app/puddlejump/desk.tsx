@@ -4,7 +4,7 @@
 // Dialogue, here with Puddlejump. Answers go to the agent as files (/api/answer).
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { IconMinus, IconRefresh } from "@tabler/icons-react";
+import { IconMinus, IconRefresh, IconPlayerSkipBack, IconPlayerSkipForward } from "@tabler/icons-react";
 import { DESK_STATES, TURN_KINDS, type Desk as DeskT, type Seat, type Edge, type Turn, type Recap, type Exchange } from "@/lib/desk-shared";
 import { Chat, letsDoBlock, type Kind } from "../projects/hub";
 import { useDialogue } from "../projects/use-dialogue";
@@ -104,15 +104,15 @@ type Span = { seat: Seat; recap: Recap };
 type HoverFns = { show: (h: Hover) => void; leave: () => void; span: (x: Span) => void };
 const turnText = (t: Turn) => t.reply || [t.summary, t.digest && `Rules digest: ${t.digest}`].filter(Boolean).join("\n\n") || "No text kept for this turn.";
 
-function TurnBox({ t, latest, hover, step }: { t: Turn; latest: boolean; hover: HoverFns; step: number }) {
+function TurnBox({ t, latest, hover, step }: { t: Turn; latest: boolean; hover: HoverFns; step: Step }) {
   const k = kindOf(t.kind);
   const enter = (e: React.MouseEvent<HTMLDivElement>) => hover.show({ kind: "turn", text: turnText(t), rect: e.currentTarget.getBoundingClientRect() });
-  const on = { onMouseEnter: enter, onMouseLeave: hover.leave, style: { height: `${step * 100}%` } };
+  const on = { onMouseEnter: enter, onMouseLeave: hover.leave, style: sized(step) };
   if (t.line !== "ok" || !k) {
     const why = t.line === "none" ? "rules digest" : t.line === "missing" ? "rules digest · no turn line" : "rules digest · turn line malformed";
     return (
       <div className="flw-turn nodigest" {...on}>
-        <span className="flw-tag">{why}</span>
+        <span className="flw-tag">{why}<span className="flw-ago">{ago(t.ageMin)}</span></span>
         <span className="flw-sum">{t.digest || "no digest"}</span>
       </div>
     );
@@ -120,29 +120,33 @@ function TurnBox({ t, latest, hover, step }: { t: Turn; latest: boolean; hover: 
   // The latest turn is almost only its ~30-word summary (CTO, 2026-12-28); older ones keep their signals.
   return (
     <div className={`flw-turn k-${k.key} ${latest ? "latest" : ""}`} {...on}>
-      <span className="flw-kind">{k.mark}{latest ? "" : ` ${k.key}`}</span>
+      <span className="flw-kind">{k.mark}{latest ? "" : ` ${k.key}`}<span className="flw-ago">{ago(t.ageMin)}</span></span>
       {!latest && t.signals.length > 0 && <span className="flw-sigs">{t.signals.map((g, i) => <span className="flw-sig" key={i}>{g}</span>)}</span>}
       <span className="flw-sum">{t.summary}</span>
     </div>
   );
 }
 
-// Boxes step down with age (CTO, 2026-12-28), drawing the eye to the newest: the newest 100% of
-// the row, the three before it 87.5%, older ones 75%.
-const stepOf = (fromEnd: number) => fromEnd === 0 ? 1 : fromEnd <= 3 ? 0.875 : 0.75;
+// Boxes step down with age, drawing the eye to the newest without leaving white space (CTO,
+// 2026-12-28, second pass): the newest full size; the three before it as tall but 16% narrower;
+// older ones narrower again and a little shorter. All centred on the row's axis.
+type Step = { w: number; h: number };
+const stepOf = (fromEnd: number): Step => fromEnd === 0 ? { w: 1, h: 1 } : fromEnd <= 3 ? { w: 0.84, h: 1 } : { w: 0.72, h: 0.9 };
+const sized = (st: Step) => ({ width: `${Math.round(230 * st.w)}px`, height: `${st.h * 100}%` });
+const ago = (m: number | null) => m == null ? "" : m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
 
 // A recap box (CTO, 2026-12-28): the first quarter of the recap's words; on hover the whole recap;
 // a click opens the conversation turns it covers. The box after the newest recap has no recap yet,
 // so it shows the first line of the last reply (the turn line, when the agent wrote one).
 const quarter = (t: string) => { const w = t.split(/\s+/).filter(Boolean); const n = Math.max(6, Math.ceil(w.length / 4)); return w.length > n ? `${w.slice(0, n).join(" ")} …` : t; };
-function RecapBox({ s, r, step, hover }: { s: Seat; r: Recap; step: number; hover: HoverFns }) {
+function RecapBox({ s, r, step, hover }: { s: Seat; r: Recap; step: Step; hover: HoverFns }) {
   const turns = `${r.n} turn${r.n === 1 ? "" : "s"}`;
   const full = r.text ? `${r.text}\n\n${turns} · click to read them` : `Since the last recap, ${turns}. Latest reply opens:\n\n${r.lead}\n\nClick to read them.`;
   return (
-    <div className={`flw-turn recap ${r.text ? "" : "open"}`} style={{ height: `${step * 100}%` }}
+    <div className={`flw-turn recap ${r.text ? "" : "open"}`} style={sized(step)}
       onMouseEnter={(e) => hover.show({ kind: "turn", text: full, rect: e.currentTarget.getBoundingClientRect() })} onMouseLeave={hover.leave}
       onClick={() => hover.span({ seat: s, recap: r })}>
-      <span className="flw-tag">{r.text ? turns : `since · ${turns}`}</span>
+      <span className="flw-tag">{r.text ? turns : `since · ${turns}`}<span className="flw-ago">{ago(r.ageMin)}</span></span>
       <span className="flw-sum">{r.text ? quarter(r.text) : quarter(r.lead)}</span>
     </div>
   );
@@ -164,7 +168,20 @@ function FlowRow({ s, open, hover, rtl }: { s: Seat; open: () => void; hover: Ho
   // Recaps where the agent's sessions have them; turns from events.jsonl for the rest (Codex, older sessions).
   const flow = [...s.recaps.map((r) => ({ at: r.at, day: r.day, r })), ...s.turns.map((t) => ({ at: t.at, day: t.day, t }))]
     .sort((x, y) => x.at.localeCompare(y.at)).slice(-12);
-  useEffect(() => { const el = track.current; if (el) el.scrollLeft = rtl ? -el.scrollWidth : el.scrollWidth; }, [flow.length, rtl]);
+  // The stripe's slider (CTO, 2026-12-28): its position is how far toward the newest box the track
+  // shows (0 oldest, 1 newest), mirrored with the row; the end buttons jump to the first and last turn.
+  const [pos, setPos] = useState(1), [scrolls, setScrolls] = useState(false);
+  const sync = () => { const el = track.current; if (!el) return; const max = el.scrollWidth - el.clientWidth; setScrolls(max > 2); const f = max > 0 ? Math.abs(el.scrollLeft) / max : 1; setPos(f); pinned.current = f > 0.995; };
+  const go = (f: number) => { const el = track.current; if (!el) return; const max = el.scrollWidth - el.clientWidth; el.scrollLeft = rtl ? -f * max : f * max; };
+  // Pinned to the newest on load and whenever the row changes size, unless the CTO has slid away from it.
+  const pinned = useRef(true);
+  useEffect(() => {
+    const el = track.current; if (!el) return;
+    const fit = () => { if (pinned.current) el.scrollLeft = rtl ? -el.scrollWidth : el.scrollWidth; sync(); };
+    fit();
+    const ro = new ResizeObserver(fit); ro.observe(el);
+    return () => ro.disconnect();
+  }, [flow.length, rtl]); // eslint-disable-line react-hooks/exhaustive-deps
   const items: React.ReactNode[] = [];
   let day = "";
   flow.forEach((x, i) => {
@@ -180,11 +197,16 @@ function FlowRow({ s, open, hover, rtl }: { s: Seat; open: () => void; hover: Ho
       <div className="flw-stripe" title={`${s.name}: ${s.remit}`}>
         <strong className="flw-name">{s.name}</strong>
         {intent && <span className="flw-sub">{distil(intent)}</span>}
+        {scrolls && <span className="flw-slide" style={{ direction: rtl ? "rtl" : "ltr" }}>
+          <button className="ib" onClick={() => go(0)} title="First turn" aria-label="First turn"><IconPlayerSkipBack size={13} /></button>
+          <input type="range" min={0} max={1000} value={Math.round(pos * 1000)} onChange={(e) => { const f = Number(e.target.value) / 1000; setPos(f); go(f); }} aria-label={`Scroll ${s.name}'s turns`} />
+          <button className="ib" onClick={() => go(1)} title="Last turn" aria-label="Last turn"><IconPlayerSkipForward size={13} /></button>
+        </span>}
       </div>
       <div className="flw-head">
         {intent && <span className={`flw-intent ${n.intent ? "" : "fallback"}`}>{intent}</span>}
       </div>
-      <div className="flw-track" ref={track}>
+      <div className="flw-track" ref={track} onScroll={sync}>
         {items.length ? items : <span className="flw-none meta">no turns</span>}
         <button className={`flw-now st-${n.state}`} onClick={open}
           onMouseEnter={(e) => hover.show({ kind: "now", seat: s, rect: e.currentTarget.getBoundingClientRect() })} onMouseLeave={hover.leave}>

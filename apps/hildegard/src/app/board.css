@@ -349,8 +349,8 @@ button.letsdo:hover{background:color-mix(in srgb,var(--orch) 20%,transparent)}
 .flw-head{display:flex;flex-direction:column;gap:6px;min-width:0}
 .flw-intent{font-size:12px;line-height:1.4;padding:0 0 0 12px;color:var(--soft)}
 .flw-intent.fallback{color:var(--soft)}
-.flw-track{display:flex;gap:8px;align-items:flex-end;overflow-x:auto;overflow-y:hidden;height:var(--rowh);scroll-behavior:smooth}
-.flw-turn,.flw-now{flex:none;width:230px;height:100%;overflow:hidden;display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-top:3px solid var(--soft);border-radius:8px;padding:7px 9px;background:var(--col);font-size:13px;line-height:1.35;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent)}
+.flw-track{display:flex;gap:8px;align-items:center;overflow-x:auto;overflow-y:hidden;height:var(--rowh);scroll-behavior:auto}
+.flw-turn,.flw-now{flex:none;width:230px;height:100%;overflow:hidden;display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-top:3px solid var(--soft);border-radius:8px;padding:7px 9px;background:var(--col);font-size:13px;line-height:1.35;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 16px),#0003);mask-image:linear-gradient(to bottom,#000 calc(100% - 16px),#0003)}
 .flw-turn.k-working{border-top-color:#3b82f6}.flw-turn.k-done{border-top-color:var(--green)}.flw-turn.k-idle{border-top-color:var(--line)}
 .flw-turn.k-file{border-top-color:#8b5cf6}.flw-turn.k-ask{border-top-color:var(--yellow)}.flw-turn.k-approve{border-top-color:var(--orange)}
 .flw-turn.latest .flw-sum{font-size:13.5px}
@@ -363,7 +363,7 @@ button.letsdo:hover{background:color-mix(in srgb,var(--orch) 20%,transparent)}
 .flw-sig{font-size:11.5px;padding:0 7px;border-radius:99px;border:1px solid var(--line);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .flw-sum{overflow-wrap:anywhere}
 .flw-day{flex:none;align-self:stretch;writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px;color:var(--soft);letter-spacing:.04em;border-left:1px solid var(--line);padding:0 2px;overflow:hidden}
-.flw-now{all:unset;box-sizing:border-box;flex:none;width:240px;height:100%;overflow:hidden;display:flex;flex-direction:column;gap:4px;border:2px solid color-mix(in srgb,var(--agent) 55%,var(--ink));border-radius:8px;padding:7px 9px;background:var(--card);font-size:13px;line-height:1.35;cursor:pointer;margin-left:auto;position:sticky;right:0;z-index:1;align-self:stretch;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent)}
+.flw-now{all:unset;box-sizing:border-box;flex:none;width:240px;height:100%;overflow:hidden;display:flex;flex-direction:column;gap:4px;border:2px solid color-mix(in srgb,var(--agent) 55%,var(--ink));border-radius:8px;padding:7px 9px;background:var(--card);font-size:13px;line-height:1.35;cursor:pointer;margin-left:auto;position:sticky;right:0;z-index:1;align-self:stretch;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 16px),#0003);mask-image:linear-gradient(to bottom,#000 calc(100% - 16px),#0003)}
 .flw-now:hover{box-shadow:0 4px 14px #0002}
 .flw-ask{font-size:12.5px}.flw-ask.struck{color:var(--soft)}.flw-ask em{font-size:11.5px}
 .flw-none{align-self:center;white-space:nowrap;font-size:12px;padding:0 4px}
@@ -381,3 +381,8 @@ button.letsdo:hover{background:color-mix(in srgb,var(--orch) 20%,transparent)}
 .flw-ex{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-top:1px solid var(--line)}
 .flw-ex p{margin:2px 0 0;white-space:pre-wrap;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
 .flw-ask-cto p{font-weight:500}.flw-reply{border-left:3px solid;padding-left:10px}
+.flw-ago{margin-left:auto;padding-left:8px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--soft);font-size:11px;white-space:nowrap}
+.flw-kind,.flw-tag{display:flex;align-items:baseline}
+.flw-slide{margin-left:auto;flex:0 0 20%;min-width:140px;display:flex;align-items:center;gap:4px}
+.flw-slide input{flex:1;min-width:0;accent-color:var(--agent-fg);height:14px}
+.flw-slide .ib{color:var(--agent-fg);opacity:.85;width:20px;height:20px;padding:0;background:transparent;border:0}.flw-slide .ib:hover{opacity:1}

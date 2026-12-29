@@ -77,6 +77,7 @@ function turnsOf(dir: string): Turn[] {
       at: str(e.at), day: dayOf(str(e.at)), line, kind: line === "ok" ? kind : null,
       signals: Array.isArray(e.signals) ? e.signals.map(str) : [], summary: line === "ok" ? str(e.summary) : "",
       digest: str(e.digest), asked: e.asked === true, long: e.long === true, via: str(e.via) || "terminal", reply: str(e.reply), session: str(e.session),
+      ageMin: Number.isNaN(Date.parse(str(e.at))) ? null : Math.max(0, Math.round((Date.now() - Date.parse(str(e.at))) / 60_000)),
     });
   }
   return turns;
