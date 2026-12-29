@@ -100,19 +100,42 @@ const dayLabel = (day: string) => { const d = new Date(`${day}T12:00:00Z`); retu
 // overlay) opens the agent's drawer.
 type HoverAt = { rect: DOMRect };
 type Hover = (HoverAt & ({ kind: "turn"; text: string } | { kind: "now"; seat: Seat })) | null;
-type Span = { seat: Seat; recap: Recap };
+// What a click opens: a recap's turns (fetched from the transcript) or a stretch's (already in the events).
+type Span = { seat: Seat; title: string; day: string; n: number; fetch?: { session: string; at: string }; exchanges?: Exchange[] };
 type HoverFns = { show: (h: Hover) => void; leave: () => void; span: (x: Span) => void };
 const turnText = (t: Turn) => t.reply || [t.summary, t.digest && `Rules digest: ${t.digest}`].filter(Boolean).join("\n\n") || "No text kept for this turn.";
 
-function TurnBox({ t, latest, hover, step }: { t: Turn; latest: boolean; hover: HoverFns; step: Step }) {
+// A stretch (CTO, 2026-12-28): where a session writes no recaps (Codex), turns less than STRETCH_MIN apart
+// make one box, the grain a recap would give. The box is its last turn; hover lists every turn line in it
+// (or, for one turn, shows the whole reply); a click shows each of the CTO's messages with the reply.
+const STRETCH_MIN = 20;
+type Stretch = { at: string; day: string; turns: Turn[] };
+function stretches(turns: Turn[]): Stretch[] {
+  const out: Stretch[] = [];
+  for (const t of turns) {
+    const last = out.at(-1), prev = last?.turns.at(-1);
+    const gap = prev ? (Date.parse(t.at) - Date.parse(prev.at)) / 60_000 : Infinity;
+    if (last && prev && prev.session === t.session && gap < STRETCH_MIN) { last.turns.push(t); last.at = t.at; last.day = t.day; }
+    else out.push({ at: t.at, day: t.day, turns: [t] });
+  }
+  return out;
+}
+const lineOf = (t: Turn) => t.line === "ok" ? `${kindOf(t.kind)?.mark ?? ""} ${t.summary}` : `(no turn line) ${t.digest}`;
+
+function TurnBox({ s, g, latest, hover, step }: { s: Seat; g: Stretch; latest: boolean; hover: HoverFns; step: Step }) {
+  const t = g.turns.at(-1)!, n = g.turns.length;
   const k = kindOf(t.kind);
-  const enter = (e: React.MouseEvent<HTMLDivElement>) => hover.show({ kind: "turn", text: turnText(t), rect: e.currentTarget.getBoundingClientRect() });
-  const on = { onMouseEnter: enter, onMouseLeave: hover.leave, style: sized(step) };
+  const text = n === 1 ? turnText(t) : `${n} turns, ${ago(g.turns[0].ageMin)} to ${ago(t.ageMin)}:\n\n${g.turns.map((x) => `· ${ago(x.ageMin)}: ${lineOf(x)}`).join("\n\n")}\n\nClick to read them.`;
+  const enter = (e: React.MouseEvent<HTMLDivElement>) => hover.show({ kind: "turn", text, rect: e.currentTarget.getBoundingClientRect() });
+  const click = () => hover.span({ seat: s, title: n === 1 ? lineOf(t) : `${n} turns, the last: ${lineOf(t)}`, day: g.day, n,
+    exchanges: g.turns.map((x) => ({ at: x.at, ask: x.ask || "(the CTO's message wasn't kept for this turn)", reply: x.reply || lineOf(x) })) });
+  const on = { onMouseEnter: enter, onMouseLeave: hover.leave, onClick: click, style: sized(step) };
+  const many = n > 1 ? <span className="flw-n">{n} turns · </span> : null;
   if (t.line !== "ok" || !k) {
     const why = t.line === "none" ? "rules digest" : t.line === "missing" ? "rules digest · no turn line" : "rules digest · turn line malformed";
     return (
       <div className="flw-turn nodigest" {...on}>
-        <span className="flw-tag">{why}<span className="flw-ago">{ago(t.ageMin)}</span></span>
+        <span className="flw-tag">{many}{why}<span className="flw-ago">{ago(t.ageMin)}</span></span>
         <span className="flw-sum">{t.digest || "no digest"}</span>
       </div>
     );
@@ -120,7 +143,7 @@ function TurnBox({ t, latest, hover, step }: { t: Turn; latest: boolean; hover: 
   // The latest turn is almost only its ~30-word summary (CTO, 2026-12-28); older ones keep their signals.
   return (
     <div className={`flw-turn k-${k.key} ${latest ? "latest" : ""}`} {...on}>
-      <span className="flw-kind">{k.mark}{latest ? "" : ` ${k.key}`}<span className="flw-ago">{ago(t.ageMin)}</span></span>
+      <span className="flw-kind">{many}{k.mark}{latest ? "" : ` ${k.key}`}<span className="flw-ago">{ago(t.ageMin)}</span></span>
       {!latest && t.signals.length > 0 && <span className="flw-sigs">{t.signals.map((g, i) => <span className="flw-sig" key={i}>{g}</span>)}</span>}
       <span className="flw-sum">{t.summary}</span>
     </div>
@@ -145,7 +168,7 @@ function RecapBox({ s, r, step, hover }: { s: Seat; r: Recap; step: Step; hover:
   return (
     <div className={`flw-turn recap ${r.text ? "" : "open"}`} style={sized(step)}
       onMouseEnter={(e) => hover.show({ kind: "turn", text: full, rect: e.currentTarget.getBoundingClientRect() })} onMouseLeave={hover.leave}
-      onClick={() => hover.span({ seat: s, recap: r })}>
+      onClick={() => hover.span({ seat: s, title: r.text || "Since the last recap: no recap yet.", day: r.day, n: r.n, fetch: { session: r.session, at: r.text ? r.at : "" } })}>
       <span className="flw-tag">{r.text ? turns : `since · ${turns}`}<span className="flw-ago">{ago(r.ageMin)}</span></span>
       <span className="flw-sum">{r.text ? quarter(r.text) : quarter(r.lead)}</span>
     </div>
@@ -167,7 +190,7 @@ function FlowRow({ s, open, hover, rtl }: { s: Seat; open: () => void; hover: Ho
   const n = s.now, st = stateOf(n.state);
   const track = useRef<HTMLDivElement>(null);
   // Recaps where the agent's sessions have them; turns from events.jsonl for the rest (Codex, older sessions).
-  const flow = [...s.recaps.map((r) => ({ at: r.at, day: r.day, r })), ...s.turns.map((t) => ({ at: t.at, day: t.day, t }))]
+  const flow = [...s.recaps.map((r) => ({ at: r.at, day: r.day, r })), ...stretches(s.turns).map((g) => ({ at: g.at, day: g.day, g }))]
     .sort((x, y) => x.at.localeCompare(y.at)).slice(-12);
   // The stripe's slider (CTO, 2026-12-28): its position is how far toward the newest box the track
   // shows (0 oldest, 1 newest), mirrored with the row; the end buttons jump to the first and last turn.
@@ -189,7 +212,7 @@ function FlowRow({ s, open, hover, rtl }: { s: Seat; open: () => void; hover: Ho
     if (x.day !== day) { day = x.day; items.push(<span className="flw-day" key={`d${i}`}>{dayLabel(day)}</span>); }
     const step = stepOf(flow.length - 1 - i);
     items.push("r" in x && x.r ? <RecapBox s={s} r={x.r} step={step} hover={hover} key={`r${i}`} />
-      : <TurnBox t={(x as { t: Turn }).t} latest={i === flow.length - 1} step={step} hover={hover} key={`t${i}`} />);
+      : <TurnBox s={s} g={(x as { g: Stretch }).g} latest={i === flow.length - 1} step={step} hover={hover} key={`t${i}`} />);
   });
   const intent = n.intent || n.doing || n.on || s.current || "";
   return (
@@ -246,20 +269,22 @@ function HoverCard({ h, keep, leave, open }: { h: NonNullable<Hover>; keep: () =
 // A click on a recap box (CTO, 2026-12-28): every conversation turn it covers, the CTO's message and
 // the agent's reply, read from the transcript on demand; then the agent's own actions, as in its drawer.
 function SpanDrawer({ x, onClose, openAgent }: { x: Span; onClose: () => void; openAgent: () => void }) {
-  const { seat: s, recap: r } = x;
-  const [ex, setEx] = useState<Exchange[] | null>(null);
+  const s = x.seat;
+  const [ex, setEx] = useState<Exchange[] | null>(x.exchanges ?? null);
   const [err, setErr] = useState("");
+  const f = x.fetch;
   useEffect(() => {
-    const q = new URLSearchParams({ agent: s.name, session: r.session, at: r.text ? r.at : "" });
+    if (!f) return;
+    const q = new URLSearchParams({ agent: s.name, session: f.session, at: f.at });
     fetch(`/api/recap?${q}`).then((res) => res.json()).then((j) => j.exchanges ? setEx(j.exchanges) : setErr(j.error ?? "Couldn't read the turns.")).catch(() => setErr("Couldn't read the turns."));
-  }, [s.name, r.session, r.at, r.text]);
+  }, [s.name, f?.session, f?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="drawer" onClick={onClose}>
       <div className="drawer-in flw-span" onClick={(e) => e.stopPropagation()}>
-        <div className="dlg-head"><strong>{s.name}</strong><span className="meta grow">{dayLabel(r.day)} · {r.n} turn{r.n === 1 ? "" : "s"}</span>
+        <div className="dlg-head"><strong>{s.name}</strong><span className="meta grow">{dayLabel(x.day)} · {x.n} turn{x.n === 1 ? "" : "s"}</span>
           <button className="btn" onClick={openAgent}>Open {s.name}</button><button className="btn" onClick={onClose}>Close</button></div>
         <div className="drawer-body">
-          <p className="flw-recap">{r.text || "Since the last recap: no recap yet."}</p>
+          <p className="flw-recap">{x.title}</p>
           {err && <p className="meta">{err}</p>}
           {!ex && !err && <p className="meta">Reading the transcript…</p>}
           {ex?.map((e, i) => (

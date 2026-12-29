@@ -354,7 +354,8 @@ button.letsdo:hover{background:color-mix(in srgb,var(--orch) 20%,transparent)}
 .flw-turn.k-working{border-top-color:#3b82f6}.flw-turn.k-done{border-top-color:var(--green)}.flw-turn.k-idle{border-top-color:var(--line)}
 .flw-turn.k-file{border-top-color:#8b5cf6}.flw-turn.k-ask{border-top-color:var(--yellow)}.flw-turn.k-approve{border-top-color:var(--orange)}
 .flw-turn.latest .flw-sum{font-size:13.5px}
-.flw-turn.recap{cursor:pointer;border-top-color:color-mix(in srgb,var(--agent) 70%,var(--line))}.flw-turn.recap:hover{box-shadow:0 4px 14px #0002}
+.flw-turn{cursor:pointer}.flw-n{font-weight:600;margin-right:2px}
+.flw-turn.recap{border-top-color:color-mix(in srgb,var(--agent) 70%,var(--line))}.flw-turn.recap:hover{box-shadow:0 4px 14px #0002}
 .flw-turn.recap.open{border-style:dashed;border-top-style:solid}
 .flw-turn.nodigest{border-style:dashed;border-top-style:dashed;opacity:.85}
 .flw-kind{font-size:12px;font-weight:600;color:var(--soft);flex:none}

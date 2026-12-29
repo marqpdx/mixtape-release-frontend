@@ -76,7 +76,7 @@ function turnsOf(dir: string): Turn[] {
     turns.push({
       at: str(e.at), day: dayOf(str(e.at)), line, kind: line === "ok" ? kind : null,
       signals: Array.isArray(e.signals) ? e.signals.map(str) : [], summary: line === "ok" ? str(e.summary) : "",
-      digest: str(e.digest), asked: e.asked === true, long: e.long === true, via: str(e.via) || "terminal", reply: str(e.reply), session: str(e.session),
+      digest: str(e.digest), asked: e.asked === true, long: e.long === true, via: str(e.via) || "terminal", reply: str(e.reply), session: str(e.session), ask: str(e.ask).slice(0, 2000),
       ageMin: Number.isNaN(Date.parse(str(e.at))) ? null : Math.max(0, Math.round((Date.now() - Date.parse(str(e.at))) / 60_000)),
     });
   }
@@ -141,7 +141,8 @@ export function loadDesk(): Desk {
     const events = turnsOf(dir);
     const sessions = [...new Set(events.map((t) => t.session).filter(Boolean))];
     const { recaps, covered } = recapsOf(sessions, TURNS_SHOWN);
-    const turns = events.filter((t) => !covered.includes(t.session)).slice(-TURNS_SHOWN);
+    // More turns than boxes: the view groups them into stretches (20 minutes apart starts a new one).
+    const turns = events.filter((t) => !covered.includes(t.session)).slice(-TURNS_SHOWN * 2);
     const flowAsks: FlowAsk[] = now.asks.map((text) => ({ text, struck: strikeOf(text) }));
     const lastActivity = [turns.at(-1)?.at ?? "", recaps.at(-1)?.at ?? "", now.updated].filter(Boolean).sort().at(-1) ?? "";
     const quietMs = lastActivity ? Date.now() - Date.parse(lastActivity) : NaN;

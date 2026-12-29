@@ -40,6 +40,7 @@ export type Turn = {
   asked: boolean; long: boolean; via: string;
   reply: string;                 // the whole reply, up to 8000 characters, for the hover ("" for older events)
   session: string;               // the session id the hook recorded ("" if none)
+  ask: string;                   // what the CTO wrote that turn, when the hook kept it (Codex only; "" otherwise)
   ageMin: number | null;         // minutes before the desk was read, worked out on the server
 };
 // A recap (CTO, 2026-12-28): Claude Code's one- or two-sentence "where we are" in a session's
@@ -56,7 +57,7 @@ export type Seat = Agent & {
   waitsOn: string[];              // other agents named in waiting_on / blocked_by
   reports: Report[];              // newest first, up to 3
   commits: { title: string; where: string; date: string }[]; // newest first, up to 5
-  turns: Turn[];                  // oldest first, the last TURNS_SHOWN, less those of sessions with recaps
+  turns: Turn[];                  // oldest first, the last TURNS_KEPT, less those of sessions with recaps
   recaps: Recap[];                // oldest first, from the transcripts of the sessions in events.jsonl
   flowAsks: FlowAsk[];            // now.md's asks, each struck if already answered
   lastActivity: string;           // the later of the last turn and now.md's updated, ISO ("" if neither)
