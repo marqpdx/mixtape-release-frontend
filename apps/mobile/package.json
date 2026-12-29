@@ -35,7 +35,8 @@
     "expo-image-manipulator": "~14.0.8",
     "expo-sharing": "~14.0.8",
     "expo-file-system": "~19.0.21",
-    "@maplibre/maplibre-react-native": "11.5.2"
+    "@maplibre/maplibre-react-native": "11.5.2",
+    "@stripe/stripe-react-native": "0.50.3"
   },
   "devDependencies": {
     "@types/react": "19.1.11",

@@ -8,7 +8,7 @@ export interface PreparedPhoto {
   width: number;
   height: number;
 }
-export interface Offering { price: number; currency: string; availability: string }
+export interface Offering { slug?: string; price: number; currency: string; availability: string; fulfilment_options?: string[] }
 export interface GalleryImage {
   id: string | null;
   position: number;

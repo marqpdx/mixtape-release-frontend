@@ -2,6 +2,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 import type { RootStackParamList } from '../../navigation/AppNavigator';
 import { fetchPublicPiece, shopperKeys, availabilityLabel } from '../../services/commons/shopper';
+import { canBuy } from '../../services/commons/checkout';
 import { makerError } from '../../services/commons/commonsApi';
 import { pieceLabel, priceLabel } from '../../services/commons/types';
 import PieceGallery from './PieceGallery';
@@ -25,6 +26,8 @@ export default function CommonsPieceScreen({ route, navigation }: NativeStackScr
       <Copy>{leaf.body_text}</Copy>
       {price && <Heading>{price}</Heading>}
       <Notice>{availabilityLabel(leaf.offering)}</Notice>
+      {canBuy(leaf.offering) && <Action title="Buy for pickup (test)" disabled={query.isFetching}
+        onPress={() => navigation.navigate('CommonsCheckout', { shop, leafId })} />}
       {data.shopfront.place && <Card>
         <Copy>{data.shopfront.place.name}</Copy>
         {!!data.shopfront.place.address && <Copy>{data.shopfront.place.address}</Copy>}

@@ -84,6 +84,7 @@ module.exports = {
       ...(iosPushEnabled ? [] : [withNoPushEntitlements]),
       './plugins/withVoiceCapturePermission',
       '@maplibre/maplibre-react-native',
+      ['@stripe/stripe-react-native', { enableGooglePay: false }],
     ],
     extra: {
       eas: {

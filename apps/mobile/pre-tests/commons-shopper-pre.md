@@ -18,8 +18,8 @@ binary can load it through Metro without another native rebuild.
 4. Refresh availability. Return to the Shopfront, choose another piece, then
    reopen the first; each detail must remain scoped to the selected shop/piece.
 5. Inspect an unpriced piece: it says Not offered for sale, without a fabricated
-   price. Held/sold/unknown statuses have explicit labels. Nothing here takes a
-   payment, reserves stock or creates an order.
+   price. Held/sold/unknown statuses have explicit labels. Only available pieces
+   with a public offering slug and pickup option show the local test-buy action.
 6. Back returns through Shopfront to map. Open Eagle School's public Group home
    and return. Notebook stays intentional raw captures, not product listings.
 7. After Android acceptance and remaining checkout work, install on the iPad and
@@ -31,6 +31,7 @@ binary can load it through Metro without another native rebuild.
 ```bash
 npx --no-install tsc --noEmit
 node pre-tests/commons-shopper-client.cjs
+node pre-tests/commons-checkout-client.cjs
 node pre-tests/commons-maker-ui.cjs
 ```
 
@@ -45,14 +46,57 @@ Optional read-only photo check with the CTO's demo API already running:
 MAXR_LOCAL_DEMO_CHECK=1 node pre-tests/commons-maker-ui.cjs
 ```
 
-## Next checkout contract
+## Local native test purchase
 
-The public Shopfront's `offering` projection currently contains price, currency
-and availability only. Guest checkout requires shop_slug and offering_slug plus
-buyer details. Do not guess an offering slug from Leaf text or use private maker
-reads. A public offering identity/read contract is needed before wiring checkout.
-The existing fixture intentionally makes no Stripe/email/push calls; actual
-payment tests require explicit isolated test-mode setup and the B3 handoff.
+This adds Stripe SDK 0.50.3 (Expo 54's pinned version), so install the new debug
+binary before testing payment UI. No Apple/Google Pay capability or merchant ID
+changes. Production Notebook routes do not load or initialize Stripe.
+
+Core adds `slug` and `fulfilment_options` to the existing narrow public offering
+projection; no authenticated maker/list endpoint is used for purchases. Guest POST
+accepts `fulfilment_method: pickup` and `payment_mode: test`, returns the hold's
+expiry, and rejects missing/live payment keys before creating an order or intent.
+The laptop demo profile requires test keys even if the caller omits payment_mode.
+No schema migration or fixture reset is required.
+
+1. Open a priced available piece → Buy for pickup (test). The route carries only
+   shop/Leaf identity. Confirm the fresh price, name/email fields and pickup details.
+2. Before test setup, Continue shows a clear configuration error and creates no
+   order/hold. This is the expected local state until the CTO configures test keys,
+   guest-email hashing and a connected test account for the demo shop. Secrets are
+   never pasted into chat or logs; the agent has not inspected their values.
+3. With isolated Stripe test mode and Connect webhook forwarding configured by the
+   CTO, use Stripe's documented test card 4242 4242 4242 4242, future expiry and any
+   CVC. Confirm the payment sheet is for the selected shop and exact order amount.
+4. Close the sheet: the order remains on hold, timer continues, and Resume uses
+   the same order/intent. Do not expect immediate stock release on sheet cancel.
+5. Use Stripe's declined-card and authentication-required test scenarios. Refresh
+   status after failure; backend cancellation must precede a new checkout. No new
+   order is created by Resume. Double-tap Continue must create only one request.
+6. Successful PaymentSheet dismissal says payment submitted; only the API's
+   confirmed/fulfilling/delivered/completed status shows Order confirmed. A missing
+   webhook must remain pending, never fabricate success. Recheck piece availability.
+7. Hold expiry disables Resume. The backend expiry task must cancel the order
+   before Check availability for a new purchase appears. Refresh status if the task
+   is not running; do not start workers implicitly.
+8. Two shoppers racing for a one-off piece: only one gets a hold; the other gets
+   an on-hold or sold message. An interrupted POST is ambiguous: no automatic retry
+   or second order. Check with the shop before retrying.
+
+Order capability/client secret remain in memory (no route params, AsyncStorage or
+logs). Returning within the running app resumes the same checkout. Process death
+loses this temporary recovery state; email return-link persistence and full native
+order history are not implemented in this first slice. Avoid restarting the app
+mid-checkout. No order/Stripe writes are made by the automated browser/client tests.
+
+API paths deliberately have no trailing slash: POST `/api/bazaar/checkout` and
+GET `/api/bazaar/checkout/<order_id>?t=…`. The API owns stock, holds, prices and
+confirmation; the device timer and sheet result are never authoritative.
+
+Official references: [Stripe SDK](https://github.com/stripe/stripe-react-native/tree/v0.50.3),
+[Expo integration](https://docs.expo.dev/versions/latest/sdk/stripe/), and
+[Stripe test scenarios](https://docs.stripe.com/testing). Expo's current docs may
+show a newer SDK version; the installed Expo 54 bundledNativeModules pins 0.50.3.
 
 ## Proposed hosted demo — separate from production data and Stash
 

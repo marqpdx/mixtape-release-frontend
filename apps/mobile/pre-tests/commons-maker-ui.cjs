@@ -5,15 +5,15 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const rootRequire=require('node:module').createRequire(path.resolve('../../package.json'));
 const {chromium,expect}=rootRequire('@playwright/test'),sources={};
 for(const [key,pkg,file] of [['react','react','react.development.js'],['react/jsx-runtime','react','react-jsx-runtime.development.js'],['react-dom','react-dom','react-dom.development.js'],['react-dom/client','react-dom','react-dom-client.development.js'],['scheduler','scheduler','scheduler.development.js']])sources[key]=fs.readFileSync(path.join(path.dirname(rootRequire.resolve(pkg+'/package.json')),'cjs',file),'utf8');
-for(const [key,file] of Object.entries({Piece:'src/screens/commons/CommonsPieceScreen.tsx','../../services/commons/shopper':'src/services/commons/shopper.ts','../../services/commons/mapStyle':'src/services/commons/mapStyle.ts',Map:'src/screens/commons/CommonsMapScreen.tsx',Navigator:'src/navigation/AppNavigator.tsx',Post:'src/screens/commons/PostPieceScreen.tsx',Counter:'src/screens/commons/CounterScreen.tsx',Preview:'src/screens/commons/ShopfrontPreviewScreen.tsx','./ui':'src/screens/commons/ui.tsx','./theme':'src/screens/commons/theme.ts','../../services/commons/types':'src/services/commons/types.ts','./PieceGallery':'src/screens/commons/PieceGallery.tsx','Today':'src/screens/commons/TodayFiveScreen.tsx','../../services/commons/schedule':'src/services/commons/schedule.ts','../../services/commons/media':'src/services/commons/media.ts'}))sources[key]=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+for(const [key,file] of Object.entries({Checkout:'src/screens/commons/CommonsCheckoutScreen.tsx','../../services/commons/checkout':'src/services/commons/checkout.ts',Piece:'src/screens/commons/CommonsPieceScreen.tsx','../../services/commons/shopper':'src/services/commons/shopper.ts','../../services/commons/mapStyle':'src/services/commons/mapStyle.ts',Map:'src/screens/commons/CommonsMapScreen.tsx',Navigator:'src/navigation/AppNavigator.tsx',Post:'src/screens/commons/PostPieceScreen.tsx',Counter:'src/screens/commons/CounterScreen.tsx',Preview:'src/screens/commons/ShopfrontPreviewScreen.tsx','./ui':'src/screens/commons/ui.tsx','./theme':'src/screens/commons/theme.ts','../../services/commons/types':'src/services/commons/types.ts','./PieceGallery':'src/screens/commons/PieceGallery.tsx','Today':'src/screens/commons/TodayFiveScreen.tsx','../../services/commons/schedule':'src/services/commons/schedule.ts','../../services/commons/media':'src/services/commons/media.ts'}))sources[key]=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText;
 const bootstrap=`
 const sources=${JSON.stringify(sources)},modules={};
 function require(name){if(modules[name])return modules[name].exports;if(!sources[name])throw Error('Unexpected import '+name);const m={exports:{}};modules[name]=m;new Function('module','exports','require','process',sources[name])(m,m.exports,require,{env:{NODE_ENV:'development'}});return m.exports;}
 const React=require('react'),el=React.createElement,{createRoot}=require('react-dom/client');
 const primitive=tag=>props=>el(tag,{'aria-label':props.accessibilityLabel,'role':props.accessibilityRole==='header'?'heading':undefined,'aria-live':props.accessibilityLiveRegion},props.children);
-const rn={useWindowDimensions:()=>({width:390,height:844}),Linking:{openURL:async url=>{window.openedUrls.push(url);if(window.linkFails)throw Error('Browser unavailable');}},View:primitive('div'),ScrollView:primitive('div'),KeyboardAvoidingView:primitive('div'),Text:primitive('p'),Image:props=>el('img',{alt:props.accessibilityLabel,src:window.localMediaCheck?props.source?.uri:undefined,onError:props.onError}),TextInput:props=>el('textarea',{'aria-label':props.accessibilityLabel,value:props.value,disabled:props.editable===false,onChange:event=>props.onChangeText(event.target.value)}),Button:props=>el('button',{onClick:props.onPress,disabled:props.disabled},props.title),ActivityIndicator:()=>el('span',null,'Loading'),StyleSheet:{create:value=>value},Platform:{OS:'ios'},Alert:{alert:()=>{} }};
+const rn={AppState:{currentState:'active',addEventListener:()=>({remove:()=>{}})},useWindowDimensions:()=>({width:390,height:844}),Linking:{addEventListener:()=>({remove:()=>{}}),getInitialURL:async()=>null,openURL:async url=>{window.openedUrls.push(url);if(window.linkFails)throw Error('Browser unavailable');}},View:primitive('div'),ScrollView:primitive('div'),KeyboardAvoidingView:primitive('div'),Text:primitive('p'),Image:props=>el('img',{alt:props.accessibilityLabel,src:window.localMediaCheck?props.source?.uri:undefined,onError:props.onError}),TextInput:props=>el('textarea',{'aria-label':props.accessibilityLabel,value:props.value,disabled:props.editable===false,onChange:event=>props.onChangeText(event.target.value)}),Button:props=>el('button',{onClick:props.onPress,disabled:props.disabled},props.title),ActivityIndicator:()=>el('span',null,'Loading'),StyleSheet:{create:value=>value},Platform:{OS:'ios'},Alert:{alert:()=>{} }};
 modules['react-native']={exports:rn};modules['react-native-safe-area-context']={exports:{SafeAreaView:primitive('div')}};
-window.openedUrls=[];window.fitCalls=[];window.mapData={entries:[],errors:[]};window.platform=rn.Platform;window.storageWrites=[];window.calls=[];window.receipts=[];window.back=0;window.catalog=[];window.filter='draft';window.invalidations=[];window.schedules=[];window.nav=[];window.discarded=[];window.config={pilotCommons:false,apiUrl:'http://127.0.0.1:8010'};
+window.openedUrls=[];window.fitCalls=[];window.mapData={entries:[],errors:[]};window.platform=rn.Platform;window.storageWrites=[];window.calls=[];window.receipts=[];window.back=0;window.catalog=[];window.filter='draft';window.invalidations=[];window.schedules=[];window.nav=[];window.discarded=[];window.config={pilotCommons:false,apiUrl:'http://127.0.0.1:8010',appEnv:'development'};
 const user={id:'maker',username:'Maker'};
 const state={user,isAuthenticated:true};window.setSignedIn=value=>{state.isAuthenticated=value;state.user=value?user:null;};
 modules['../../stores/authStore']={exports:{useAuthStore:selector=>selector(state)}};
@@ -23,6 +23,8 @@ modules['../../stores/commonsStore']={exports:{useCommonsStore:selector=>selecto
 const leaf={id:'piece-1',body_text:'Blue coat\\nSoft wool',image_file:'https://images.test/2048.jpg',published_at:null};
 const api={commonsKeys:{catalog:(...args)=>['commons','catalog',...args],piece:(account,slug,id)=>['commons','piece',account,slug,id],shopfront:slug=>['commons','shopfront',slug]},fetchPiece:async()=>window.editLeaf,findCatalogPiece:async()=>window.editLeaf,updatePiece:async(id,description,images)=>{window.updatedImages=images;window.calls.push('update');return {...window.editLeaf,body_text:description};},reschedulePiece:async(id,when)=>{window.schedules.push({id,when});return {id,status:'scheduled'};},schedulePiece:async(id,shop,when)=>{window.schedules.push({id,when});if(window.scheduleFails===id)throw Error('Schedule unavailable');return{id,status:'scheduled'};},fetchMakerShops:async()=>[],fetchShopfront:async()=>({}),makerError:error=>error.message,uploadPhoto:async()=>{window.calls.push('upload');return {image_file:'image-1',thumbnail_file:'thumb-1'};},createPieceDraft:async()=>{window.calls.push('draft');return leaf;},placePieceNow:async()=>{window.calls.push('place');if(window.placeFails)throw Error('Placement unavailable');return{id:'placement',status:'active',leaf:{...leaf,published_at:'now'}};}};
 modules['../../services/commons/commonsApi']={exports:api};
+modules['../../services/commons/payments']={exports:{handlePaymentReturn:async()=>{},showTestPayment:async()=>{window.paymentCalls=(window.paymentCalls||0)+1;if(window.paymentError)throw Error('Payment was not completed. Refresh order status before trying again.');if(window.paymentResult==='submitted')window.orderStatus='confirmed';return window.paymentResult||'canceled';}}};
+window.fetch=async(url,options)=>{if(options.method==='POST'){window.checkoutPosts=(window.checkoutPosts||0)+1;window.checkoutBody=JSON.parse(options.body);if(window.checkoutError)return{ok:false,status:400,json:async()=>({code:'test_payments_not_configured'})};return{ok:true,json:async()=>({order_id:'order-1',guest_access_token:'mock-read-token',client_secret:'mock-intent',publishable_key:'pk_test_mock',stripe_account:'acct_mock',amount:5300,currency:'USD',hold_expires_at:new Date(Date.now()+900000).toISOString()})};}return{ok:true,json:async()=>({order_id:'order-1',status:window.orderStatus||'pending',amount:5300,currency:'USD',hold_expires_at:new Date(Date.now()+900000).toISOString()})};};
 modules['./commonsApi']=modules['../../services/commons/commonsApi'];
 modules['../../config/env']={exports:{config:window.config}};
 modules['../../services/commons/map']={exports:{fetchCommonsMap:async()=>window.mapData,PORTLAND_REGION:{latitude:45.48,longitude:-122.65,latitudeDelta:0.15,longitudeDelta:0.15}}};
@@ -56,7 +58,8 @@ let postProps;window.mountPost=(leafId)=>{postProps={key:++serial,route:{params:
 window.mountCounter=()=>mounted.render(el(require('Counter').default,{key:++serial,navigation:{navigate:(...args)=>window.nav.push(args)}}));
 window.mountMap=()=>mounted.render(el(require('Map').default,{key:++serial,navigation:{navigate:(...args)=>window.nav.push(args)}}));
 window.mountPublicShopfront=()=>mounted.render(el(require('Preview').PublicShopfrontScreen,{key:++serial,route:{params:{shop:{slug:'demo-shop',title:'Demo shop'}}},navigation:{navigate:(...args)=>window.nav.push(args)}}));
-window.mountPiece=()=>mounted.render(el(require('Piece').default,{key:++serial,route:{params:{shop:{slug:'demo-shop',title:'Demo shop'},leafId:'public-piece'}},navigation:{goBack:()=>window.back++}}));
+window.mountCheckout=()=>mounted.render(el(require('Checkout').default,{key:++serial,route:{params:{shop:{slug:'demo-shop',title:'Demo shop'},leafId:'public-piece'}},navigation:{goBack:()=>window.back++,navigate:(...args)=>window.nav.push(args)}}));
+window.mountPiece=()=>mounted.render(el(require('Piece').default,{key:++serial,route:{params:{shop:{slug:'demo-shop',title:'Demo shop'},leafId:'public-piece'}},navigation:{goBack:()=>window.back++,navigate:(...args)=>window.nav.push(args)}}));
 window.mountPreview=()=>mounted.render(el(require('Preview').default,{key:++serial,route:{params:{shop:{slug:'demo-shop',title:'Demo shop'}}}}));
 `;
 (async()=>{
@@ -85,7 +88,7 @@ window.mountPreview=()=>mounted.render(el(require('Preview').default,{key:++seri
   assert.deepEqual(restored.routes.map(route=>route.name),['Notebook']);
   console.log('PASS: real navigator registers Notebook only in pilot, ignores notification targets, rejects stale/hidden tab targets; normal routes and remembered tab restored');
   await page.evaluate(()=>{window.config.commonsMapPreview=true;window.setSignedIn(false);window.mountNavigator(true);});
-  await expect.poll(()=>page.evaluate(()=>window.stackRoutes)).toEqual(['CommonsExplore','CommonsShopfront','CommonsPiece','Login']);
+  await expect.poll(()=>page.evaluate(()=>window.stackRoutes)).toEqual(['CommonsExplore','CommonsShopfront','CommonsCheckout','CommonsPiece','Login']);
   await page.evaluate(()=>{window.mapData={entries:[{id:'shop:vintage',kind:'shop',title:'Demo vintage',summary:'Vintage pieces',image:null,point:{latitude:45.51,longitude:-122.64},address:'Demo street',shop:{slug:'demo-vintage',title:'Demo vintage'}},{id:'group:existing',kind:'group',title:'Existing Portland group',summary:'Local community',image:null,point:{latitude:45.4359,longitude:-122.6485},approximate:true,slug:'existing-group',publicUrl:'http://127.0.0.1:3010/groups/existing-group'}],errors:[]};window.mountMap();});
   await expect(page.getByText('Demo street')).toBeVisible();
   await page.getByRole('button',{name:'Open Shopfront',exact:true}).click();
@@ -231,6 +234,36 @@ window.mountPreview=()=>mounted.render(el(require('Preview').default,{key:++seri
   console.log('PASS: five selections and ten photos are bounded, removal re-enables selection');
   await page.evaluate(()=>window.mountPreview());
   await expect(page.getByText('No placed pieces to show.')).toBeVisible();
+  // Real checkout screen and transport adapter: success is server-confirmed, not a sheet result.
+  await page.evaluate(()=>{window.config.pilotCommons=true;window.config.commonsMapPreview=true;window.publicPieceError=null;window.publicPieceLoading=false;window.publicPiece={shopfront:{header:{name:'Demo shop'},place:{name:'Demo pickup',address:'123 Test Street'}},placement:{leaf:{id:'public-piece',body_text:'Blue jacket',offering:{slug:'blue-jacket',price:5300,currency:'USD',availability:'available',fulfilment_options:['pickup']}}}};});
+  await page.evaluate(()=>{require('../../services/commons/commonsApi').fetchShopfront=async()=>({header:{name:'Demo shop'},placements:[{status:'active',leaf:window.publicPiece.placement.leaf}]});window.mountPiece();});
+  await page.getByRole('button',{name:'Buy for pickup (test)',exact:true}).click();
+  assert.deepEqual(await page.evaluate(()=>window.nav.at(-1)),['CommonsCheckout',{shop:{slug:'demo-shop',title:'Demo shop'},leafId:'public-piece'}]);
+  await page.evaluate(()=>window.mountCheckout());
+  await expect(page.getByRole('button',{name:'Continue to test payment',exact:true})).toBeDisabled();
+  await page.getByLabel('Your name',{exact:true}).fill('Test Shopper');
+  await page.getByLabel('Email',{exact:true}).fill('shopper@example.test');
+  await page.evaluate(()=>window.checkoutError=true);
+  await page.getByRole('button',{name:'Continue to test payment',exact:true}).click();
+  await expect(page.getByText('Test payments are not configured for this demo yet.',{exact:true})).toBeVisible();
+  await page.evaluate(()=>{window.checkoutError=false;window.paymentResult='canceled';});
+  await page.getByRole('button',{name:'Continue to test payment',exact:true}).click();
+  await expect(page.getByText(/Payment closed. Your piece stays on hold/)).toBeVisible();
+  await expect(page.getByText(/Held for 14:|Held for 15:/)).toBeVisible();
+  assert.equal(await page.evaluate(()=>window.checkoutPosts),2);
+  assert.equal(await page.evaluate(()=>window.checkoutBody.payment_mode),'test');
+  await page.evaluate(()=>window.paymentError=true);
+  await page.getByRole('button',{name:'Resume test payment',exact:true}).click();
+  await expect(page.getByText('Payment was not completed. Refresh order status before trying again.',{exact:true})).toBeVisible();
+  assert.equal(await page.evaluate(()=>window.checkoutPosts),2,'resume must reuse same order');
+  await page.evaluate(()=>{window.paymentError=false;window.paymentResult='submitted';});
+  await page.getByRole('button',{name:'Resume test payment',exact:true}).click();
+  await expect(page.getByText('Order confirmed',{exact:true})).toBeVisible();
+  await expect(page.getByText(/confirmed for pickup/)).toBeVisible();
+  assert.equal(await page.evaluate(()=>window.checkoutPosts),2);
+  await page.getByRole('button',{name:'Back to piece',exact:true}).click();
+  console.log('PASS: actual checkout buyer validation, missing setup, cancel/resume, failed payment, hold timer, connected test flow and API-confirmed order without duplicate POST');
+  await page.evaluate(()=>window.mountPreview());
   if(process.env.MAXR_LOCAL_DEMO_CHECK==='1'){
     const response=await fetch('http://127.0.0.1:8010/api/commons/shopfronts/demo-seed-commons-vintage',{signal:AbortSignal.timeout(8000)});
     assert(response.ok);const demo=await response.json();assert(demo.placements.length>0);

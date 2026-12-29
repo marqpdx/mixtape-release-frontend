@@ -53,6 +53,7 @@ export type RootStackParamList = {
   CommonsExplore: undefined;
   CommonsShopfront: { shop: PublicShop };
   CommonsPiece: { shop: PublicShop; leafId: string };
+  CommonsCheckout: { shop: PublicShop; leafId: string };
   CommonsMaker: undefined;
   CommonsPost: { shop: MakerShop; leafId?: string };
   CommonsToday: { shop: MakerShop };
@@ -254,6 +255,7 @@ export default function AppNavigator() {
         {config.pilotCommons && config.commonsMapPreview && <>
           <RootStack.Screen name="CommonsExplore" getComponent={() => require('../screens/commons/CommonsMapScreen').default} options={{ headerShown: true, title: 'Explore Portland', headerTintColor: makerTheme.colors.text }} />
           <RootStack.Screen name="CommonsShopfront" getComponent={() => require('../screens/commons/ShopfrontPreviewScreen').PublicShopfrontScreen} options={{ headerShown: true, title: 'Shopfront', headerTintColor: makerTheme.colors.text }} />
+          <RootStack.Screen name="CommonsCheckout" getComponent={() => require('../screens/commons/CommonsCheckoutScreen').default} options={{ headerShown: true, title: 'Test purchase', headerTintColor: makerTheme.colors.text }} />
           <RootStack.Screen name="CommonsPiece" getComponent={() => require('../screens/commons/CommonsPieceScreen').default} options={{ headerShown: true, title: 'Piece', headerTintColor: makerTheme.colors.text }} />
         </>}
         {!isAuthenticated ? (
