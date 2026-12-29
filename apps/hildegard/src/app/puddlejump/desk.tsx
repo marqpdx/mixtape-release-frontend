@@ -32,6 +32,49 @@ function AnswerBox({ to, re, onDone }: { to: string; re: string; onDone: () => v
   );
 }
 
+// One answer per agent (CTO, 2026-12-29): every open ask of one agent in one form, a line under each
+// (blank skips it), and one Send that writes a single file in their answers/. The agent reads it at its
+// next stop, so a batch of answers costs one turn, not one per ask.
+const IS_PJ = (name: string) => name.toLowerCase() === "puddlejump";
+function AgentAnswers({ to, asks, onDone }: { to: string; asks: string[]; onDone: () => void }) {
+  const [vals, setVals] = useState<string[]>(() => asks.map(() => ""));
+  const [msg, setMsg] = useState<string | null>(null);
+  const filled = asks.map((q, i) => ({ q, a: (vals[i] ?? "").trim() })).filter((x) => x.a);
+  const send = async () => {
+    const text = filled.map((x) => `## ${x.q.replace(/^Q:\s*/i, "Q: ")}\n\n${x.a}`).join("\n\n");
+    const re = filled.length === 1 ? filled[0].q : `${filled.length} asks`;
+    const r = await fetch("/api/answer", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to, re, text }) });
+    const j = await r.json();
+    if (j.ok) { setMsg(`Sent: ${j.file}`); setVals(asks.map(() => "")); onDone(); } else setMsg(j.error ?? `HTTP ${r.status}`);
+  };
+  return (
+    <div className="answer">
+      {asks.map((q, i) => (
+        <div className="askline" key={i}><p>{q}</p>
+          <textarea rows={2} value={vals[i] ?? ""} placeholder="Your answer (leave blank to skip)"
+            onChange={(e) => setVals((v) => { const n = [...v]; n[i] = e.target.value; return n; })}
+            onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && filled.length) { e.preventDefault(); send(); } }} />
+        </div>))}
+      <div className="acts"><button className="btn primary" disabled={!filled.length} onClick={send}>Send {filled.length || ""} to {to} ⌘↵</button>
+        {msg && <span className="meta">{msg}</span>}</div>
+    </div>
+  );
+}
+
+// Asks handed to Puddlejump by hand (CTO, 2026-12-29): while Puddlejump's own UI is worked out, one button
+// copies the asks as a block for the CTO to paste into Puddlejump's terminal, in place of a turn per ask.
+function CopyAsks({ asks, label }: { asks: { agent: string; text: string }[]; label: string }) {
+  const [msg, setMsg] = useState<string | null>(null);
+  const copy = async () => {
+    const by = new Map<string, string[]>();
+    for (const a of asks) by.set(a.agent, [...(by.get(a.agent) ?? []), a.text]);
+    const block = [...by].map(([agent, ts]) => `[${agent}]\n${ts.map((t) => `- ${t}`).join("\n")}`).join("\n\n");
+    try { await navigator.clipboard.writeText(`Asks from the desk:\n\n${block}\n`); setMsg(`Copied ${asks.length}`); }
+    catch { setMsg("Copy failed"); }
+  };
+  return <><button className="btn" onClick={copy} disabled={!asks.length}>{label}</button>{msg && <span className="meta">{msg}</span>}</>;
+}
+
 const stateOf = (k: string) => DESK_STATES.find((x) => x.key === k) ?? DESK_STATES[DESK_STATES.length - 1];
 
 // An agent tile (CTO, 2026-12-20): who, where you reach them (seat), live state, and whom they wait on.
@@ -68,9 +111,11 @@ function AgentDrawer({ s, onClose, discuss, refresh }: { s: Seat; onClose: () =>
             <dt>Live state</dt><dd>{n.updated ? `written ${age(n.ageMin)}` : "no now.md yet"}{n.stale ? " (stale)" : ""} · <code>agents/{s.dir}/now.md</code></dd>
           </dl>
           {n.body && <p className="meta">{n.body}</p>}
-          {s.flowAsks.length > 0 && <div><h5>Asks</h5>{s.flowAsks.map((a, i) => (
-            <div className="askline" key={i}><p>{a.struck ? <><s>{a.text}</s> <em className="meta">answered: {a.struck}</em></> : a.text}</p>
-              {!a.struck && <div className="acts"><AnswerBox to={s.name} re={a.text} onDone={refresh} /></div>}</div>))}</div>}
+          {s.flowAsks.length > 0 && <div><h5>Asks</h5>{s.flowAsks.filter((a) => a.struck).map((a, i) => (
+            <div className="askline" key={i}><p><s>{a.text}</s> <em className="meta">answered: {a.struck}</em></p></div>))}
+            {(() => { const open = s.flowAsks.filter((a) => !a.struck).map((a) => a.text); return open.length === 0 ? null
+              : IS_PJ(s.name) ? <>{open.map((t, i) => <div className="askline" key={i}><p>{t}</p></div>)}<div className="acts"><CopyAsks asks={open.map((text) => ({ agent: s.name, text }))} label="Copy for Puddlejump's terminal" /></div></>
+              : <AgentAnswers key={open.join("|")} to={s.name} asks={open} onDone={refresh} />; })()}</div>}
           <div><h5>Message {s.name}</h5>
             <div className="acts">
               <AnswerBox to={s.name} re="" onDone={refresh} />
@@ -388,14 +433,20 @@ export default function Desk({ desk }: { desk: DeskT }) {
   const featured = desk.seats.filter((s) => s.featured);
   const boxes = [
     { key: "deps", label: "Who waits on whom", n: desk.edges.length, body: [<Edges edges={desk.edges} key="e" />] },
-    { key: "needs", label: "Needs you", n: desk.asks.length, body: desk.asks.map((a, i) => (
-      <div className="askline" key={i}>
-        <p><strong>{a.agent}</strong> {a.text}</p><code>agents/{a.agent.toLowerCase()}/now.md · {age(a.ageMin)}</code>
-        <div className="acts">
-          <AnswerBox to={a.agent} re={a.text} onDone={() => router.refresh()} />
-          <button className="btn" onClick={() => fill(`Ask: [${a.agent}] ${a.text}\n(written ${age(a.ageMin)})\n`)}>Discuss with Puddlejump</button>
-        </div>
-      </div>)) },
+    // Grouped by agent (CTO, 2026-12-29): one answer form and one Send per agent; Puddlejump's asks, and any
+    // ask to talk over with Puddlejump, go by one copy button to its terminal.
+    { key: "needs", label: "Needs you", n: desk.asks.length, body: [
+      <div className="acts" key="copy"><CopyAsks asks={desk.asks} label={`Copy all ${desk.asks.length} asks for Puddlejump`} /></div>,
+      ...[...new Set(desk.asks.map((a) => a.agent))].map((agent) => {
+        const mine = desk.asks.filter((a) => a.agent === agent);
+        return (
+          <div className="askgroup" key={agent}>
+            <p><strong>{agent}</strong> <code>agents/{agent.toLowerCase()}/now.md · {age(mine[0].ageMin)}</code></p>
+            {IS_PJ(agent)
+              ? <>{mine.map((a, i) => <div className="askline" key={i}><p>{a.text}</p></div>)}<div className="acts"><CopyAsks asks={mine} label="Copy for Puddlejump's terminal" /></div></>
+              : <AgentAnswers key={mine.map((a) => a.text).join("|")} to={agent} asks={mine.map((a) => a.text)} onDone={() => router.refresh()} />}
+          </div>);
+      })] },
     { key: "handoffs", label: "Handoffs to approve", n: desk.handoffs.length, body: desk.handoffs.map((h, i) => (
       <div className="askline" key={i}><p>{h.title}</p><code>{h.where}</code>
         <div className="acts"><button className="btn" onClick={() => fill(`Needs you: handoff awaiting approval: ${h.title}\n(${h.where})\n`)}>Discuss with Puddlejump</button></div></div>)) },
