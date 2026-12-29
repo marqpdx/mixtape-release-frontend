@@ -15,7 +15,7 @@ export default function Page() {
         <nav className="tabs"><a href="/">Agents</a><a href="/projects">Projects</a><a href="/puddlejump" className="on">Puddlejump</a></nav>
         <span className="meta grow">{desk.seats.length} seats · live state from agents/&lt;name&gt;/now.md · chat runs on this machine</span>
       </header>
-      <main className="pmain"><Desk desk={desk} /></main>
+      <main className="pmain twin-main"><Desk desk={desk} /></main>
     </div>
   );
 }

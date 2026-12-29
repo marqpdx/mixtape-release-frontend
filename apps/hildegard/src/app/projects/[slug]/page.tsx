@@ -1,6 +1,6 @@
 // apps/hildegard/src/app/projects/[slug]/page.tsx — one Project's home page (CTO, 2026-12-21).
 // The hub that was the Projects tab, now at /projects/<slug>; the tab lists every Project.
-// Twin panes (CTO, 2026-12-24): the Project side (PM mode) and the Workflow side (the hub), 85/15, click to swap.
+// Twin panes (CTO, 2026-12-24): the Project side (PM mode) and the Workflow side (the hub), 92.5/7.5 (was 85/15), click to swap.
 import { notFound } from "next/navigation";
 import { loadProjects } from "@/lib/projects";
 import Hub from "../hub";

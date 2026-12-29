@@ -8,6 +8,7 @@ import { IconMinus, IconRefresh } from "@tabler/icons-react";
 import { DESK_STATES, TURN_KINDS, type Desk as DeskT, type Seat, type Edge, type Turn } from "@/lib/desk-shared";
 import { Chat, letsDoBlock, type Kind } from "../projects/hub";
 import { useDialogue } from "../projects/use-dialogue";
+import Twin from "../projects/twin";
 
 const age = (m: number | null) => m == null ? "never" : m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
 
@@ -256,7 +257,9 @@ export default function Desk({ desk }: { desk: DeskT }) {
   const empty = boxes.filter((b) => b.n === 0);
 
   return (
-    <div className="hub" style={{ gridTemplateColumns: "minmax(0,1fr) 10px 420px" }}>
+    // Twin panes, 92.5/7.5 as on a Project (CTO, 2026-12-28): the desk, and the Dialogue with Puddlejump.
+    <>
+      <Twin labels={{ project: "Desk", workflow: "Puddlejump" }} project={
       <section className="project">
         <header className="phead">
           <h2>Puddlejump</h2>
@@ -285,12 +288,11 @@ export default function Desk({ desk }: { desk: DeskT }) {
             );
           })}
         </div>
-      </section>
-      <div className="split" />
+      </section>} workflow={
       <Chat who="Puddlejump" role="librarian" slug="puddlejump" d={d} draft={draft} setDraft={setDraft} letsDo={letsDo} hold={hold} box={box}
         start={{ blurb: "A Dialogue with Puddlejump: the team, the gaps, answers and Decisions.", message: "Give me the picture of the team from the desk: agents' now.md, asks, handoffs, reports and gaps, in the four sections." }}
-        resetWidth={() => {}} />
+        resetWidth={() => {}} />} />
       {agent && <AgentDrawer s={agent} onClose={() => setAgent(null)} discuss={fill} refresh={() => router.refresh()} />}
-    </div>
+    </>
   );
 }

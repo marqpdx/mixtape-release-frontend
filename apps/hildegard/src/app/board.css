@@ -317,7 +317,7 @@ button.letsdo:hover{background:color-mix(in srgb,var(--orch) 20%,transparent)}
 .twin-pane.t-wide .hub>.project,.twin-pane.t-wide .hub>.split{display:none}
 .twin-pane.t-wide .dock{height:calc(100vh - 130px)}
 .twin-swap{position:absolute;inset:0;z-index:2;background:transparent;border:0;cursor:pointer}
-.twin-tools{position:absolute;top:8px;left:0;right:0;z-index:3;display:flex;gap:4px;justify-content:center;flex-wrap:wrap}
+.twin-tools{position:absolute;top:8px;left:0;right:8px;z-index:3;display:flex;gap:4px;justify-content:flex-end}
 .twin-tools .btn.icon{background:var(--card)}
 .twin-swap:hover~.twin-body{opacity:1}
 .pview{display:flex;flex-direction:column;gap:16px}

@@ -4,7 +4,8 @@
 // Workflow's dialogue keeps its state across swaps. zz/agent-workflow-findings.md, F12.
 // Sizes (CTO, 2026-12-28): 92.5% / 7.5%, enough to get purchase on the strip and still leave room
 // to work. The strip holds two buttons: open it to 35% (live, side by side), and swap. At 35% a
-// "Default size" button puts it back to 7.5%.
+// "Default size" button puts it back to 7.5%. The strip's buttons sit right-justified at any width.
+// Also used by /puddlejump (the desk and Puddlejump's chat), with its own labels.
 import { useState, type ReactNode } from "react";
 
 type Side = "project" | "workflow";
@@ -25,7 +26,9 @@ const IconSwap = () => (
   </svg>
 );
 
-export default function Twin({ project, workflow }: { project: ReactNode; workflow: ReactNode }) {
+export default function Twin({ project, workflow, labels = { project: "Project", workflow: "Workflow" } }: {
+  project: ReactNode; workflow: ReactNode; labels?: { project: string; workflow: string };
+}) {
   const [focus, setFocus] = useState<Side>("project");
   const [wide, setWide] = useState(false); // the other side open to 35%
   const swap = (side: Side) => { setFocus(side); setWide(false); };
@@ -49,8 +52,8 @@ export default function Twin({ project, workflow }: { project: ReactNode; workfl
   };
   return (
     <div className="twin">
-      {pane("project", "Project", project)}
-      {pane("workflow", "Workflow", workflow)}
+      {pane("project", labels.project, project)}
+      {pane("workflow", labels.workflow, workflow)}
     </div>
   );
 }
