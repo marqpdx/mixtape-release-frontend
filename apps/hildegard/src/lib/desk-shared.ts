@@ -39,7 +39,14 @@ export type Turn = {
   digest: string;                // the rules digest (zz/agent-workflow-findings.md §3)
   asked: boolean; long: boolean; via: string;
   reply: string;                 // the whole reply, up to 8000 characters, for the hover ("" for older events)
+  session: string;               // the session id the hook recorded ("" if none)
 };
+// A recap (CTO, 2026-12-28): Claude Code's one- or two-sentence "where we are" in a session's
+// transcript, with the conversation turns since the recap before. text "" marks the turns after the
+// newest recap, which has none yet. The turns themselves are fetched on click (/api/recap), not sent
+// with the desk: `n` counts them and `lead` is the last reply's first line, for the box with no recap.
+export type Exchange = { at: string; ask: string; reply: string };
+export type Recap = { at: string; day: string; text: string; session: string; n: number; lead: string };
 // An ask in now.md, struck when the records show it answered (/sts rules, zz/agent-workflow-findings.md §5).
 export type FlowAsk = { text: string; struck: string | null };
 export type Seat = Agent & {
@@ -48,7 +55,8 @@ export type Seat = Agent & {
   waitsOn: string[];              // other agents named in waiting_on / blocked_by
   reports: Report[];              // newest first, up to 3
   commits: { title: string; where: string; date: string }[]; // newest first, up to 5
-  turns: Turn[];                  // oldest first, the last TURNS_SHOWN
+  turns: Turn[];                  // oldest first, the last TURNS_SHOWN, less those of sessions with recaps
+  recaps: Recap[];                // oldest first, from the transcripts of the sessions in events.jsonl
   flowAsks: FlowAsk[];            // now.md's asks, each struck if already answered
   lastActivity: string;           // the later of the last turn and now.md's updated, ISO ("" if neither)
   quietDays: number | null;       // days since lastActivity, worked out on the server (null if none)

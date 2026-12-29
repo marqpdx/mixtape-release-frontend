@@ -339,18 +339,23 @@ button.letsdo:hover{background:color-mix(in srgb,var(--orch) 20%,transparent)}
    --agent is the agent's roster colour, used lightly; --rowh slopes down with days since the agent last moved. */
 .flw-root{display:flex;flex-direction:column;gap:16px;margin:4px 0 22px;container-type:inline-size}
 .flw-root h4{display:flex;align-items:center;gap:8px}
-.flw-ctl{margin-left:auto;font-weight:400;font-size:13px;display:flex;gap:4px;align-items:center;cursor:pointer}
-.flw-row{display:grid;grid-template-columns:minmax(130px,163px) minmax(0,1fr);gap:12px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px 10px 0;overflow:hidden}
+.flw-dir{all:unset;margin-left:auto;font-weight:400;font-size:12.5px;color:var(--soft);cursor:pointer;padding:1px 8px;border:1px solid var(--line);border-radius:99px}.flw-dir:hover{color:var(--ink)}
+.flw-ctl{font-weight:400;font-size:13px;display:flex;gap:4px;align-items:center;cursor:pointer}
+.flw-row{display:grid;grid-template-columns:minmax(96px,118px) minmax(0,1fr);gap:0 12px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px 10px 0;overflow:hidden}
 .flw-row.stale{opacity:.7}
-.flw-head{display:flex;flex-direction:column;gap:6px;margin-top:-10px}
-.flw-name{font-family:var(--font-head),sans-serif;background:var(--agent);color:var(--agent-fg);padding:5px 12px;font-size:14px;letter-spacing:.01em}
-.flw-intent{font-size:13px;line-height:1.4;padding:0 12px}
+.flw-stripe{grid-column:1/-1;display:flex;align-items:baseline;gap:12px;margin:-10px -12px 10px 0;background:color-mix(in srgb,var(--agent) 85%,transparent);color:var(--agent-fg);padding:5px 12px;min-width:0}
+.flw-name{font-family:var(--font-head),sans-serif;font-size:14px;letter-spacing:.01em;flex:none}
+.flw-sub{font-size:13px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.flw-head{display:flex;flex-direction:column;gap:6px;min-width:0}
+.flw-intent{font-size:12px;line-height:1.4;padding:0 0 0 12px;color:var(--soft)}
 .flw-intent.fallback{color:var(--soft)}
-.flw-track{display:flex;gap:8px;align-items:stretch;overflow-x:auto;overflow-y:hidden;height:var(--rowh);scroll-behavior:smooth}
+.flw-track{display:flex;gap:8px;align-items:flex-end;overflow-x:auto;overflow-y:hidden;height:var(--rowh);scroll-behavior:smooth}
 .flw-turn,.flw-now{flex:none;width:230px;height:100%;overflow:hidden;display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-top:3px solid var(--soft);border-radius:8px;padding:7px 9px;background:var(--col);font-size:13px;line-height:1.35;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent)}
 .flw-turn.k-working{border-top-color:#3b82f6}.flw-turn.k-done{border-top-color:var(--green)}.flw-turn.k-idle{border-top-color:var(--line)}
 .flw-turn.k-file{border-top-color:#8b5cf6}.flw-turn.k-ask{border-top-color:var(--yellow)}.flw-turn.k-approve{border-top-color:var(--orange)}
 .flw-turn.latest .flw-sum{font-size:13.5px}
+.flw-turn.recap{cursor:pointer;border-top-color:color-mix(in srgb,var(--agent) 70%,var(--line))}.flw-turn.recap:hover{box-shadow:0 4px 14px #0002}
+.flw-turn.recap.open{border-style:dashed;border-top-style:solid}
 .flw-turn.nodigest{border-style:dashed;border-top-style:dashed;opacity:.85}
 .flw-kind{font-size:12px;font-weight:600;color:var(--soft);flex:none}
 .flw-tag{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--soft);flex:none}
@@ -358,12 +363,21 @@ button.letsdo:hover{background:color-mix(in srgb,var(--orch) 20%,transparent)}
 .flw-sig{font-size:11.5px;padding:0 7px;border-radius:99px;border:1px solid var(--line);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .flw-sum{overflow-wrap:anywhere}
 .flw-day{flex:none;align-self:stretch;writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px;color:var(--soft);letter-spacing:.04em;border-left:1px solid var(--line);padding:0 2px;overflow:hidden}
-.flw-now{all:unset;box-sizing:border-box;flex:none;width:240px;height:100%;overflow:hidden;display:flex;flex-direction:column;gap:4px;border:2px solid color-mix(in srgb,var(--agent) 55%,var(--ink));border-radius:8px;padding:7px 9px;background:var(--card);font-size:13px;line-height:1.35;cursor:pointer;margin-left:auto;position:sticky;right:0;z-index:1;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent)}
+.flw-now{all:unset;box-sizing:border-box;flex:none;width:240px;height:100%;overflow:hidden;display:flex;flex-direction:column;gap:4px;border:2px solid color-mix(in srgb,var(--agent) 55%,var(--ink));border-radius:8px;padding:7px 9px;background:var(--card);font-size:13px;line-height:1.35;cursor:pointer;margin-left:auto;position:sticky;right:0;z-index:1;align-self:stretch;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent)}
 .flw-now:hover{box-shadow:0 4px 14px #0002}
 .flw-ask{font-size:12.5px}.flw-ask.struck{color:var(--soft)}.flw-ask em{font-size:11.5px}
 .flw-none{align-self:center;white-space:nowrap;font-size:12px;padding:0 4px}
-@container (max-width:760px){.flw-row{grid-template-columns:minmax(0,1fr);padding:0 12px 10px 0}.flw-head{flex-direction:row;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-top:0}.flw-track{padding-left:12px}}
+@container (max-width:760px){.flw-row{grid-template-columns:minmax(0,1fr)}.flw-head{display:none}.flw-track{padding-left:12px}}
 .flw-hover{position:fixed;z-index:50;width:500px;max-width:calc(100vw - 16px);overflow:auto;overscroll-behavior:contain;white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 28px #0003;padding:10px 12px;font-size:13px;line-height:1.45}
 .flw-hover.now{white-space:normal;cursor:pointer;display:flex;flex-direction:column;gap:6px}
 .flw-hover.now p,.flw-hover.now ul{margin:0}.flw-hover.now ul{padding-left:18px}
 .flw-hover.now .body{white-space:pre-wrap;color:var(--soft)}
+/* Right to left (CTO, 2026-12-28): the row mirrors, Now at the left, newest beside it; text stays left to right. */
+.flw-root.rtl .flw-row{direction:rtl;padding:10px 0 10px 12px}.flw-root.rtl .flw-row *{direction:ltr}
+.flw-root.rtl .flw-stripe{margin:-10px 0 10px -12px}.flw-root.rtl .flw-row .flw-track{direction:rtl}
+.flw-root.rtl .flw-now{margin-left:0;margin-right:auto;right:auto;left:0}
+.flw-root.rtl .flw-intent{padding:0 12px 0 0}
+.flw-span{max-width:860px}.flw-recap{font-size:15px;line-height:1.5;margin:0 0 6px}
+.flw-ex{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-top:1px solid var(--line)}
+.flw-ex p{margin:2px 0 0;white-space:pre-wrap;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.flw-ask-cto p{font-weight:500}.flw-reply{border-left:3px solid;padding-left:10px}

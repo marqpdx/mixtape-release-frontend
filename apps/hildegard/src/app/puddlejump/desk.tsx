@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { IconMinus, IconRefresh } from "@tabler/icons-react";
-import { DESK_STATES, TURN_KINDS, type Desk as DeskT, type Seat, type Edge, type Turn } from "@/lib/desk-shared";
+import { DESK_STATES, TURN_KINDS, type Desk as DeskT, type Seat, type Edge, type Turn, type Recap, type Exchange } from "@/lib/desk-shared";
 import { Chat, letsDoBlock, type Kind } from "../projects/hub";
 import { useDialogue } from "../projects/use-dialogue";
 import Twin from "../projects/twin";
@@ -100,13 +100,14 @@ const dayLabel = (day: string) => { const d = new Date(`${day}T12:00:00Z`); retu
 // overlay) opens the agent's drawer.
 type HoverAt = { rect: DOMRect };
 type Hover = (HoverAt & ({ kind: "turn"; text: string } | { kind: "now"; seat: Seat })) | null;
-type HoverFns = { show: (h: Hover) => void; leave: () => void };
+type Span = { seat: Seat; recap: Recap };
+type HoverFns = { show: (h: Hover) => void; leave: () => void; span: (x: Span) => void };
 const turnText = (t: Turn) => t.reply || [t.summary, t.digest && `Rules digest: ${t.digest}`].filter(Boolean).join("\n\n") || "No text kept for this turn.";
 
-function TurnBox({ t, latest, hover }: { t: Turn; latest: boolean; hover: HoverFns }) {
+function TurnBox({ t, latest, hover, step }: { t: Turn; latest: boolean; hover: HoverFns; step: number }) {
   const k = kindOf(t.kind);
   const enter = (e: React.MouseEvent<HTMLDivElement>) => hover.show({ kind: "turn", text: turnText(t), rect: e.currentTarget.getBoundingClientRect() });
-  const on = { onMouseEnter: enter, onMouseLeave: hover.leave };
+  const on = { onMouseEnter: enter, onMouseLeave: hover.leave, style: { height: `${step * 100}%` } };
   if (t.line !== "ok" || !k) {
     const why = t.line === "none" ? "rules digest" : t.line === "missing" ? "rules digest · no turn line" : "rules digest · turn line malformed";
     return (
@@ -126,6 +127,27 @@ function TurnBox({ t, latest, hover }: { t: Turn; latest: boolean; hover: HoverF
   );
 }
 
+// Boxes step down with age (CTO, 2026-12-28), drawing the eye to the newest: the newest 100% of
+// the row, the three before it 87.5%, older ones 75%.
+const stepOf = (fromEnd: number) => fromEnd === 0 ? 1 : fromEnd <= 3 ? 0.875 : 0.75;
+
+// A recap box (CTO, 2026-12-28): the first quarter of the recap's words; on hover the whole recap;
+// a click opens the conversation turns it covers. The box after the newest recap has no recap yet,
+// so it shows the first line of the last reply (the turn line, when the agent wrote one).
+const quarter = (t: string) => { const w = t.split(/\s+/).filter(Boolean); const n = Math.max(6, Math.ceil(w.length / 4)); return w.length > n ? `${w.slice(0, n).join(" ")} …` : t; };
+function RecapBox({ s, r, step, hover }: { s: Seat; r: Recap; step: number; hover: HoverFns }) {
+  const turns = `${r.n} turn${r.n === 1 ? "" : "s"}`;
+  const full = r.text ? `${r.text}\n\n${turns} · click to read them` : `Since the last recap, ${turns}. Latest reply opens:\n\n${r.lead}\n\nClick to read them.`;
+  return (
+    <div className={`flw-turn recap ${r.text ? "" : "open"}`} style={{ height: `${step * 100}%` }}
+      onMouseEnter={(e) => hover.show({ kind: "turn", text: full, rect: e.currentTarget.getBoundingClientRect() })} onMouseLeave={hover.leave}
+      onClick={() => hover.span({ seat: s, recap: r })}>
+      <span className="flw-tag">{r.text ? turns : `since · ${turns}`}</span>
+      <span className="flw-sum">{r.text ? quarter(r.text) : quarter(r.lead)}</span>
+    </div>
+  );
+}
+
 // Row height slopes down with quiet (CTO, 2026-12-28): every row the same height when equally recent,
 // shorter the longer since the agent last moved, from ROW_MAX (today) to ROW_MIN (QUIET_DAYS or more).
 // Boxes are clipped to the row and fade out; the whole text is on hover, or in the agent's panel.
@@ -134,22 +156,32 @@ const rowHeight = (days: number | null) => days == null ? ROW_MIN : Math.round(R
 
 // The left anchor (CTO, 2026-12-28): a stripe in the agent's colour with the name, then the agent's
 // intent, then space. Intent is now.md's `intent`; until agents write one, what they are doing.
-function FlowRow({ s, open, hover }: { s: Seat; open: () => void; hover: HoverFns }) {
+// Distilled intent, for the stripe: the intent up to its first colon or dash, at most 12 words.
+const distil = (t: string) => { const w = t.split(/\s*[:;—–]\s|\.\s/)[0].split(/\s+/); return w.length > 12 ? `${w.slice(0, 12).join(" ")} …` : w.join(" "); };
+function FlowRow({ s, open, hover, rtl }: { s: Seat; open: () => void; hover: HoverFns; rtl: boolean }) {
   const n = s.now, st = stateOf(n.state);
   const track = useRef<HTMLDivElement>(null);
-  useEffect(() => { const el = track.current; if (el) el.scrollLeft = el.scrollWidth; }, [s.turns.length]);
+  // Recaps where the agent's sessions have them; turns from events.jsonl for the rest (Codex, older sessions).
+  const flow = [...s.recaps.map((r) => ({ at: r.at, day: r.day, r })), ...s.turns.map((t) => ({ at: t.at, day: t.day, t }))]
+    .sort((x, y) => x.at.localeCompare(y.at)).slice(-12);
+  useEffect(() => { const el = track.current; if (el) el.scrollLeft = rtl ? -el.scrollWidth : el.scrollWidth; }, [flow.length, rtl]);
   const items: React.ReactNode[] = [];
   let day = "";
-  s.turns.forEach((t, i) => {
-    if (t.day !== day) { day = t.day; items.push(<span className="flw-day" key={`d${i}`}>{dayLabel(day)}</span>); }
-    items.push(<TurnBox t={t} latest={i === s.turns.length - 1} hover={hover} key={`t${i}`} />);
+  flow.forEach((x, i) => {
+    if (x.day !== day) { day = x.day; items.push(<span className="flw-day" key={`d${i}`}>{dayLabel(day)}</span>); }
+    const step = stepOf(flow.length - 1 - i);
+    items.push("r" in x && x.r ? <RecapBox s={s} r={x.r} step={step} hover={hover} key={`r${i}`} />
+      : <TurnBox t={(x as { t: Turn }).t} latest={i === flow.length - 1} step={step} hover={hover} key={`t${i}`} />);
   });
   const intent = n.intent || n.doing || n.on || s.current || "";
   return (
     <div className={`flw-row ${n.stale ? "stale" : ""}`}
       style={{ "--agent": s.tile?.bg ?? "var(--soft)", "--agent-fg": s.tile?.fg ?? "#fff", "--rowh": `${rowHeight(s.quietDays)}px` } as React.CSSProperties}>
-      <div className="flw-head" title={`${s.name}: ${s.remit}`}>
+      <div className="flw-stripe" title={`${s.name}: ${s.remit}`}>
         <strong className="flw-name">{s.name}</strong>
+        {intent && <span className="flw-sub">{distil(intent)}</span>}
+      </div>
+      <div className="flw-head">
         {intent && <span className={`flw-intent ${n.intent ? "" : "fallback"}`}>{intent}</span>}
       </div>
       <div className="flw-track" ref={track}>
@@ -188,14 +220,50 @@ function HoverCard({ h, keep, leave, open }: { h: NonNullable<Hover>; keep: () =
   );
 }
 
+// A click on a recap box (CTO, 2026-12-28): every conversation turn it covers, the CTO's message and
+// the agent's reply, read from the transcript on demand; then the agent's own actions, as in its drawer.
+function SpanDrawer({ x, onClose, openAgent }: { x: Span; onClose: () => void; openAgent: () => void }) {
+  const { seat: s, recap: r } = x;
+  const [ex, setEx] = useState<Exchange[] | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    const q = new URLSearchParams({ agent: s.name, session: r.session, at: r.text ? r.at : "" });
+    fetch(`/api/recap?${q}`).then((res) => res.json()).then((j) => j.exchanges ? setEx(j.exchanges) : setErr(j.error ?? "Couldn't read the turns.")).catch(() => setErr("Couldn't read the turns."));
+  }, [s.name, r.session, r.at, r.text]);
+  return (
+    <div className="drawer" onClick={onClose}>
+      <div className="drawer-in flw-span" onClick={(e) => e.stopPropagation()}>
+        <div className="dlg-head"><strong>{s.name}</strong><span className="meta grow">{dayLabel(r.day)} · {r.n} turn{r.n === 1 ? "" : "s"}</span>
+          <button className="btn" onClick={openAgent}>Open {s.name}</button><button className="btn" onClick={onClose}>Close</button></div>
+        <div className="drawer-body">
+          <p className="flw-recap">{r.text || "Since the last recap: no recap yet."}</p>
+          {err && <p className="meta">{err}</p>}
+          {!ex && !err && <p className="meta">Reading the transcript…</p>}
+          {ex?.map((e, i) => (
+            <div className="flw-ex" key={i}>
+              <div className="flw-ask-cto"><span className="flw-tag">CTO · {dayLabel(e.at.slice(0, 10))}</span><p>{e.ask}</p></div>
+              <div className="flw-reply" style={{ borderLeftColor: s.tile?.bg ?? "var(--line)" }}><span className="flw-tag">{s.name}</span><p>{e.reply || "(no reply text)"}</p></div>
+            </div>))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Flow({ seats, open }: { seats: Seat[]; open: (s: Seat) => void }) {
   const [hideIdle, setHideIdleS] = useState(false);
+  const [span, setSpan] = useState<Span | null>(null);
+  // Newest at the right by default; right to left for those who'd rather (CTO, 2026-12-28).
+  const [rtl, setRtlS] = useState(false);
+  useEffect(() => { setRtlS(localStorage.getItem("board.flowRtl") === "1"); }, []);
+  const setRtl = (v: boolean) => { setRtlS(v); localStorage.setItem("board.flowRtl", v ? "1" : "0"); };
   const [hover, setHover] = useState<Hover>(null);
   const closing = useRef<ReturnType<typeof setTimeout> | null>(null);
   const keep = () => { if (closing.current) { clearTimeout(closing.current); closing.current = null; } };
-  const fns: HoverFns = { show: (h) => { keep(); setHover(h); }, leave: () => { keep(); closing.current = setTimeout(() => setHover(null), 180); } };
+  const fns: HoverFns = { show: (h) => { keep(); setHover(h); }, leave: () => { keep(); closing.current = setTimeout(() => setHover(null), 180); },
+    span: (x) => { keep(); setHover(null); setSpan(x); } };
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setHover(null); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setHover(null); setSpan(null); } };
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, []);
@@ -206,11 +274,13 @@ function Flow({ seats, open }: { seats: Seat[]; open: (s: Seat) => void }) {
   const shown = hideIdle ? rows.filter((s) => !idle(s)) : rows;
   const hidden = rows.length - shown.length;
   return (
-    <div className="flw-root">
+    <div className={`flw-root ${rtl ? "rtl" : ""}`}>
       <h4>Agent flow <span className="n">{shown.length}</span>
+        <button className="flw-dir" onClick={() => setRtl(!rtl)} title={rtl ? "Newest at the left; click for newest at the right" : "Newest at the right; click for newest at the left"}>{rtl ? "← newest" : "newest →"}</button>
         <label className="flw-ctl" title="Hide agents whose live state is idle"><input type="checkbox" checked={hideIdle} onChange={(e) => setHideIdle(e.target.checked)} /> hide idle{hideIdle && hidden ? ` (${hidden})` : ""}</label>
       </h4>
-      {shown.map((s) => <FlowRow s={s} key={`${s.name}-${s.host}`} open={() => open(s)} hover={fns} />)}
+      {shown.map((s) => <FlowRow s={s} key={`${s.name}-${s.host}`} open={() => open(s)} hover={fns} rtl={rtl} />)}
+      {span && <SpanDrawer x={span} onClose={() => setSpan(null)} openAgent={() => { setSpan(null); open(span.seat); }} />}
       {hover && <HoverCard h={hover} keep={keep} leave={fns.leave} open={(s) => { setHover(null); open(s); }} />}
     </div>
   );

@@ -8,6 +8,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
+import { recapsOf } from "./recaps";
 import { PUDDLEJUMP, commits, handoffs, hasResolution, inbox, roster, type Agent } from "./sources";
 
 import { DESK_STATES, TURN_KINDS, type DeskState, type Now, type Seat, type Ask, type Gap, type Desk, type Edge, type Report,
@@ -75,10 +76,10 @@ function turnsOf(dir: string): Turn[] {
     turns.push({
       at: str(e.at), day: dayOf(str(e.at)), line, kind: line === "ok" ? kind : null,
       signals: Array.isArray(e.signals) ? e.signals.map(str) : [], summary: line === "ok" ? str(e.summary) : "",
-      digest: str(e.digest), asked: e.asked === true, long: e.long === true, via: str(e.via) || "terminal", reply: str(e.reply),
+      digest: str(e.digest), asked: e.asked === true, long: e.long === true, via: str(e.via) || "terminal", reply: str(e.reply), session: str(e.session),
     });
   }
-  return turns.slice(-TURNS_SHOWN);
+  return turns;
 }
 
 // Strike asks the records already answer (/sts rules, zz/agent-workflow-findings.md §5, step 2): an ask
@@ -136,14 +137,17 @@ export function loadDesk(): Desk {
   const seats: Seat[] = all.map((a) => {
     const dir = a.name.toLowerCase();
     const now = nowOf(dir, a);
-    const turns = turnsOf(dir);
+    const events = turnsOf(dir);
+    const sessions = [...new Set(events.map((t) => t.session).filter(Boolean))];
+    const { recaps, covered } = recapsOf(sessions, TURNS_SHOWN);
+    const turns = events.filter((t) => !covered.includes(t.session)).slice(-TURNS_SHOWN);
     const flowAsks: FlowAsk[] = now.asks.map((text) => ({ text, struck: strikeOf(text) }));
-    const lastActivity = [turns.at(-1)?.at ?? "", now.updated].filter(Boolean).sort().at(-1) ?? "";
+    const lastActivity = [turns.at(-1)?.at ?? "", recaps.at(-1)?.at ?? "", now.updated].filter(Boolean).sort().at(-1) ?? "";
     const quietMs = lastActivity ? Date.now() - Date.parse(lastActivity) : NaN;
     const quietDays = Number.isNaN(quietMs) ? null : Math.max(0, quietMs / 86_400_000);
     const named = (t: string) => names.filter((n) => n !== a.name && new RegExp(`\\b${n}\\b`).test(t));
     return {
-      ...a, dir, now, featured: FEATURED.includes(a.name), turns, flowAsks, lastActivity, quietDays,
+      ...a, dir, now, featured: FEATURED.includes(a.name), turns, recaps, flowAsks, lastActivity, quietDays,
       waitsOn: [...new Set([...named(now.waitingOn), ...named(now.blockedBy)])],
       reports: reportsOf(dir),
       commits: allCommits.filter((c) => new RegExp(`\\b${a.name}\\b`).test(c.agents)).sort((x, y) => y.date.localeCompare(x.date)).slice(0, 5)
