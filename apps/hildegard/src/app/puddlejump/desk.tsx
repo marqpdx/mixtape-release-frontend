@@ -57,6 +57,7 @@ function AgentDrawer({ s, onClose, discuss, refresh }: { s: Seat; onClose: () =>
         <div className="dlg-head"><strong>{s.name}</strong><span className="meta grow">{st.mark} {st.name} · {s.remit}</span><button className="btn" onClick={onClose}>Close</button></div>
         <div className="drawer-body">
           <dl>
+            {n.intent && <><dt>Intent</dt><dd>{n.intent}</dd></>}
             <dt>On</dt><dd>{n.on || "—"}</dd>
             <dt>Doing</dt><dd>{n.doing || "—"}</dd>
             {n.waitingOn && <><dt>Waiting on</dt><dd>{n.waitingOn}</dd></>}
@@ -93,14 +94,19 @@ const kindOf = (k: string | null) => TURN_KINDS.find((x) => x.key === k);
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MO = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const dayLabel = (day: string) => { const d = new Date(`${day}T12:00:00Z`); return Number.isNaN(d.getTime()) ? "" : `${WD[d.getUTCDay()]} ${d.getUTCDate()} ${MO[d.getUTCMonth()]}`; };
 
-// Hover shows the whole turn: the reply the hook kept, else the summary and the rules digest.
-type Hover = { text: string; x: number; y: number } | null;
+// Hover opens a scrollable overlay (CTO, 2026-12-28): the whole turn (the reply the hook kept, else
+// the summary and the rules digest), or on Now the agent's whole live state. It stays open while the
+// pointer is on the box or the overlay, so it can be scrolled; Esc closes it; a click on Now (box or
+// overlay) opens the agent's drawer.
+type HoverAt = { rect: DOMRect };
+type Hover = (HoverAt & ({ kind: "turn"; text: string } | { kind: "now"; seat: Seat })) | null;
+type HoverFns = { show: (h: Hover) => void; leave: () => void };
 const turnText = (t: Turn) => t.reply || [t.summary, t.digest && `Rules digest: ${t.digest}`].filter(Boolean).join("\n\n") || "No text kept for this turn.";
 
-function TurnBox({ t, latest, hover }: { t: Turn; latest: boolean; hover: (h: Hover) => void }) {
+function TurnBox({ t, latest, hover }: { t: Turn; latest: boolean; hover: HoverFns }) {
   const k = kindOf(t.kind);
-  const enter = (e: React.MouseEvent<HTMLDivElement>) => { const r = e.currentTarget.getBoundingClientRect(); hover({ text: turnText(t), x: r.left, y: r.bottom + 6 }); };
-  const on = { onMouseEnter: enter, onMouseLeave: () => hover(null) };
+  const enter = (e: React.MouseEvent<HTMLDivElement>) => hover.show({ kind: "turn", text: turnText(t), rect: e.currentTarget.getBoundingClientRect() });
+  const on = { onMouseEnter: enter, onMouseLeave: hover.leave };
   if (t.line !== "ok" || !k) {
     const why = t.line === "none" ? "rules digest" : t.line === "missing" ? "rules digest · no turn line" : "rules digest · turn line malformed";
     return (
@@ -128,7 +134,7 @@ const rowHeight = (days: number | null) => days == null ? ROW_MIN : Math.round(R
 
 // The left anchor (CTO, 2026-12-28): a stripe in the agent's colour with the name, then the agent's
 // intent, then space. Intent is now.md's `intent`; until agents write one, what they are doing.
-function FlowRow({ s, open, hover }: { s: Seat; open: () => void; hover: (h: Hover) => void }) {
+function FlowRow({ s, open, hover }: { s: Seat; open: () => void; hover: HoverFns }) {
   const n = s.now, st = stateOf(n.state);
   const track = useRef<HTMLDivElement>(null);
   useEffect(() => { const el = track.current; if (el) el.scrollLeft = el.scrollWidth; }, [s.turns.length]);
@@ -148,7 +154,8 @@ function FlowRow({ s, open, hover }: { s: Seat; open: () => void; hover: (h: Hov
       </div>
       <div className="flw-track" ref={track}>
         {items.length ? items : <span className="flw-none meta">no turns</span>}
-        <button className={`flw-now st-${n.state}`} onClick={open} title={`Open ${s.name}: state and answer`}>
+        <button className={`flw-now st-${n.state}`} onClick={open}
+          onMouseEnter={(e) => hover.show({ kind: "now", seat: s, rect: e.currentTarget.getBoundingClientRect() })} onMouseLeave={hover.leave}>
           <span className="flw-kind">Now · {st.mark} {st.name}</span>
           {n.doing && <span className="flw-sum">{n.doing}</span>}
           {s.flowAsks.map((a, i) => <span className={`flw-ask ${a.struck ? "struck" : ""}`} key={i} title={a.struck ? `Answered: ${a.struck}` : "Open"}>{a.struck ? <s>{a.text}</s> : a.text}{a.struck && <em> · {a.struck}</em>}</span>)}
@@ -159,9 +166,39 @@ function FlowRow({ s, open, hover }: { s: Seat; open: () => void; hover: (h: Hov
   );
 }
 
+// Placed under the box, or above it when there's more room there; scrolls inside; never off screen.
+function HoverCard({ h, keep, leave, open }: { h: NonNullable<Hover>; keep: () => void; leave: () => void; open: (s: Seat) => void }) {
+  const r = h.rect, below = window.innerHeight - r.bottom, above = r.top;
+  const pos: React.CSSProperties = { left: Math.max(8, Math.min(r.left, window.innerWidth - 508)), maxHeight: Math.max(below, above) - 16 };
+  if (below >= above) pos.top = r.bottom + 4; else pos.bottom = window.innerHeight - r.top + 4;
+  if (h.kind === "turn") return <div className="flw-hover" style={pos} onMouseEnter={keep} onMouseLeave={leave}>{h.text}</div>;
+  const s = h.seat, n = s.now, st = stateOf(n.state);
+  return (
+    <div className="flw-hover now" style={pos} onMouseEnter={keep} onMouseLeave={leave} onClick={() => open(s)} title={`Click to open ${s.name}`}>
+      <strong>{s.name} · {st.mark} {st.name}</strong>
+      {n.intent && <p><em>Intent:</em> {n.intent}</p>}
+      {n.doing && <p><em>Doing:</em> {n.doing}</p>}
+      {n.on && <p><em>On:</em> {n.on}</p>}
+      {n.waitingOn && <p><em>Waiting on:</em> {n.waitingOn}</p>}
+      {n.blockedBy && <p><em>Blocked by:</em> {n.blockedBy}</p>}
+      {s.flowAsks.length > 0 && <div><em>Asks</em><ul>{s.flowAsks.map((a, i) => <li key={i}>{a.struck ? <><s>{a.text}</s> · answered: {a.struck}</> : a.text}</li>)}</ul></div>}
+      {n.body && <p className="body">{n.body}</p>}
+      <span className="meta">{n.updated ? `written ${age(n.ageMin)}` : "no now.md yet"}{n.stale ? " · stale" : ""} · click to open, Esc to close</span>
+    </div>
+  );
+}
+
 function Flow({ seats, open }: { seats: Seat[]; open: (s: Seat) => void }) {
   const [hideIdle, setHideIdleS] = useState(false);
   const [hover, setHover] = useState<Hover>(null);
+  const closing = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const keep = () => { if (closing.current) { clearTimeout(closing.current); closing.current = null; } };
+  const fns: HoverFns = { show: (h) => { keep(); setHover(h); }, leave: () => { keep(); closing.current = setTimeout(() => setHover(null), 180); } };
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setHover(null); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, []);
   useEffect(() => { setHideIdleS(localStorage.getItem("board.flowHideIdle") === "1"); }, []);
   const setHideIdle = (v: boolean) => { setHideIdleS(v); localStorage.setItem("board.flowHideIdle", v ? "1" : "0"); };
   const idle = (s: Seat) => s.now.state === "idle" || s.status === "inactive";
@@ -173,8 +210,8 @@ function Flow({ seats, open }: { seats: Seat[]; open: (s: Seat) => void }) {
       <h4>Agent flow <span className="n">{shown.length}</span>
         <label className="flw-ctl" title="Hide agents whose live state is idle"><input type="checkbox" checked={hideIdle} onChange={(e) => setHideIdle(e.target.checked)} /> hide idle{hideIdle && hidden ? ` (${hidden})` : ""}</label>
       </h4>
-      {shown.map((s) => <FlowRow s={s} key={`${s.name}-${s.host}`} open={() => open(s)} hover={setHover} />)}
-      {hover && <div className="flw-hover" style={{ left: Math.min(hover.x, window.innerWidth - 500), top: Math.min(hover.y, window.innerHeight - 160) }}>{hover.text}</div>}
+      {shown.map((s) => <FlowRow s={s} key={`${s.name}-${s.host}`} open={() => open(s)} hover={fns} />)}
+      {hover && <HoverCard h={hover} keep={keep} leave={fns.leave} open={(s) => { setHover(null); open(s); }} />}
     </div>
   );
 }

@@ -363,4 +363,7 @@ button.letsdo:hover{background:color-mix(in srgb,var(--orch) 20%,transparent)}
 .flw-ask{font-size:12.5px}.flw-ask.struck{color:var(--soft)}.flw-ask em{font-size:11.5px}
 .flw-none{align-self:center;white-space:nowrap;font-size:12px;padding:0 4px}
 @container (max-width:760px){.flw-row{grid-template-columns:minmax(0,1fr);padding:0 12px 10px 0}.flw-head{flex-direction:row;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-top:0}.flw-track{padding-left:12px}}
-.flw-hover{position:fixed;z-index:50;max-width:480px;max-height:60vh;overflow:auto;white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 28px #0003;padding:10px 12px;font-size:13px;line-height:1.45;pointer-events:none}
+.flw-hover{position:fixed;z-index:50;width:500px;max-width:calc(100vw - 16px);overflow:auto;overscroll-behavior:contain;white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 28px #0003;padding:10px 12px;font-size:13px;line-height:1.45}
+.flw-hover.now{white-space:normal;cursor:pointer;display:flex;flex-direction:column;gap:6px}
+.flw-hover.now p,.flw-hover.now ul{margin:0}.flw-hover.now ul{padding-left:18px}
+.flw-hover.now .body{white-space:pre-wrap;color:var(--soft)}
