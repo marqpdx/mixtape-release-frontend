@@ -327,28 +327,30 @@ button.letsdo:hover{background:color-mix(in srgb,var(--orch) 20%,transparent)}
 .pv-legend{list-style:none;padding:0;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}
 .pv-wait{border-color:var(--hot)}
 .pv-md{font-size:15px}
-/* Agent flow on /puddlejump (Opie, 2026-12-28): one row per agent, turns left to right, Now at the right */
-.flw-root{display:flex;flex-direction:column;gap:8px;margin:4px 0 18px;container-type:inline-size}
+/* Agent flow on /puddlejump (Opie, 2026-12-28): one row per agent, turns left to right, Now at the right.
+   --agent is the agent's roster colour, used lightly; --rowh slopes down with days since the agent last moved. */
+.flw-root{display:flex;flex-direction:column;gap:16px;margin:4px 0 22px;container-type:inline-size}
 .flw-root h4{display:flex;align-items:center;gap:8px}
 .flw-ctl{margin-left:auto;font-weight:400;font-size:13px;display:flex;gap:4px;align-items:center;cursor:pointer}
-.flw-row{display:grid;grid-template-columns:minmax(150px,190px) minmax(0,1fr);gap:12px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--soft);border-radius:10px;padding:10px 12px}
-.flw-row.stale{opacity:.65}
+.flw-row{display:grid;grid-template-columns:minmax(150px,190px) minmax(0,1fr);gap:12px;background:var(--card);border:1px solid var(--line);border-left:3px solid color-mix(in srgb,var(--agent) 70%,transparent);border-radius:10px;padding:10px 12px;background-image:linear-gradient(90deg,color-mix(in srgb,var(--agent) 9%,transparent),transparent 220px)}
+.flw-row.stale{opacity:.7}
 .flw-head{display:flex;flex-direction:column;gap:3px}
-.flw-head strong{font-family:var(--font-head),sans-serif}
+.flw-head strong{font-family:var(--font-head),sans-serif;display:flex;align-items:center;gap:6px}
+.flw-dot{width:9px;height:9px;border-radius:50%;background:var(--agent);flex:none}
 .flw-work{font-size:13px;line-height:1.35}
 .flw-head .meta{font-size:12px;line-height:1.3}
-.flw-track{display:flex;gap:8px;align-items:flex-start;overflow-x:auto;padding-bottom:4px;scroll-behavior:smooth}
-.flw-turn,.flw-now{flex:none;width:230px;display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-top:3px solid var(--soft);border-radius:8px;padding:7px 9px;background:var(--col);font-size:13px;line-height:1.35}
+.flw-track{display:flex;gap:8px;align-items:stretch;overflow-x:auto;overflow-y:hidden;height:var(--rowh);scroll-behavior:smooth}
+.flw-turn,.flw-now{flex:none;width:230px;height:100%;overflow:hidden;display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-top:3px solid var(--soft);border-radius:8px;padding:7px 9px;background:var(--col);font-size:13px;line-height:1.35;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent)}
 .flw-turn.k-working{border-top-color:#3b82f6}.flw-turn.k-done{border-top-color:var(--green)}.flw-turn.k-idle{border-top-color:var(--line)}
 .flw-turn.k-file{border-top-color:#8b5cf6}.flw-turn.k-ask{border-top-color:var(--yellow)}.flw-turn.k-approve{border-top-color:var(--orange)}
 .flw-turn.nodigest{border-style:dashed;border-top-style:dashed;opacity:.85}
-.flw-kind{font-size:12px;font-weight:600;color:var(--soft)}
-.flw-tag{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--soft)}
-.flw-sigs{display:flex;flex-wrap:wrap;gap:4px}
+.flw-kind{font-size:12px;font-weight:600;color:var(--soft);flex:none}
+.flw-tag{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--soft);flex:none}
+.flw-sigs{display:flex;flex-wrap:wrap;gap:4px;flex:none}
 .flw-sig{font-size:11.5px;padding:0 7px;border-radius:99px;border:1px solid var(--line);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .flw-sum{overflow-wrap:anywhere}
-.flw-day{flex:none;align-self:stretch;writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px;color:var(--soft);letter-spacing:.04em;border-left:1px solid var(--line);padding:0 2px}
-.flw-now{all:unset;box-sizing:border-box;flex:none;width:240px;display:flex;flex-direction:column;gap:4px;border:2px solid var(--ink);border-radius:8px;padding:7px 9px;background:var(--card);font-size:13px;line-height:1.35;cursor:pointer;margin-left:auto;position:sticky;right:0;z-index:1;box-shadow:-8px 0 10px -6px #0003}
+.flw-day{flex:none;align-self:stretch;writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px;color:var(--soft);letter-spacing:.04em;border-left:1px solid var(--line);padding:0 2px;overflow:hidden}
+.flw-now{all:unset;box-sizing:border-box;flex:none;width:240px;height:100%;overflow:hidden;display:flex;flex-direction:column;gap:4px;border:2px solid color-mix(in srgb,var(--agent) 55%,var(--ink));border-radius:8px;padding:7px 9px;background:var(--card);font-size:13px;line-height:1.35;cursor:pointer;margin-left:auto;position:sticky;right:0;z-index:1;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent)}
 .flw-now:hover{box-shadow:0 4px 14px #0002}
 .flw-ask{font-size:12.5px}.flw-ask.struck{color:var(--soft)}.flw-ask em{font-size:11.5px}
 .flw-none{align-self:center;white-space:nowrap;font-size:12px;padding:0 4px}

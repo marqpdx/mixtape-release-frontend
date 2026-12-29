@@ -112,6 +112,12 @@ function TurnBox({ t }: { t: Turn }) {
   );
 }
 
+// Row height slopes down with quiet (CTO, 2026-12-28): every row the same height when equally recent,
+// shorter the longer since the agent last moved, from ROW_MAX (today) to ROW_MIN (QUIET_DAYS or more).
+// Boxes are clipped to the row and fade out; the whole text is in the agent's panel.
+const ROW_MAX = 150, ROW_MIN = 72, QUIET_DAYS = 7;
+const rowHeight = (days: number | null) => days == null ? ROW_MIN : Math.round(ROW_MAX - (ROW_MAX - ROW_MIN) * Math.min(days, QUIET_DAYS) / QUIET_DAYS);
+
 function FlowRow({ s, open }: { s: Seat; open: () => void }) {
   const n = s.now, st = stateOf(n.state);
   const track = useRef<HTMLDivElement>(null);
@@ -124,9 +130,10 @@ function FlowRow({ s, open }: { s: Seat; open: () => void }) {
   });
   const work = n.doing || n.on || s.current || "";
   return (
-    <div className={`flw-row ${n.stale ? "stale" : ""}`} style={s.tile?.bg ? { borderLeftColor: s.tile.bg } : undefined}>
+    <div className={`flw-row ${n.stale ? "stale" : ""}`}
+      style={{ "--agent": s.tile?.bg ?? "var(--soft)", "--rowh": `${rowHeight(s.quietDays)}px` } as React.CSSProperties}>
       <div className="flw-head">
-        <strong>{s.name}</strong>
+        <strong><span className="flw-dot" />{s.name}</strong>
         {work && <span className="flw-work">{work}</span>}
         <span className="meta">{s.remit}</span>
       </div>

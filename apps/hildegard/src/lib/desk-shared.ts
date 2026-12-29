@@ -49,6 +49,7 @@ export type Seat = Agent & {
   turns: Turn[];                  // oldest first, the last TURNS_SHOWN
   flowAsks: FlowAsk[];            // now.md's asks, each struck if already answered
   lastActivity: string;           // the later of the last turn and now.md's updated, ISO ("" if neither)
+  quietDays: number | null;       // days since lastActivity, worked out on the server (null if none)
 };
 // Who waits on whom (CTO, 2026-12-20): from each agent's now.md, a first step toward a dependency view.
 export type Edge = { from: string; to: string; why: string; kind: "waiting" | "blocked" };

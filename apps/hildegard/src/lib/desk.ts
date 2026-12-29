@@ -139,9 +139,11 @@ export function loadDesk(): Desk {
     const turns = turnsOf(dir);
     const flowAsks: FlowAsk[] = now.asks.map((text) => ({ text, struck: strikeOf(text) }));
     const lastActivity = [turns.at(-1)?.at ?? "", now.updated].filter(Boolean).sort().at(-1) ?? "";
+    const quietMs = lastActivity ? Date.now() - Date.parse(lastActivity) : NaN;
+    const quietDays = Number.isNaN(quietMs) ? null : Math.max(0, quietMs / 86_400_000);
     const named = (t: string) => names.filter((n) => n !== a.name && new RegExp(`\\b${n}\\b`).test(t));
     return {
-      ...a, dir, now, featured: FEATURED.includes(a.name), turns, flowAsks, lastActivity,
+      ...a, dir, now, featured: FEATURED.includes(a.name), turns, flowAsks, lastActivity, quietDays,
       waitsOn: [...new Set([...named(now.waitingOn), ...named(now.blockedBy)])],
       reports: reportsOf(dir),
       commits: allCommits.filter((c) => new RegExp(`\\b${a.name}\\b`).test(c.agents)).sort((x, y) => y.date.localeCompare(x.date)).slice(0, 5)
