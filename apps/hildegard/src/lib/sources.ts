@@ -95,6 +95,15 @@ function titleOf(file: string, fallback: string): string {
   }
 }
 
+// A Resolution counts only when it has text (Opie, 2026-12-28): handoffs and reports carry an empty
+// "## Resolution" heading for Puddlejump to fill, and reports mention "Resolution" in their own words.
+// Filled forms: text under a "## Resolution" heading, or a line that opens "**Resolution".
+export function hasResolution(text: string): boolean {
+  if (/^\*\*Resolution\b/m.test(text)) return true;
+  const parts = text.split(/^#+\s*Resolution\b[^\n]*$/m);
+  return parts.length > 1 && parts.slice(1).some((after) => after.split(/^#+\s/m)[0].trim().length > 0);
+}
+
 // Unit reports (agents/<name>/reports/, CTO 2026-12-20) and the archived agent-inbox before them.
 export function inbox(): (Work & { agent: string; resolved: boolean })[] {
   const archive = path.join(PUDDLEJUMP, "agents/_archive/agent-inbox");
@@ -118,7 +127,7 @@ export function inbox(): (Work & { agent: string; resolved: boolean })[] {
         date: dateOf(f), agent: a, kind: "update" as const,
         title: titleOf(p, f.slice(11, -3).replace(/-/g, " ")),
         where: `agents/${a}/reports/${f}`,
-        resolved: /Resolution/.test(read(p)),
+        resolved: hasResolution(read(p)),
       };
     }));
   return [...old, ...reports];
@@ -164,7 +173,7 @@ export function handoffs(): (Upcoming & { agent: string; resolved: boolean })[] 
         date: dateOf(f), agent: f.slice(19).split("-")[0],
         title: titleOf(p, f), where: `zz/_handoffs/${f}`,
         state: /pending/i.test(approval) ? "pending approval" : approval.replace(/^CTO,?\s*/, "approved "),
-        resolved: /\*\*Resolution/.test(text) || /^#+\s*Resolution/m.test(text),
+        resolved: hasResolution(text),
       };
     });
 }

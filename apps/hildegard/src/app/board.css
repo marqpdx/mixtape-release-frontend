@@ -249,6 +249,9 @@ button.pill.minned{border-style:solid;cursor:pointer;background:var(--card)}
 .unit.seat.stale{opacity:.55}
 .answer{display:flex;flex-direction:column;gap:6px;width:100%}
 .answer textarea{width:100%;font:inherit}
+.answer .askline textarea{margin-top:4px}
+.askgroup{margin-bottom:14px}
+.askgroup>p{margin:0 0 6px}
 /* The glance (CTO, 2026-12-20): status strip, Snapshot, Overview, sparkline; more air between panels */
 .strip{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
 .sig{font-size:13px;padding:2px 10px;border-radius:99px;background:color-mix(in srgb,currentColor 12%,transparent);white-space:nowrap}
@@ -301,16 +304,24 @@ button.letsdo:hover{background:color-mix(in srgb,var(--orch) 20%,transparent)}
 .turnnav{position:absolute;right:14px;bottom:12px;display:flex;flex-direction:column;gap:6px;z-index:2}
 .turnnav .ib{background:var(--card);box-shadow:0 1px 4px rgb(0 0 0 / .15)}
 
-/* Twin panes: Project and Workflow, 85/15, click the small side to swap (CTO, 2026-12-24) */
+/* Twin panes: Project and Workflow, 92.5/7.5 (CTO, 2026-12-28; was 85/15), click the strip to swap;
+   the strip's two buttons open it to 35% beside the big side, or swap (CTO, 2026-12-24 and 2026-12-28) */
 .twin-main{padding-right:0}
 .twin{display:flex;gap:14px;align-items:stretch;min-height:calc(100vh - 80px)}
 .twin-pane{position:relative;min-width:0}
-.twin-pane.t-big{flex:0 0 calc(85% - 14px)}
-.twin-pane.t-small{flex:0 0 15%;overflow:hidden;max-height:calc(100vh - 80px);border-left:1px solid var(--line)}
-.twin-pane.t-small .twin-body{width:560%;transform:scale(.18);transform-origin:top left;opacity:.75;pointer-events:none}
-.twin-swap{position:absolute;inset:0;z-index:2;background:transparent;border:0;cursor:pointer;display:flex;align-items:flex-start;justify-content:center;padding-top:10px}
-.twin-swap span{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:4px 12px;font-size:13px;color:var(--ink)}
-.twin-swap:hover span{border-color:var(--orch)}
+.twin-pane.t-big{flex:0 0 calc(92.5% - 14px)}
+.twin-pane.t-big.t-shared{flex:0 0 calc(65% - 14px)}
+.twin-pane.t-small{flex:0 0 7.5%;overflow:hidden;max-height:calc(100vh - 80px);border-left:1px solid var(--line)}
+.twin-pane.t-small.t-wide{flex:0 0 35%;overflow:auto}
+.twin-pane.t-small:not(.t-wide) .twin-body{width:1111%;transform:scale(.09);transform-origin:top left;opacity:.75;pointer-events:none}
+.twin-pane.t-wide .twin-body{padding-top:40px}
+/* at 35% the Workflow shows only its chat (its board columns don't fit) */
+.twin-pane.t-wide .hub{grid-template-columns:minmax(0,1fr)!important}
+.twin-pane.t-wide .hub>.project,.twin-pane.t-wide .hub>.split{display:none}
+.twin-pane.t-wide .dock{height:calc(100vh - 130px)}
+.twin-swap{position:absolute;inset:0;z-index:2;background:transparent;border:0;cursor:pointer}
+.twin-tools{position:absolute;top:8px;left:0;right:8px;z-index:3;display:flex;gap:4px;justify-content:flex-end}
+.twin-tools .btn.icon{background:var(--card)}
 .twin-swap:hover~.twin-body{opacity:1}
 .pview{display:flex;flex-direction:column;gap:16px}
 .pv-head{border-left:6px solid var(--line);padding-left:14px}
@@ -327,3 +338,55 @@ button.letsdo:hover{background:color-mix(in srgb,var(--orch) 20%,transparent)}
 .pv-legend{list-style:none;padding:0;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}
 .pv-wait{border-color:var(--hot)}
 .pv-md{font-size:15px}
+/* Agent flow on /puddlejump (Opie, 2026-12-28): one row per agent, turns left to right, Now at the right.
+   --agent is the agent's roster colour, used lightly; --rowh slopes down with days since the agent last moved. */
+.flw-root{display:flex;flex-direction:column;gap:16px;margin:4px 0 22px;container-type:inline-size}
+.flw-root h4{display:flex;align-items:center;gap:8px}
+.flw-dir{all:unset;margin-left:auto;font-weight:400;font-size:12.5px;color:var(--soft);cursor:pointer;padding:1px 8px;border:1px solid var(--line);border-radius:99px}.flw-dir:hover{color:var(--ink)}
+.flw-ctl{font-weight:400;font-size:13px;display:flex;gap:4px;align-items:center;cursor:pointer}
+.flw-row{display:grid;grid-template-columns:minmax(96px,118px) minmax(0,1fr);gap:0 12px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px 10px 0;overflow:hidden}
+.flw-row.stale{opacity:.7}
+.flw-stripe{grid-column:1/-1;display:flex;align-items:baseline;gap:12px;margin:-10px -12px 10px 0;background:color-mix(in srgb,var(--agent) 85%,transparent);color:var(--agent-fg);padding:5px 12px;min-width:0}
+.flw-name{font-family:var(--font-head),sans-serif;font-size:14px;letter-spacing:.01em;flex:none}
+.flw-sub{font-size:13px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.flw-head{display:flex;flex-direction:column;gap:6px;min-width:0}
+.flw-intent{font-size:12px;line-height:1.4;padding:0 0 0 12px;color:var(--soft)}
+.flw-intent.fallback{color:var(--soft)}
+.flw-track{display:flex;gap:8px;align-items:center;overflow-x:auto;overflow-y:hidden;height:var(--rowh);scroll-behavior:auto}
+.flw-turn,.flw-now{flex:none;width:230px;height:100%;overflow:hidden;display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-top:3px solid var(--soft);border-radius:8px;padding:7px 9px;background:var(--col);font-size:13px;line-height:1.35;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 16px),#0003);mask-image:linear-gradient(to bottom,#000 calc(100% - 16px),#0003)}
+.flw-turn.k-working{border-top-color:#3b82f6}.flw-turn.k-done{border-top-color:var(--green)}.flw-turn.k-idle{border-top-color:var(--line)}
+.flw-turn.k-file{border-top-color:#8b5cf6}.flw-turn.k-ask{border-top-color:var(--yellow)}.flw-turn.k-approve{border-top-color:var(--orange)}
+.flw-turn.latest .flw-sum{font-size:13.5px}
+.flw-turn{cursor:pointer}.flw-n{font-weight:600;margin-right:2px}
+.flw-turn.recap{border-top-color:color-mix(in srgb,var(--agent) 70%,var(--line))}.flw-turn.recap:hover{box-shadow:0 4px 14px #0002}
+.flw-turn.recap.open{border-style:dashed;border-top-style:solid}
+.flw-turn.nodigest{border-style:dashed;border-top-style:dashed;opacity:.85}
+.flw-kind{font-size:12px;font-weight:600;color:var(--soft);flex:none}
+.flw-tag{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--soft);flex:none}
+.flw-sigs{display:flex;flex-wrap:wrap;gap:4px;flex:none}
+.flw-sig{font-size:11.5px;padding:0 7px;border-radius:99px;border:1px solid var(--line);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.flw-sum{overflow-wrap:anywhere}
+.flw-day{flex:none;align-self:stretch;writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px;color:var(--soft);letter-spacing:.04em;border-left:1px solid var(--line);padding:0 2px;overflow:hidden}
+.flw-now{all:unset;box-sizing:border-box;flex:none;width:240px;height:100%;overflow:hidden;display:flex;flex-direction:column;gap:4px;border:2px solid color-mix(in srgb,var(--agent) 55%,var(--ink));border-radius:8px;padding:7px 9px;background:var(--card);font-size:13px;line-height:1.35;cursor:pointer;margin-left:auto;position:sticky;right:0;z-index:1;align-self:stretch;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 16px),#0003);mask-image:linear-gradient(to bottom,#000 calc(100% - 16px),#0003)}
+.flw-now:hover{box-shadow:0 4px 14px #0002}
+.flw-ask{font-size:12.5px}.flw-ask.struck{color:var(--soft)}.flw-ask em{font-size:11.5px}
+.flw-none{align-self:center;white-space:nowrap;font-size:12px;padding:0 4px}
+@container (max-width:760px){.flw-row{grid-template-columns:minmax(0,1fr)}.flw-head{display:none}.flw-track{padding-left:12px}}
+.flw-hover{position:fixed;z-index:50;width:500px;max-width:calc(100vw - 16px);overflow:auto;overscroll-behavior:contain;white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 28px #0003;padding:10px 12px;font-size:13px;line-height:1.45}
+.flw-hover.now{white-space:normal;cursor:pointer;display:flex;flex-direction:column;gap:6px}
+.flw-hover.now p,.flw-hover.now ul{margin:0}.flw-hover.now ul{padding-left:18px}
+.flw-hover.now .body{white-space:pre-wrap;color:var(--soft)}
+/* Right to left (CTO, 2026-12-28): the row mirrors, Now at the left, newest beside it; text stays left to right. */
+.flw-root.rtl .flw-row{direction:rtl;padding:10px 0 10px 12px}.flw-root.rtl .flw-row *{direction:ltr}
+.flw-root.rtl .flw-stripe{margin:-10px 0 10px -12px}.flw-root.rtl .flw-row .flw-track{direction:rtl}
+.flw-root.rtl .flw-now{margin-left:0;margin-right:auto;right:auto;left:0}
+.flw-root.rtl .flw-intent{padding:0 12px 0 0}
+.flw-span{max-width:860px}.flw-recap{font-size:15px;line-height:1.5;margin:0 0 6px}
+.flw-ex{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-top:1px solid var(--line)}
+.flw-ex p{margin:2px 0 0;white-space:pre-wrap;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.flw-ask-cto p{font-weight:500}.flw-reply{border-left:3px solid;padding-left:10px}
+.flw-ago{margin-left:auto;padding-left:8px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--soft);font-size:11px;white-space:nowrap}
+.flw-kind,.flw-tag{display:flex;align-items:baseline}
+.flw-slide{margin-left:auto;flex:0 0 20%;min-width:140px;display:flex;align-items:center;gap:4px}
+.flw-slide input{flex:1;min-width:0;accent-color:var(--agent-fg);height:14px}
+.flw-slide .ib{color:var(--agent-fg);opacity:.85;width:20px;height:20px;padding:0;background:transparent;border:0}.flw-slide .ib:hover{opacity:1}
