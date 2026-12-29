@@ -10,10 +10,27 @@ keys, guest-email hash key or shop payment profile. No reseed or migration is ne
 
 ## 1. Choose the Stripe test environment
 
-In Stripe's Dashboard, select a sandbox/test environment for the platform. Obtain
-its matching test secret and publishable keys. In that same environment, create
-or select a connected test account and finish its test onboarding so charges are
-enabled. Use fake test details, not the real shop's financial details.
+1. Open the [Stripe Dashboard](https://dashboard.stripe.com/). Click the account
+   picker → **Switch to sandbox** → **Create sandbox** (or open an existing
+   sandbox reserved for this demo).
+2. Name it **Crossroads Commons Demo**. For a blank environment, turn off
+   **Copy live account to sandbox** before creating it. Confirm the Dashboard's
+   sandbox banner is visible. This is separate from our local demo database.
+3. Within that sandbox, open [API keys](https://dashboard.stripe.com/apikeys).
+   Keep the sandbox selected. Copy its **Publishable key** (`pk_test_…`) and
+   reveal/copy its **Secret key** (`sk_test_…`). These must belong to the same
+   platform sandbox. The app never receives the secret key.
+4. Keep both keys locally for the silent prompts in step 2 below. Do not paste
+   them into chat, source code or a committed file. If the keys start with
+   `pk_live_`/`sk_live_`, stop and switch back to the sandbox.
+5. In that same environment, create or select a **connected test account** and
+   finish test onboarding so charges are enabled. This is the fake shop's account,
+   separate from the platform account whose keys you copied. Use fake test details,
+   not the real shop's financial details. If Connect is not configured in the blank
+   sandbox, finish that setup before linking an account; do not choose a live account.
+
+Official steps: [manage sandboxes](https://docs.stripe.com/sandboxes/dashboard/manage),
+[API keys](https://docs.stripe.com/keys), [Connect testing](https://docs.stripe.com/connect/testing).
 
 Keep the account identifier locally for step 3. No key, webhook signing secret or
 account identifier needs to be pasted into chat. Do not reuse production env files.
