@@ -160,7 +160,8 @@ const rowHeight = (days: number | null) => days == null ? ROW_MIN : Math.round(R
 
 // The left anchor (CTO, 2026-12-28): a stripe in the agent's colour with the name, then the agent's
 // intent, then space. Intent is now.md's `intent`; until agents write one, what they are doing.
-// Distilled intent, for the stripe: the intent up to its first colon or dash, at most 12 words.
+// Distilled intent, for the stripe: the intent up to its first colon or dash, at most 12 words (CTO chose
+// this over a separate short field in now.md, 2026-12-28): agents write intent headline first.
 const distil = (t: string) => { const w = t.split(/\s*[:;—–]\s|\.\s/)[0].split(/\s+/); return w.length > 12 ? `${w.slice(0, 12).join(" ")} …` : w.join(" "); };
 function FlowRow({ s, open, hover, rtl }: { s: Seat; open: () => void; hover: HoverFns; rtl: boolean }) {
   const n = s.now, st = stateOf(n.state);
