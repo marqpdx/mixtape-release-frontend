@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { IconMinus, IconRefresh } from "@tabler/icons-react";
-import { DESK_STATES, type Desk as DeskT, type Seat, type Edge } from "@/lib/desk-shared";
+import { DESK_STATES, TURN_KINDS, type Desk as DeskT, type Seat, type Edge, type Turn } from "@/lib/desk-shared";
 import { Chat, letsDoBlock, type Kind } from "../projects/hub";
 import { useDialogue } from "../projects/use-dialogue";
 
@@ -66,8 +66,9 @@ function AgentDrawer({ s, onClose, discuss, refresh }: { s: Seat; onClose: () =>
             <dt>Live state</dt><dd>{n.updated ? `written ${age(n.ageMin)}` : "no now.md yet"}{n.stale ? " (stale)" : ""} · <code>agents/{s.dir}/now.md</code></dd>
           </dl>
           {n.body && <p className="meta">{n.body}</p>}
-          {n.asks.length > 0 && <div><h5>Asks</h5>{n.asks.map((a, i) => (
-            <div className="askline" key={i}><p>{a}</p><div className="acts"><AnswerBox to={s.name} re={a} onDone={refresh} /></div></div>))}</div>}
+          {s.flowAsks.length > 0 && <div><h5>Asks</h5>{s.flowAsks.map((a, i) => (
+            <div className="askline" key={i}><p>{a.struck ? <><s>{a.text}</s> <em className="meta">answered: {a.struck}</em></> : a.text}</p>
+              {!a.struck && <div className="acts"><AnswerBox to={s.name} re={a.text} onDone={refresh} /></div>}</div>))}</div>}
           <div><h5>Message {s.name}</h5>
             <div className="acts">
               <AnswerBox to={s.name} re="" onDone={refresh} />
@@ -79,6 +80,83 @@ function AgentDrawer({ s, onClose, discuss, refresh }: { s: Seat; onClose: () =>
           {s.commits.length > 0 && <div><h5>Recent commits</h5><ul className="work">{s.commits.map((c) => <li key={c.where}><span className="d">{c.date}</span><span>{c.title}<span className="w">{c.where}</span></span></li>)}</ul></div>}
         </div>
       </div>
+    </div>
+  );
+}
+
+// The agent-flow view (CTO, 2026-12-28): one row per agent, its turns left to right as boxes (from the
+// turn lines in events.jsonl), and Now, from now.md, at the right. Rows by most recent activity; idle
+// rows can be hidden. Day markers, never clock times. Reads only: answering happens in the drawer.
+const kindOf = (k: string | null) => TURN_KINDS.find((x) => x.key === k);
+// Formatted by hand, not toLocaleDateString: server and browser format dates differently, which breaks hydration.
+const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MO = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const dayLabel = (day: string) => { const d = new Date(`${day}T12:00:00Z`); return Number.isNaN(d.getTime()) ? "" : `${WD[d.getUTCDay()]} ${d.getUTCDate()} ${MO[d.getUTCMonth()]}`; };
+
+function TurnBox({ t }: { t: Turn }) {
+  const k = kindOf(t.kind);
+  if (t.line !== "ok" || !k) {
+    const why = t.line === "none" ? "rules digest" : t.line === "missing" ? "rules digest · no turn line" : "rules digest · turn line malformed";
+    return (
+      <div className="flw-turn nodigest" title={`${why}${t.asked ? " (asked once)" : ""} · via ${t.via}`}>
+        <span className="flw-tag">{why}</span>
+        <span className="flw-sum">{t.digest || "no digest"}</span>
+      </div>
+    );
+  }
+  return (
+    <div className={`flw-turn k-${k.key}`} title={`${k.name}${t.long ? " · summary past 40 words" : ""} · via ${t.via}`}>
+      <span className="flw-kind">{k.mark} {k.key}</span>
+      {t.signals.length > 0 && <span className="flw-sigs">{t.signals.map((g, i) => <span className="flw-sig" key={i}>{g}</span>)}</span>}
+      <span className="flw-sum">{t.summary}</span>
+    </div>
+  );
+}
+
+function FlowRow({ s, open }: { s: Seat; open: () => void }) {
+  const n = s.now, st = stateOf(n.state);
+  const track = useRef<HTMLDivElement>(null);
+  useEffect(() => { const el = track.current; if (el) el.scrollLeft = el.scrollWidth; }, [s.turns.length]);
+  const items: React.ReactNode[] = [];
+  let day = "";
+  s.turns.forEach((t, i) => {
+    if (t.day !== day) { day = t.day; items.push(<span className="flw-day" key={`d${i}`}>{dayLabel(day)}</span>); }
+    items.push(<TurnBox t={t} key={`t${i}`} />);
+  });
+  const work = n.doing || n.on || s.current || "";
+  return (
+    <div className={`flw-row ${n.stale ? "stale" : ""}`} style={s.tile?.bg ? { borderLeftColor: s.tile.bg } : undefined}>
+      <div className="flw-head">
+        <strong>{s.name}</strong>
+        {work && <span className="flw-work">{work}</span>}
+        <span className="meta">{s.remit}</span>
+      </div>
+      <div className="flw-track" ref={track}>
+        {items.length ? items : <span className="flw-none meta">no turns</span>}
+        <button className={`flw-now st-${n.state}`} onClick={open} title={`Open ${s.name}: state and answer`}>
+          <span className="flw-kind">Now · {st.mark} {st.name}</span>
+          {n.doing && <span className="flw-sum">{n.doing}</span>}
+          {s.flowAsks.map((a, i) => <span className={`flw-ask ${a.struck ? "struck" : ""}`} key={i} title={a.struck ? `Answered: ${a.struck}` : "Open"}>{a.struck ? <s>{a.text}</s> : a.text}{a.struck && <em> · {a.struck}</em>}</span>)}
+          <span className="meta">{n.updated ? `written ${age(n.ageMin)}` : "no now.md yet"}{n.stale ? " · stale" : ""}</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Flow({ seats, open }: { seats: Seat[]; open: (s: Seat) => void }) {
+  const [hideIdle, setHideIdleS] = useState(false);
+  useEffect(() => { setHideIdleS(localStorage.getItem("board.flowHideIdle") === "1"); }, []);
+  const setHideIdle = (v: boolean) => { setHideIdleS(v); localStorage.setItem("board.flowHideIdle", v ? "1" : "0"); };
+  const idle = (s: Seat) => s.now.state === "idle" || s.status === "inactive";
+  const rows = [...seats].sort((x, y) => (y.lastActivity || "").localeCompare(x.lastActivity || ""));
+  const shown = hideIdle ? rows.filter((s) => !idle(s)) : rows;
+  const hidden = rows.length - shown.length;
+  return (
+    <div className="flw-root">
+      <h4>Agent flow <span className="n">{shown.length}</span>
+        <label className="flw-ctl" title="Hide agents whose live state is idle"><input type="checkbox" checked={hideIdle} onChange={(e) => setHideIdle(e.target.checked)} /> hide idle{hideIdle && hidden ? ` (${hidden})` : ""}</label>
+      </h4>
+      {shown.map((s) => <FlowRow s={s} key={`${s.name}-${s.host}`} open={() => open(s)} />)}
     </div>
   );
 }
@@ -167,6 +245,7 @@ export default function Desk({ desk }: { desk: DeskT }) {
           <h2>Puddlejump</h2>
           <p className="intent">Every agent, what they are on, and what they need from you. Click an agent to see their state and message them.</p>
         </header>
+        <Flow seats={desk.seats} open={setAgent} />
         <div className="tiles">{featured.map((s) => <Tile s={s} key={s.name} open={() => setAgent(s)} />)}</div>
         <div className="pillbar">
           {minned.map((b) => <button className="pill minned" key={b.key} onClick={() => toggleMin(b.key)} title="Show this panel">{b.label} · {b.n} ▸</button>)}
