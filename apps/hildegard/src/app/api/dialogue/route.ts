@@ -17,6 +17,7 @@
 // puddlejump, through agentrun (lib/agents/agentrun.ts). A new Dialogue first brings the copy to
 // the board's main; after each turn the board takes the agent's changed files (lib/agents/take.ts).
 // The harness goes back with the session, so a Dialogue resumes only on the CLI that started it.
+// Every turn, either harness, is recorded by the board in agents/<name>/events.jsonl (lib/agents/events.ts).
 import { appendFileSync, existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { PUDDLEJUMP, RELEASE_ROOT, readScope } from "@/lib/sources";
@@ -25,6 +26,7 @@ import { claudeTurn } from "@/lib/agents/claude";
 import { confinedTurn, initProject, syncProject } from "@/lib/agents/agentrun";
 import { takeWork, type Taken } from "@/lib/agents/take";
 import { run } from "@/lib/agents/spawn";
+import { recordBoardTurn } from "@/lib/agents/events";
 import type { Harness, TurnOut } from "@/lib/agents/types";
 
 export const dynamic = "force-dynamic";
@@ -142,6 +144,7 @@ export async function POST(req: Request) {
       profile = op;
     }
     const harness: Harness = profile.harness ?? "claude";
+    const began = new Date();
     // A session resumes only on the CLI that started it (a Dialogue from before P3 sent none: Claude).
     if (session && (body.harness ?? "claude") !== harness) {
       return Response.json({ error: `This Dialogue ran on ${body.harness ?? "claude"}; ${profile.who} now runs on ${harness}. Send /clear to start a new one.` }, { status: 409 });
@@ -160,11 +163,15 @@ export async function POST(req: Request) {
       if (s && !out.error) line = takenLine(await take(profile, s, log).catch((e: Error) => ({ error: e.message })));
       if (line && log) { try { appendFileSync(log, `\n${line}\n`); } catch {} }
       const reply = [said, line].filter(Boolean).join("\n\n");
+      await recordBoardTurn({ who: profile.who, harness, session: s, began, ask: message, reply: out.reply, error: out.error });
       return Response.json({ reply, session: out.session, usage: out.usage, harness, error: out.error });
     }
     const out = await turn(profile, message, session);
     // A bare /clear only starts a new session; it gets no log file of its own (CTO, 2026-12-21).
-    if (message !== "/clear") { try { logTurn(profile, out.session ?? session ?? "", message, out); } catch {} }
+    if (message !== "/clear") {
+      try { logTurn(profile, out.session ?? session ?? "", message, out); } catch {}
+      await recordBoardTurn({ who: profile.who, harness, session: out.session ?? session, began, ask: message, reply: out.reply, error: out.error });
+    }
     return Response.json({ reply: out.reply, session: out.session, cost: out.cost, harness, error: out.error });
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 502 });

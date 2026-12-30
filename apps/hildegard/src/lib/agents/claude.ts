@@ -3,6 +3,7 @@
 // Two ways to run it: `claudeTurn` starts the CTO's own `claude` in a folder (the board's
 // orchestrators today, unchanged from route.ts), and agentrun.ts runs it as the agent user.
 import { run } from "./spawn";
+import { boardEnv } from "./events";
 import type { TurnOpts, TurnOut } from "./types";
 
 const CLAUDE = process.env.CLAUDE_BIN ?? "claude";
@@ -27,6 +28,6 @@ export async function claudeTurn(cwd: string, message: string, o: TurnOpts): Pro
     ...(o.primer ? ["--append-system-prompt", o.primer] : []),
     ...(o.session ? ["--resume", o.session] : []),
   ];
-  const p = await run(CLAUDE, args, { cwd, input: message });
+  const p = await run(CLAUDE, args, { cwd, input: message, env: boardEnv() }); // the board records the turn (events.ts)
   return parseClaude(p.stdout.toString("utf8"), p.code, p.stderr);
 }
